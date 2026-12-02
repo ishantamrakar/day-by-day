@@ -42,6 +42,7 @@ These guard **data integrity** — the invariants where a regression silently lo
 |-------|--------|
 | `test-backlog.mjs` | New entries stay visible (General is never filtered away); hours + progress survive the Top 5 ↔ backlog round trip, including across a reload. |
 | `test-rollover.mjs` | The `rescueCarryoverToBacklog()` invariant — no unfinished task is ever dropped, on either modal exit. Completed tasks aren't rescued. |
+| `test-tabs.mjs` | One active tab, with real tabs in one browser context: the newest tab takes over, the older one shows the overlay and can't write, "Use here" takes back over with fresh data, a new tab waits while a focus session runs elsewhere, and a mid-session reload keeps the active tab (crash recovery still offered). |
 | `test-rollover-edges.mjs` | Rollover edge cases, with Playwright's fake clock: the clock going backwards (reload and tab open) keeps the open day and touches no stored tasks; waking from sleep past midnight rolls over at once on visibility, focus, or a back/forward-cache restore. |
 | `test-hours.mjs` | The time ring is *staged* (dismissing adds nothing); `totalHours` gains exactly what was committed and never double-counts. This accumulator is never recomputed from history, so corruption is permanent. |
 | `test-growth.mjs` | Pre-existing hours don't fire milestone toasts; a milestone crossed while the sidebar is collapsed waits, unconsumed. Also guards the boot-order dependency: `baselineGrowthStages()` must run after `store.categories` is wired. |

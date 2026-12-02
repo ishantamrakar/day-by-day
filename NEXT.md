@@ -13,23 +13,26 @@
   Until then: use the app daily, export weekly, and don't change the storage format.
 - **Sync decided 2026-12-02:** our own small server with a command log + sync token (Todoist-style), offline-first.
   Design and phases S0–S4 in [docs/sync.md](docs/sync.md); product-plan.md resequenced (sync before the PWA beta).
-- **On `feature/rollover-edge-cases`:** step 1 done (forward-only rollover; new-day check on wake). Step 2, one active tab, is next.
+- **`feature/rollover-edge-cases` is complete, not yet pushed:** forward-only rollover + new-day check on wake (committed),
+  and one active tab (Web Locks; this commit). Stage 0 item 6 and the launch-checklist rollover item are done.
 
 ## Next up (agreed plan)
 
-1. **One active tab** (decided 2026-12-02), same branch. Web Locks with `steal`: the newest tab takes over, older tabs
-   stop writing (blocked in `js/platform/storage.js`) and show a calm "open in another tab · Use here" overlay. A new
-   tab doesn't take over while a focus session runs elsewhere unless asked. "Use here" reloads, so no stale state.
-   Then the branch's PR. Rollover is already one builder (`nextDayState`); making it a pure `(store, fromDay, toDay)`
-   function is sync S2 work (sync.md § Day rollover).
-2. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
-3. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
+1. **Push `feature/rollover-edge-cases` and open its PR into `develop`.** Before merging, try it by hand: open the app
+   in two tabs (the older one shows "Use here"), and start a focus session then open a third tab.
+2. **Until 2027-01-01 (G2 window), low-risk work only:** launch-readiness UI (first-run experience, phone-browser pass),
+   or the small known bugs. No storage-format changes.
+3. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
+4. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
 
 ## Open threads / loose ends
 
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
 - CLAUDE.md says `npm run check` = "lint + html-validate + smoke"; it also runs the invariant checks and all regression suites.
 - Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
+- `test-tabs.mjs` "inactive tab never overwrites the store" is a weak check (no timer saves within its 1.5s wait); the
+  "can no longer write" check is the one that catches a broken write-stop (verified by mutation).
+- Rollover is one builder (`nextDayState`); making it a pure `(store, fromDay, toDay)` function is sync S2 work.
 - sync.md § Open questions: hosting/database, journal end-to-end encryption, fate of `daybyday_history`, time zones.
 
 ## Decisions waiting on the maintainer

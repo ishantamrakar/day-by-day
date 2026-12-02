@@ -7,7 +7,10 @@
 
 import {
   storageGet, storageSet, storageRemove, isStorageAvailable, storageKeysWithPrefix,
+  stopWrites, canWrite,
 } from './js/platform/storage.js';
+import * as TabLock from './js/platform/tab-lock.js';
+import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -22,7 +25,7 @@ import {
   findLastActiveDay as coreFindLastActiveDay,
 } from './js/core/day.js';
 import {
-  STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY,
+  STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
 } from './js/core/keys.js';
 import * as CoreState from './js/core/state.js';
 import * as CoreStore from './js/core/store.js';
@@ -53,7 +56,28 @@ import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
 
-(function () {
+// =========================================================
+// ONE ACTIVE TAB — js/platform/tab-lock.js
+// =========================================================
+// Claimed before anything boots: a tab that isn't active must not load,
+// migrate or save anything. When a newer tab takes over later, this one stops
+// writing at once (stopWrites) and shows the overlay; "Use here" reloads.
+const tab = await TabLock.claimTab({
+  // The focus snapshot exists only while a session runs in the active tab. A
+  // crashed tab has already released the lock, so its leftover snapshot can't
+  // make this check say "busy".
+  isBusyElsewhere: () => !!storageGet(FOCUS_SNAPSHOT_KEY),
+  onLost: () => {
+    stopWrites();
+    showTabElsewhere({ onUseHere: TabLock.useHere });
+  },
+});
+if (!tab.active) {
+  stopWrites();
+  showTabElsewhere({ reason: tab.reason, onUseHere: TabLock.useHere });
+}
+
+if (tab.active) (function () {
   'use strict';
 
   const MAX_GOALS = 5;
@@ -915,6 +939,9 @@ import { initNudges } from './js/ui/nudges.js';
 
 
   function checkForNewDay() {
+    // A tab another tab took over is frozen: no rollover, no modal under the
+    // overlay (its writes are stopped anyway).
+    if (!canWrite()) return;
     // Forward only: a clock that went back keeps the current day (isNewDay).
     if (isNewDay(state.date, getTodayString())) {
       const prev = state;

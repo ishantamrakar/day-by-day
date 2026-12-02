@@ -73,6 +73,12 @@ The day-transition modal is the **only** carryover UI (the old "Continue These G
 
 Guarded by `scripts/test-rollover-edges.mjs`.
 
+## One active tab
+
+Day by Day runs in **one tab at a time** (decided 2026-12-02). Opening it in a new tab makes that tab active; the older tab is covered by a calm overlay, *"Day by Day is open in another tab"*, with a **Use here** button that reloads it and takes back over. An inactive tab can't save anything, so it can never overwrite the active tab's work. Before this, every tab saved its own in-memory copy of the day and the last save won; at midnight both tabs showed the day-transition modal.
+
+While a **focus session** is running in the active tab, a new tab does not take over by itself: it shows *"A focus session is running in another tab"*. Choosing **Use here** anyway moves over, and the new tab offers to pick the session up (the usual crash recovery). Reloading the active tab mid-session keeps it active. Internals: architecture.md § One active tab. Guarded by `scripts/test-tabs.mjs`.
+
 ## Categories System
 
 - `loadCategories()` — merges saved + defaults. `{ ...def, ...saved }` so user edits always win.

@@ -33,7 +33,7 @@ Everything here pays off even if the product phase never happens.
 3. **Retire legacy keys** once the store has a clean month (data-model.md already plans this).
 4. ~~**Split `app.js` into native ES modules**~~ — **mostly done 2026-11.** `app.js` is now the entry module and composition root; the code lives in `js/core/` (portable, no DOM, boundary enforced by ESLint), `js/platform/` (browser APIs) and `js/ui/` (DOM), still with no build step. The nudges were the last classic script. Still in `app.js`: the clock, the category archive/delete rules, the active/completed goal filters, and the add-row visibility toggle. See [architecture.md](architecture.md) § Module map.
 5. ~~**Formalize the verification scripts**~~ — **done 2026-08.** Data-integrity suites (`scripts/test-*.mjs`, five as of 2026-11) run via `npm run test:regression`, wired into CI and the deploy gate. Scoped to invariants where a regression loses or corrupts data, not UI behaviour. See [dev-workflow.md](dev-workflow.md) § Regression suites. Still open: crash-recovery and idle-check coverage.
-6. **Day-rollover edge cases** — timezone/clock-backwards and laptop-asleep-across-midnight **fixed 2026-12** (`test-rollover-edges.mjs`); multi-tab in progress (one active tab, decided 2026-12-02). Write the rollover as one pure, repeatable function of `(store, fromDay, toDay)` so it can become sync's idempotent `day.rollover` command (sync.md § Day rollover).
+6. **Day-rollover edge cases** — timezone/clock-backwards and laptop-asleep-across-midnight **fixed 2026-12** (`test-rollover-edges.mjs`); multi-tab **fixed 2026-12** with one active tab (`test-tabs.mjs`). Item done. Write the rollover as one pure, repeatable function of `(store, fromDay, toDay)` so it can become sync's idempotent `day.rollover` command (sync.md § Day rollover).
 
 **Exit:** G1–G3 all true. **Target window:** through ~Sep 2026, alongside daily use — but gates rule, not the calendar.
 
@@ -42,7 +42,7 @@ Everything here pays off even if the product phase never happens.
 Roadmap Phase 2. Goal: **5–15 trusted users, still zero backend, zero accounts.** Their data lives in their browser exactly like yours does.
 
 - `manifest.json` + service worker: installable, offline-capable (cache-first static shell — trivial since there's no API)
-- Multi-tab safety (`storage` event listener or a single-tab lock) — the first thing real users hit that the maintainer never does
+- ~~Multi-tab safety~~ — **done 2026-12**: one active tab via Web Locks (features.md § One active tab)
 - **First-run experience** — empty states and a gentle intro; today the app assumes the maintainer's knowledge
 - Store **migration runner** keyed on `store.version` — beta users will cross schema changes
 - In-app feedback link (mailto or GitHub issue link is enough)

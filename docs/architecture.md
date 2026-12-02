@@ -29,6 +29,7 @@ that section header and is headed for the named file.
 | Need to change… | Look in |
 |---|---|
 | How data is persisted | ✅ `js/platform/storage.js` |
+| One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |
 | Growth stages, milestones, baselining | ✅ `js/core/growth.js` |
 | Daily intentions rules (reading, input parsing, selection filter) | ✅ `js/core/intentions.js` |
@@ -169,6 +170,8 @@ The layering above exists so a native port is a port, not a rewrite:
   AsyncStorage is **async**, so that port either wraps it in an in-memory cache
   hydrated at boot, or the core's save calls become async. This is the single
   biggest decision a native port faces.
+  `tab-lock.js` has no native equivalent: an app has one instance, so a port
+  simply treats itself as the active tab.
 - **`js/ui/` is rewritten.** Drag & drop in particular is pointer-event based
   and deliberately web-only; a native build would use Gesture Handler /
   Reanimated instead. No effort is spent making it portable.
@@ -259,7 +262,9 @@ IIFE in `'use strict'`. What it does, top to bottom:
 
 Notes on code that used to live in `app.js`, kept here because they explain *why*. Each names its file.
 
-**Storage** (`js/platform/storage.js`): `storageGet(key)` / `storageSet(key, value)` — localStorage wrapped in try/catch.
+**Storage** (`js/platform/storage.js`): `storageGet(key)` / `storageSet(key, value)` — localStorage wrapped in try/catch. `stopWrites()` makes every later set/remove a no-op; it's called when another tab takes over (see One active tab below), so a stale tab can't overwrite anything whatever code path tries.
+
+**One active tab** (`js/platform/tab-lock.js`, decided 2026-12-02). `app.js` awaits `TabLock.claimTab()` at the top level, *before* the boot IIFE, which only runs if the tab is active. The tab holds a Web Lock (`daybyday-active-tab`) for its lifetime; a new tab takes it with `steal: true`, which rejects the old tab's request: that tab calls `stopWrites()`, stops checking for a new day, and shows the overlay. Exception: if the lock is held elsewhere **and** a focus snapshot exists, the new tab doesn't take over (overlay variant "A focus session is running in another tab") and never boots. "Use here" sets a per-tab sessionStorage flag and reloads; the flag also means a reload of the active tab always reclaims, even mid-session, so crash recovery still works. A duplicated browser tab copies sessionStorage and so takes over directly: deliberate enough to allow. No Web Locks (very old browsers): every tab is active, as before.
 
 **Categories:**
 - `loadCategories()` (`js/core/state.js`) — merges saved + defaults at boot; saved values win.

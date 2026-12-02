@@ -7,13 +7,18 @@
 // index into the full backlog array, not the visible subset, so a hidden
 // item never shifts what a click acts on.
 
-import { isBacklogItemVisible } from '../core/backlog.js';
+import { isBacklogItemVisible, backlogItemToGoal } from '../core/backlog.js';
 
 let _ctx = null;
 export function configure(c) {
   _ctx = c;
   const { addBacklogBtn, backlogInputEl } = c;
-  if (addBacklogBtn) addBacklogBtn.addEventListener('click', addBacklogItem);
+  // + opens the task modal (like Top 5's +); Enter in the input stays the
+  // quick path that adds straight away.
+  if (addBacklogBtn) addBacklogBtn.addEventListener('click', () => {
+    const n = backlogInputEl ? backlogInputEl.value.trim() : '';
+    openAddToBacklogModal(n, () => { if (backlogInputEl) backlogInputEl.value = ''; });
+  });
   if (backlogInputEl) backlogInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addBacklogItem(); });
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
@@ -75,7 +80,7 @@ function createBacklogElement(item, index) {
     promoteBtn.title = 'Move to active goals';
     promoteBtn.addEventListener('click', () => {
       if (ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
-      ctx.state.goals.push({ name: item.name, hours: item.hours || 0, progress: item.progress || 0, fromBacklog: true, category: item.category || null, repeatable: item.repeatable || false });
+      ctx.state.goals.push(backlogItemToGoal(item));
       ctx.backlog.splice(index, 1);
       ctx.saveState(); ctx.saveBacklog(); ctx.render();
       if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
@@ -95,6 +100,21 @@ function createBacklogElement(item, index) {
   row.append(dragHandle, name, actions);
   ctx.setupBacklogItemDrag(row, item, index);
   return row;
+}
+
+// The task modal, saving to the backlog: name, life area (General unless
+// changed — the backlog's inbox) and repeatable. Used by the card's + and by
+// focus mode, so a task remembered mid-session can be parked without leaving
+// the session. `onAdded(item)` runs after it's saved; `theme` is passed
+// through to the modal (see openTaskDetailModal).
+export function openAddToBacklogModal(name = '', onAdded, theme) {
+  ctx.openTaskDetailModal({ name, category: null, repeatable: false, title: 'Add to Backlog', theme }, result => {
+    if (!result.name) return;
+    const item = { name: result.name, category: result.category || 'general', repeatable: result.repeatable || false };
+    ctx.backlog.push(item);
+    ctx.saveBacklog(); ctx.render();
+    if (onAdded) onAdded(item);
+  });
 }
 
 function addBacklogItem() {

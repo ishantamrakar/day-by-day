@@ -1226,55 +1226,6 @@ footer {
   line-height: 1.6;
 }
 
-/* === Carryover Banner === */
-.carryover-banner {
-  background: linear-gradient(135deg, var(--primary-light) 0%, var(--accent-light) 100%);
-  border-radius: var(--radius);
-  padding: 24px 28px;
-  margin-bottom: 24px;
-  box-shadow: var(--shadow);
-  animation: slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.carryover-header {
-  font-size: 0.92rem;
-  color: var(--text);
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.carryover-icon {
-  font-size: 1.1rem;
-}
-
-.carryover-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 16px 0;
-}
-
-.carryover-list li {
-  font-size: 0.88rem;
-  color: var(--primary);
-  padding: 6px 0 6px 20px;
-  position: relative;
-  font-weight: 500;
-}
-
-.carryover-list li::before {
-  content: '→';
-  position: absolute;
-  left: 0;
-  color: var(--accent);
-}
-
-.carryover-actions {
-  display: flex;
-  gap: 10px;
-}
-
 /* === Carried-over goal hours badge === */
 .prev-hours-badge {
   font-size: 0.7rem;
@@ -4234,6 +4185,66 @@ footer {
   color: var(--primary);
 }
 
+/* === Task modal: theme option ===
+   openTaskDetailModal({ theme: { accent, dark } }). --modal-accent tints the
+   primary button, toggle and focus ring; .task-modal--dark is the same modal
+   recoloured for dark surroundings (focus mode), tinted with the accent so it
+   reads as part of the session rather than a white card dropped on top. */
+.quick-add-modal { --modal-accent: var(--primary); }
+.quick-add-modal .quick-add-input:focus {
+  border-color: var(--modal-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--modal-accent) 14%, transparent);
+}
+.quick-add-modal .toggle-switch input:checked + .toggle-track { background: var(--modal-accent); }
+
+.task-modal-overlay--dark { background: rgba(0,0,0,0.35); }
+.quick-add-modal.task-modal--dark {
+  background: color-mix(in srgb, var(--modal-accent) 14%, rgba(22,26,24,0.94));
+  border-color: rgba(255,255,255,0.1);
+  border-bottom-color: rgba(255,255,255,0.05);
+  box-shadow: 0 24px 64px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.task-modal--dark .quick-add-title { color: rgba(255,255,255,0.92); }
+.task-modal--dark .cat-modal-label,
+.task-modal--dark .quick-add-repeat-sub { color: rgba(255,255,255,0.5); }
+.task-modal--dark .quick-add-repeat-label { color: rgba(255,255,255,0.85); }
+.task-modal--dark .cat-modal-close { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6); }
+.task-modal--dark .cat-modal-close:hover { background: rgba(255,255,255,0.14); color: rgba(255,255,255,0.9); }
+.task-modal--dark .quick-add-input {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.14);
+  color: rgba(255,255,255,0.92);
+}
+.task-modal--dark .quick-add-input::placeholder { color: rgba(255,255,255,0.38); }
+.task-modal--dark .task-modal-cat-chip {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.68);
+}
+.task-modal--dark .task-modal-cat-chip:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.9); }
+.task-modal--dark .task-modal-cat-chip.selected {
+  background: color-mix(in srgb, var(--chip-color, var(--modal-accent)) 24%, transparent);
+  border-color: var(--chip-color, var(--modal-accent));
+  color: color-mix(in srgb, var(--chip-color, var(--modal-accent)) 55%, white);
+}
+.task-modal--dark .quick-add-repeat-row { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.07); }
+.task-modal--dark .toggle-track { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.08); }
+.task-modal--dark .btn-primary {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.12) 100%),
+    var(--modal-accent);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 14px color-mix(in srgb, var(--modal-accent) 35%, transparent),
+              inset 0 1px 0 rgba(255,255,255,0.22);
+}
+.task-modal--dark .btn-primary:hover { filter: brightness(1.08); }
+.task-modal--dark .btn-ghost {
+  background: rgba(255,255,255,0.07);
+  border-color: rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.7);
+  box-shadow: none;
+}
+.task-modal--dark .btn-ghost:hover { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.9); }
+
 /* ============================================================
    DONE ITEM — category emoji badge
    ============================================================ */
@@ -4942,25 +4953,32 @@ footer {
   flex-direction: column;
   overflow-y: auto;
   padding: 0;
+  /* Scrolls (wheel, trackpad, keyboard) without a scrollbar on screen —
+     focus mode stays visually quiet. */
+  scrollbar-width: none;
 }
+.focus-col::-webkit-scrollbar { display: none; }
+/* Columns are vertically centred with auto margins, not justify-content:
+   center, which clips overflow at the top where it can't be scrolled to —
+   long session notes or a short viewport would hide the first entries. */
+.focus-col > :first-child { margin-top: auto; }
+.focus-col > :last-child { margin-bottom: auto; }
 
 .focus-col-left {
   gap: 20px;
-  justify-content: center;
   align-items: flex-start;
 }
 
 .focus-col-center {
   align-items: center;
-  justify-content: center;
   text-align: center;
   gap: 18px;
 }
 
 .focus-col-right {
-  gap: 16px;
-  justify-content: center;
-  align-items: flex-start;
+  gap: 12px;
+  /* Every card takes the column's width, whatever its text length. */
+  align-items: stretch;
 }
 
 .focus-col-title {
@@ -5060,7 +5078,9 @@ footer {
 .focus-notes-input {
   min-height: 120px;
   font-size: 0.9rem;
+  scrollbar-width: none;
 }
+.focus-notes-input::-webkit-scrollbar { display: none; }
 
 .focus-done-btn {
   margin-top: 8px;
@@ -5094,6 +5114,14 @@ footer {
   border-radius: var(--radius-sm);
   padding: 14px 16px;
 }
+/* Two small tools side by side (box breathing, grounding). */
+.focus-tool-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.focus-tool-card--tile { padding: 12px 14px; gap: 4px; }
+.focus-tool-card--tile .focus-tool-icon { font-size: 0.95rem; margin-right: 6px; vertical-align: -1px; }
 
 .focus-tool-icon {
   font-size: 1.1rem;
@@ -5146,7 +5174,18 @@ footer {
 /* Exit screen */
 .focus-exit-screen {
   gap: 14px;
+  /* The exit check-in can outgrow a short window (shared-time rows, an open
+     reflection box). It scrolls within itself, scrollbar hidden like the rest
+     of focus mode, and is centred with auto margins so nothing is clipped at
+     the top where it couldn't be scrolled to. */
+  justify-content: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
+.focus-exit-screen::-webkit-scrollbar { display: none; }
+.focus-exit-screen > :first-child { margin-top: auto; }
+.focus-exit-screen > :last-child { margin-bottom: auto; }
 
 .focus-lesson-area {
   width: 100%;
@@ -5784,6 +5823,45 @@ footer {
   font-weight: 700;
   color: rgba(255,255,255,0.85);
   min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared session time: a compact version of the focus tag chip (task names in
+   the tools card and the exit screen), and one row per task in the split. */
+.focus-entry-tag--compact {
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 0.78rem;
+}
+.focus-entry-tag--compact.selected { transform: none; }
+.focus-share-chips { justify-content: flex-start; gap: 8px; }
+.focus-share-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.focus-share-section .focus-share-chips { justify-content: center; }
+.focus-share-rows { display: flex; flex-direction: column; gap: 10px; }
+.focus-share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) 1fr 7.5rem;
+  align-items: center;
+  gap: 12px;
+}
+.focus-share-name {
+  color: rgba(255,255,255,0.8);
+  font-size: 0.85rem;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-share-amount {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.85rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

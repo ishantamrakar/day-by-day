@@ -11,6 +11,8 @@
 > 4. After it merges to `develop`, a `develop → main` PR ships it (push to `main` auto-deploys to Pages).
 >
 > Prefer small, verifiable steps each with their own commit point. See [docs/dev-workflow.md](docs/dev-workflow.md).
+>
+> **Session handoff:** read [NEXT.md](NEXT.md) first in every session — it says where the last one left off and what's planned. Rewrite it at every commit point and before ending a session, and include it in the commit.
 
 Finitude-aware daily focus app. Personal tool first, product eventually. Inspired by Oliver Burkeman's *4,000 Weeks* — embrace limits, act imperfectly, focus on what matters.
 
@@ -38,6 +40,7 @@ inward, and ESLint enforces it (no browser globals in core). See
 
 | File | Contents |
 |------|----------|
+| [NEXT.md](NEXT.md) | Session handoff: current state, agreed next steps, loose ends. Rewritten each session |
 | [docs/architecture.md](docs/architecture.md) | State shapes, localStorage keys, file internals, key functions |
 | [docs/data-model.md](docs/data-model.md) | Unified store schema, store⇄view adapter, future DB design |
 | [docs/design-system.md](docs/design-system.md) | Colors, depth/glass system, buttons, typography, guardrails |

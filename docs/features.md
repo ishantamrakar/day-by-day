@@ -65,6 +65,14 @@ Deliberately **not** filtered by focus categories: the focus picker decides what
 
 The day-transition modal is the **only** carryover UI (the old "Continue These Goals" banner was removed 2026-11). Reloading before answering it brings the modal back (`settlePendingCarryover()`), so leftovers are never left pending unseen, where the next rollover would drop them.
 
+### When a new day begins
+
+- **Only forward.** A new day starts when the calendar date is *later* than the open day (`isNewDay()` in `js/core/day.js`). If the clock goes back (flying west, a manual clock change), the open day stays open until the calendar passes it. Before 2026-12 the app "rolled back" to the earlier date, which showed that date's finished goals as today's and could overwrite tasks stored under either date. The focus-session crash snapshot is stamped with the open day too, so a session in that window is restored, not discarded.
+- **On waking, not up to a minute later.** Besides the once-a-minute check, `checkForNewDay()` runs when the tab becomes visible, the window regains focus, or the page is restored from the back/forward cache. A laptop that slept across midnight rolls over the moment it's back in front of you.
+- Both rollover paths (reload, and the tab open past midnight) build the new day with the same `nextDayState()` (`js/core/state.js`).
+
+Guarded by `scripts/test-rollover-edges.mjs`.
+
 ## Categories System
 
 - `loadCategories()` — merges saved + defaults. `{ ...def, ...saved }` so user edits always win.

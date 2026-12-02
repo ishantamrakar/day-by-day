@@ -8,6 +8,15 @@ export function getTodayString(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+// Has a new day begun since `storedDate`? Only ever FORWARD: when the clock
+// goes back (flying west, a manual clock change) the current day stays open
+// until the calendar passes it. Rolling "back" would start a fresh earlier
+// day, and saving it would overwrite the tasks already stored for that date.
+// YYYY-MM-DD strings compare correctly as plain strings.
+export function isNewDay(storedDate, today) {
+  return !!storedDate && today > storedDate;
+}
+
 // A blank day, ready to be filled.
 export function getDefaultState(date = getTodayString()) {
   return {

@@ -13,13 +13,15 @@
   Until then: use the app daily, export weekly, and don't change the storage format.
 - **Sync decided 2026-12-02:** our own small server with a command log + sync token (Todoist-style), offline-first.
   Design and phases S0–S4 in [docs/sync.md](docs/sync.md); product-plan.md resequenced (sync before the PWA beta).
-- **Uncommitted:** docs/sync.md and the plan/doc updates that point to it (`feature/sync-design`).
+- **On `feature/rollover-edge-cases`:** step 1 done (forward-only rollover; new-day check on wake). Step 2, one active tab, is next.
 
 ## Next up (agreed plan)
 
-1. **Day-rollover edge cases** on `feature/rollover-edge-cases`: several tabs open at midnight, timezone change, laptop
-   asleep across midnight. Pin current behaviour with tests first. **Write rollover as one pure, repeatable function of
-   `(store, fromDay, toDay)`** so it becomes sync's idempotent `day.rollover` command later (sync.md § Day rollover).
+1. **One active tab** (decided 2026-12-02), same branch. Web Locks with `steal`: the newest tab takes over, older tabs
+   stop writing (blocked in `js/platform/storage.js`) and show a calm "open in another tab · Use here" overlay. A new
+   tab doesn't take over while a focus session runs elsewhere unless asked. "Use here" reloads, so no stale state.
+   Then the branch's PR. Rollover is already one builder (`nextDayState`); making it a pure `(store, fromDay, toDay)`
+   function is sync S2 work (sync.md § Day rollover).
 2. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
 3. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
 

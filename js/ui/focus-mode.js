@@ -29,7 +29,6 @@ const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 const storageGet = (k) => _ctx.storageGet(k);
 const storageSet = (k, v) => _ctx.storageSet(k, v);
 const storageRemove = (k) => _ctx.storageRemove(k);
-const getTodayString = () => _ctx.getTodayString();
 const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';
 
 
@@ -305,7 +304,10 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   // every deliberate close so it only survives crashes/reloads.
   function persistSnapshot() {
     storageSet(FOCUS_SNAPSHOT_KEY, JSON.stringify({
-      date: getTodayString(),
+      // The app's current day, not the calendar date: they differ while the
+      // clock is behind the open day (see isNewDay in js/core/day.js), and
+      // the session belongs to the day it was worked in.
+      date: ctx.state.date,
       goalName: goal.name,
       category: goal.category || null,
       sessionStartTime, sessionIntention, sessionEntryTag, sessionEntryNote,
@@ -1345,7 +1347,7 @@ export function checkForCrashedFocusSession() {
     storageRemove(FOCUS_SNAPSHOT_KEY);
     return;
   }
-  if (snap.date !== getTodayString()) {
+  if (snap.date !== ctx.state.date) {
     // From an earlier day: retire it onto the day it was worked (js/core/
     // sessions.js) rather than resuming a clock that has been running unwatched.
     const gain = Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory });

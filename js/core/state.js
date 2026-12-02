@@ -14,7 +14,7 @@
 // to go through setState/setBacklog.
 
 import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, HISTORY_KEY } from './keys.js';
-import { getTodayString, getDefaultState } from './day.js';
+import { getTodayString, getDefaultState, isNewDay } from './day.js';
 
 // --- Injected persistence ------------------------------------------------
 // Core must not reach into js/platform (dependencies point inward, and ESLint
@@ -96,16 +96,25 @@ export function loadState(archiveDay) {
       p.successes = p.successes || [];
       p.failures = p.failures || [];
       p.quickDone = p.quickDone || [];
-      if (p.date === getTodayString()) return { state: p, prevDay: null };
+      // Not a new day: today, or a stored day LATER than today because the
+      // clock went back. Either way the stored day stays open (see isNewDay).
+      if (!isNewDay(p.date, getTodayString())) return { state: p, prevDay: null };
 
       // A new day: archive what just ended and carry the unfinished forward.
       if (archiveDay) archiveDay(p);
-      const ns = getDefaultState();
-      ns._carryover = buildCarryover(p);
-      return { state: ns, prevDay: p };
+      return { state: nextDayState(p), prevDay: p };
     }
   } catch (e) { /* corrupt JSON: start today clean rather than blocking boot */ }
   return { state: getDefaultState(), prevDay: null };
+}
+
+// The day that follows `prev`: blank, plus its unfinished work as _carryover.
+// The one builder both rollover paths use (reload on a later date, and the
+// tab open past midnight in app.js), so they can't drift apart.
+export function nextDayState(prev, today = getTodayString()) {
+  const ns = getDefaultState(today);
+  ns._carryover = buildCarryover(prev);
+  return ns;
 }
 
 // Unfinished work from the day that ended, shaped for the transition modal.

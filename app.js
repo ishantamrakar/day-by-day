@@ -7,7 +7,10 @@
 
 import {
   storageGet, storageSet, storageRemove, isStorageAvailable, storageKeysWithPrefix,
+  stopWrites, canWrite,
 } from './js/platform/storage.js';
+import * as TabLock from './js/platform/tab-lock.js';
+import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -18,11 +21,11 @@ import {
   getIntentionFor as coreGetIntentionFor,
 } from './js/core/intentions.js';
 import {
-  getTodayString, getDefaultState, dayHasWork,
+  getTodayString, getDefaultState, dayHasWork, isNewDay,
   findLastActiveDay as coreFindLastActiveDay,
 } from './js/core/day.js';
 import {
-  STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY,
+  STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
 } from './js/core/keys.js';
 import * as CoreState from './js/core/state.js';
 import * as CoreStore from './js/core/store.js';
@@ -53,7 +56,28 @@ import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
 
-(function () {
+// =========================================================
+// ONE ACTIVE TAB — js/platform/tab-lock.js
+// =========================================================
+// Claimed before anything boots: a tab that isn't active must not load,
+// migrate or save anything. When a newer tab takes over later, this one stops
+// writing at once (stopWrites) and shows the overlay; "Use here" reloads.
+const tab = await TabLock.claimTab({
+  // The focus snapshot exists only while a session runs in the active tab. A
+  // crashed tab has already released the lock, so its leftover snapshot can't
+  // make this check say "busy".
+  isBusyElsewhere: () => !!storageGet(FOCUS_SNAPSHOT_KEY),
+  onLost: () => {
+    stopWrites();
+    showTabElsewhere({ onUseHere: TabLock.useHere });
+  },
+});
+if (!tab.active) {
+  stopWrites();
+  showTabElsewhere({ reason: tab.reason, onUseHere: TabLock.useHere });
+}
+
+if (tab.active) (function () {
   'use strict';
 
   const MAX_GOALS = 5;
@@ -915,8 +939,11 @@ import { initNudges } from './js/ui/nudges.js';
 
 
   function checkForNewDay() {
-    const today = getTodayString();
-    if (state.date !== today) {
+    // A tab another tab took over is frozen: no rollover, no modal under the
+    // overlay (its writes are stopped anyway).
+    if (!canWrite()) return;
+    // Forward only: a clock that went back keeps the current day (isNewDay).
+    if (isNewDay(state.date, getTodayString())) {
       const prev = state;
       // Close any focus session still running as the day turns. Its exit
       // handler closes over `state.goals[index]`, so left open it would log
@@ -925,11 +952,9 @@ import { initNudges } from './js/ui/nudges.js';
       // archived along with it.
       closeFocusSessionForRollover(prev);
       archiveDay(prev);
-      const ns = getDefaultState();
       // The same builder loadState uses on reopen, so both rollover paths
       // (reopen on a later date / tab open past midnight) can't drift apart.
-      ns._carryover = CoreState.buildCarryover(prev);
-      state = ns;
+      state = CoreState.nextDayState(prev);
       CoreState.setState(state); // keep core's binding in step (see above)
       saveState();
       render();
@@ -944,6 +969,14 @@ import { initNudges } from './js/ui/nudges.js';
     const msLeft = (60 - new Date().getSeconds()) * 1000 - new Date().getMilliseconds();
     setTimeout(() => { checkForNewDay(); setInterval(checkForNewDay, 60000); }, msLeft);
   })();
+  // Timers don't run while a laptop sleeps, so waking past midnight would
+  // leave up to a minute in which work lands on yesterday. Check the moment
+  // the page is back in front of the user instead.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForNewDay();
+  });
+  window.addEventListener('focus', checkForNewDay);
+  window.addEventListener('pageshow', e => { if (e.persisted) checkForNewDay(); });
 
   // =========================================================
   // PUBLIC API
@@ -969,8 +1002,9 @@ import { initNudges } from './js/ui/nudges.js';
   // loss: the next rollover rebuilds _carryover from that day's goals.
   function settlePendingCarryover() {
     if (!state._carryover || state._carryover.length === 0) return;
-    const today = getTodayString();
-    const latest = loadHistory().filter(d => d && d.date && d.date < today)
+    // Days before the CURRENT day, which can be later than the calendar date
+    // if the clock went back (see isNewDay).
+    const latest = loadHistory().filter(d => d && d.date && d.date < state.date)
       .sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
     const { day } = findLastActiveDay(latest || null);
     if (day) { showDayTransitionModal(day); return; }

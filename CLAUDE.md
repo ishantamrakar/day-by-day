@@ -47,7 +47,8 @@ inward, and ESLint enforces it (no browser globals in core). See
 | [docs/features.md](docs/features.md) | All implemented features, how each system works |
 | [docs/drag-drop.md](docs/drag-drop.md) | Drag & drop deep dive — all three systems, known bugs |
 | [docs/roadmap.md](docs/roadmap.md) | Known bugs, backlog, future ideas, product vision |
-| [docs/product-plan.md](docs/product-plan.md) | Product-phase gates and stages: hardening → PWA beta → sync → monetization |
+| [docs/sync.md](docs/sync.md) | Multi-device sync design: command log, conflict rules, rollover idempotency, phases |
+| [docs/product-plan.md](docs/product-plan.md) | Product-phase gates and stages: hardening → sync → PWA beta → monetization |
 | [docs/dev-workflow.md](docs/dev-workflow.md) | Branch model (`main`/`develop`/`feature/*`), CI checks, GitHub Pages deploy |
 | [docs/launch-checklist.md](docs/launch-checklist.md) | What must be true before public/social posting — pursuing gate G4 |
 

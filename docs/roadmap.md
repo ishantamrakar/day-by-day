@@ -83,13 +83,13 @@ This is not task management. It's **finitude-aware focus** — helping you feel 
 
 **Phases:**
 1. **Now** — vanilla web app, self-use, rapid iteration. No infra, no accounts.
-2. **PWA** — offline, home screen install. Still no backend. (Web push deliberately skipped — browser notifications were unreliable and were removed 2026-11.)
+2. **Sync + PWA** — laptop ↔ phone via our own small sync server (decided 2026-12-02, [sync.md](sync.md)), then offline home-screen install. The app keeps working with no account and no network. (Web push deliberately skipped — browser notifications were unreliable and were removed 2026-11.)
 3. **Native iOS/macOS** — SwiftUI, iCloud sync, real OS notifications (the nudge messages in `js/core/nudges.js` are the starting content). The glass design language maps directly to visionOS/iOS 26.
 4. **Multi-platform** — subscription for sync + AI nudges.
 
 **Architectural decisions that matter for the future:**
 - State shape `{ date, goals, distractions, successes, failures, quickDone }` is portable — keep it clean
-- `totalHours` is a running accumulator by design — store as a field when porting to a backend, don't recompute
+- `totalHours` is a running accumulator today; under sync it becomes the cached sum of hour deltas (decided 2026-12-02, see [sync.md](sync.md))
 - No DOM-coupled logic — business logic lives in `js/core/`, which ESLint keeps free of DOM and browser APIs, so a React Native or SwiftUI port reuses or transliterates it (see architecture.md § Porting)
 - The Day Transition Modal will eventually suggest tasks based on momentum, not just hours imbalance
 

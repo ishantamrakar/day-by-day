@@ -56,7 +56,7 @@ One shape for all task-like things, discriminated by `type`:
 ```js
 { id, name, emoji, color, totalHours, vision? }
 ```
-`totalHours` is a running accumulator (`+= delta`, never recomputed) — preserve this when porting.
+`totalHours` is a running accumulator (`+= delta`, never recomputed) today. **Planned change:** under sync it becomes the sum of hour-delta commands, cached here and rebuildable (see [sync.md](sync.md) § Conflict rules).
 
 ## Store ⇄ view adapter (js/core/store.js)
 
@@ -83,6 +83,8 @@ Import validates `app` + presence of `daybyday_store`/`daybyday_data`, clears al
 `daybyday_data`, `daybyday_backlog`, `daybyday_categories`, `daybyday_history` are still written on every save, so the migration is reversible for one version. They can be retired once the store has proven stable.
 
 ## Future database schema (not built — design target)
+
+> Since 2026-12-02 the planned source of truth on a server is a **command log** ([sync.md](sync.md)). The tables below remain useful as a read model built from it.
 
 When a backend arrives, the store maps to these tables, all scoped by `user_id`:
 

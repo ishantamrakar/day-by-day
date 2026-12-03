@@ -22,15 +22,27 @@ try {
 
 export function isStorageAvailable() { return storageAvailable; }
 
+// One active tab (js/platform/tab-lock.js): a tab that another tab has taken
+// over must never write again. Its in-memory day is stale, so any save, even
+// a timer's, would overwrite the active tab's work. Stopping writes HERE,
+// where every save in the app ends up, makes that a guarantee rather than a
+// rule each caller has to remember. One-way: only a reload makes a tab
+// active again.
+let writesStopped = false;
+export function stopWrites() { writesStopped = true; }
+export function canWrite() { return !writesStopped; }
+
 export function storageGet(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
 }
 
 export function storageSet(key, value) {
+  if (writesStopped) return;
   try { localStorage.setItem(key, value); } catch (e) { /* quota or private mode */ }
 }
 
 export function storageRemove(key) {
+  if (writesStopped) return;
   try { localStorage.removeItem(key); } catch (e) { /* nothing to undo */ }
 }
 

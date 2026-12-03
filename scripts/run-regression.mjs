@@ -7,6 +7,8 @@ import { spawn } from 'node:child_process';
 const SUITES = [
   'scripts/test-backlog.mjs',
   'scripts/test-rollover.mjs',
+  'scripts/test-rollover-edges.mjs',
+  'scripts/test-tabs.mjs',
   'scripts/test-hours.mjs',
   'scripts/test-growth.mjs',
   'scripts/test-day-logic.mjs',

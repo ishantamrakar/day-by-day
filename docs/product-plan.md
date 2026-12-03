@@ -33,7 +33,7 @@ Everything here pays off even if the product phase never happens.
 3. **Retire legacy keys** once the store has a clean month (data-model.md already plans this).
 4. ~~**Split `app.js` into native ES modules**~~ — **mostly done 2026-11.** `app.js` is now the entry module and composition root; the code lives in `js/core/` (portable, no DOM, boundary enforced by ESLint), `js/platform/` (browser APIs) and `js/ui/` (DOM), still with no build step. The nudges were the last classic script. Still in `app.js`: the clock, the category archive/delete rules, the active/completed goal filters, and the add-row visibility toggle. See [architecture.md](architecture.md) § Module map.
 5. ~~**Formalize the verification scripts**~~ — **done 2026-08.** Data-integrity suites (`scripts/test-*.mjs`, five as of 2026-11) run via `npm run test:regression`, wired into CI and the deploy gate. Scoped to invariants where a regression loses or corrupts data, not UI behaviour. See [dev-workflow.md](dev-workflow.md) § Regression suites. Still open: crash-recovery and idle-check coverage.
-6. **Day-rollover edge cases** — multi-tab open at midnight, timezone changes, laptop-asleep-across-midnight.
+6. **Day-rollover edge cases** — timezone/clock-backwards and laptop-asleep-across-midnight **fixed 2026-12** (`test-rollover-edges.mjs`); multi-tab **fixed 2026-12** with one active tab (`test-tabs.mjs`). Item done. Write the rollover as one pure, repeatable function of `(store, fromDay, toDay)` so it can become sync's idempotent `day.rollover` command (sync.md § Day rollover).
 
 **Exit:** G1–G3 all true. **Target window:** through ~Sep 2026, alongside daily use — but gates rule, not the calendar.
 
@@ -42,7 +42,7 @@ Everything here pays off even if the product phase never happens.
 Roadmap Phase 2. Goal: **5–15 trusted users, still zero backend, zero accounts.** Their data lives in their browser exactly like yours does.
 
 - `manifest.json` + service worker: installable, offline-capable (cache-first static shell — trivial since there's no API)
-- Multi-tab safety (`storage` event listener or a single-tab lock) — the first thing real users hit that the maintainer never does
+- ~~Multi-tab safety~~ — **done 2026-12**: one active tab via Web Locks (features.md § One active tab)
 - **First-run experience** — empty states and a gentle intro; today the app assumes the maintainer's knowledge
 - Store **migration runner** keyed on `store.version` — beta users will cross schema changes
 - In-app feedback link (mailto or GitHub issue link is enough)
@@ -54,11 +54,13 @@ Roadmap Phase 2. Goal: **5–15 trusted users, still zero backend, zero accounts
 
 ## Stage 2 — Accounts + sync (the real product line)
 
+> **Resequenced 2026-12-02.** The maintainer needs laptop ↔ phone sync for their own use, so the *sync* work moves ahead of the Stage 1 beta instead of waiting for beta demand: a personal server first, then the PWA beta ships with sync from day one. Design, phases and gates are in [sync.md](sync.md). The bullets below are updated to match; accounts for *other* users still wait for Stage 1 pull.
+
 Only entered on demonstrated Stage-1 pull. This is the expensive door.
 
-- **Backend:** managed platform (e.g. Supabase) over hand-rolled — the table schema is already designed in data-model.md § Future database schema
+- **Backend:** our own small server with a command log (sync.md § Server). Postgres may be managed (Supabase / Neon), but the sync protocol is ours, not a vendor's. The relational schema in data-model.md becomes a read model, not the source of truth
 - **Auth:** magic-link email (calm, passwordless — fits the philosophy)
-- **Sync model:** local-first. localStorage stays the working copy; server reconciles. Last-write-wins per entity is acceptable at this scale — a single user on two devices, not collaboration
+- **Sync model:** local-first. localStorage stays the working copy. Every change is a command in an outbox; the server orders commands and returns changes since a sync token. Last-write-wins **per field**, hours as deltas, deletes win (sync.md § Conflict rules)
 - **Migration:** Stage-0 export/import becomes "import my existing data into my account"
 - **Privacy stance decided up front:** journal entries and session reflections are intimate. Minimum: encryption at rest + a written policy. Consider E2E-encrypting journal text — a real differentiator for this kind of app
 - **Framework decision reopens here** (and only here): sync introduces loading/error/conflict UI state, which is where declarative rendering earns its cost. If adopted, do the framework and data-layer migrations together — Preact/Svelte before React for footprint. Never rewrite twice
@@ -85,5 +87,7 @@ Only entered on demonstrated Stage-1 pull. This is the expensive door.
 |------|------|
 | Jul–Sep 2026 | Stage 0 hardening alongside daily use |
 | ~Oct 2026 | Gate check G1–G5 |
-| Q4 2026 | Stage 1 PWA private beta (if gates pass) |
-| Early 2027 | Stage 2 go/no-go, based on beta retention + sync demand |
+| 2026-12-02 → 2027-01-01 | G2 30-day clean window (release #18); sync design (sync.md S0) |
+| Jan 2027 | Retire legacy keys (G3), then the local command layer (sync.md S1–S2) |
+| ~Feb 2027 | Personal sync server, laptop ↔ phone (S3) |
+| After S3 | Stage 1 PWA private beta, with sync (S4) |

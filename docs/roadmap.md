@@ -20,6 +20,10 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - `makeEditable` reaches modules two ways: `js/ui/tasks.js` and `js/ui/done-today.js` import it directly, while Backlog and Journal get it through `configure()`. Pick one.
 - The encouragement-message choice is pure logic still sitting in `js/ui/summary.js`; it could move to `js/core/summary.js`.
 
+**Fixed (2026-12):** with two tabs open, each saved its own in-memory copy of the day, so the last save silently erased the other tab's changes, and at midnight both tabs showed the day-transition modal. Per the maintainer's decision, the app now runs in one active tab (Web Locks): older tabs stop writing and show a "Use here" overlay. Guarded in `scripts/test-tabs.mjs`.
+
+**Fixed (2026-12):** the clock going backwards (flying west, a manual clock change) "rolled over" to the earlier date: the app showed that date's finished goals as today's, archived the later day early, and could overwrite tasks stored under either date. Rollover is now forward-only (`isNewDay`). Also, a laptop waking past midnight could log up to a minute of work against yesterday; the new-day check now also runs on visibility, focus and back/forward-cache restore. Guarded in `scripts/test-rollover-edges.mjs`.
+
 **Fixed (2026-11):** a focus session left running overnight and retired on the next day's *reload* added its hours to the goal on its own day but not to the life area's total; the tab-open midnight path always did. Both paths now credit the area. Guarded in `scripts/test-checkpoints.mjs`.
 
 **Fixed (2026-11):** the encouragement line said "All 1 goals done." (now "Your goal is done."), and the Settings backup summary could say "1 tasks · 1 focus sessions". Inline edits (`makeEditable`) no longer save when Escape is pressed or the text is unchanged. Guarded by "Small UI rules" in `scripts/test-backlog.mjs`.
@@ -83,13 +87,13 @@ This is not task management. It's **finitude-aware focus** — helping you feel 
 
 **Phases:**
 1. **Now** — vanilla web app, self-use, rapid iteration. No infra, no accounts.
-2. **PWA** — offline, home screen install. Still no backend. (Web push deliberately skipped — browser notifications were unreliable and were removed 2026-11.)
+2. **Sync + PWA** — laptop ↔ phone via our own small sync server (decided 2026-12-02, [sync.md](sync.md)), then offline home-screen install. The app keeps working with no account and no network. (Web push deliberately skipped — browser notifications were unreliable and were removed 2026-11.)
 3. **Native iOS/macOS** — SwiftUI, iCloud sync, real OS notifications (the nudge messages in `js/core/nudges.js` are the starting content). The glass design language maps directly to visionOS/iOS 26.
 4. **Multi-platform** — subscription for sync + AI nudges.
 
 **Architectural decisions that matter for the future:**
 - State shape `{ date, goals, distractions, successes, failures, quickDone }` is portable — keep it clean
-- `totalHours` is a running accumulator by design — store as a field when porting to a backend, don't recompute
+- `totalHours` is a running accumulator today; under sync it becomes the cached sum of hour deltas (decided 2026-12-02, see [sync.md](sync.md))
 - No DOM-coupled logic — business logic lives in `js/core/`, which ESLint keeps free of DOM and browser APIs, so a React Native or SwiftUI port reuses or transliterates it (see architecture.md § Porting)
 - The Day Transition Modal will eventually suggest tasks based on momentum, not just hours imbalance
 

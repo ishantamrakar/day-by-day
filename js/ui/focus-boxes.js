@@ -1,28 +1,36 @@
-// UI: the running focus session on a phone — three floating boxes.
+// UI: the running focus session on a phone.
 //
 // Why (2026-12): the desktop's three columns (This session / Task / Focus
-// tools) were unusable on a tall, narrow screen. Decided with the
-// maintainer 2026-12-04:
-//   - Resting: three boxes stacked, each one line (title + a summary).
-//   - Tap a box: the other two go, it fills the screen, and a Back button at
-//     the bottom returns to the three boxes.
-//   - A minute with no tap, key or scroll: back to the three boxes. The
-//     resting "This session" box shows the intention, so idling lands on a
-//     quiet reminder of why you sat down.
+// tools) were unusable on a tall, narrow screen. A first version made all
+// three tappable boxes; on the phone that hid the task and the note box,
+// the two things used all the time. Decided with the maintainer 2026-12-04:
 //
-// The columns themselves are built by focus-mode.js; this only adds the box
-// headers, the Back button and the state classes. All of it is laid out by
-// style.css § "Focus mode on phones"; on a wider screen the headers and
-// buttons are hidden and the columns show as before.
+//   - The task (emoji + name) always sits at the top.
+//   - Two boxes below it: This session (its summary is the intention) and
+//     Focus tools. Tap one: the other goes, it fills the space under the
+//     task name, and Back returns.
+//   - Under the boxes, always: "Add a note" and "I'm done for now". Add a
+//     note opens the text box + Save right there (no box); the button turns
+//     into Cancel. Saving closes it.
+//   - A minute with no tap, key, scroll or typing: back to that resting
+//     screen (box closed, note box closed, keyboard away), except while box
+//     breathing runs.
+//
+// focus-mode.js builds the columns; this adds the box headers, the buttons
+// and the state classes. style.css § "The running session on phones" lays it
+// out, with the centre column flattened (display: contents) so its pieces
+// can sit above and below the boxes. Above 800px all of it is hidden and the
+// columns show as before.
 
 export const FOCUS_BOX_IDLE_MS = 60 * 1000;
 const IDLE_CHECK_MS = 5 * 1000;
 
 // boxes: [{ col, icon, title, summary: () => string }]
-// opts.isBusy(): true while the open box is doing something the user is
-//   watching without touching (box breathing), so idling doesn't hide it.
-// opts.onDone(): the resting screen's "I'm done for now".
-// Returns { refresh } to re-read the summaries.
+// opts.composer: the note box (wrapper element) and opts.noteInput its field.
+// opts.isBusy(): true while something is running that the user watches
+//   without touching (box breathing), so idling doesn't hide it.
+// opts.onDone(): "I'm done for now".
+// Returns { refresh, closeComposer }.
 export function setUpFocusBoxes(screen, grid, boxes, opts = {}) {
   const heads = boxes.map(box => {
     const head = document.createElement('button');
@@ -45,28 +53,55 @@ export function setUpFocusBoxes(screen, grid, boxes, opts = {}) {
     return { box, summary };
   });
 
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'focus-box-back';
-  back.textContent = 'Back';
-  back.addEventListener('click', rest);
+  const makeBtn = (cls, label, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  };
 
-  // The done button lives in the Task box; without this one, finishing would
-  // mean opening a box first. Shares .focus-done-btn so, like the original,
-  // it isn't counted as a checkpoint.
-  const doneRest = document.createElement('button');
-  doneRest.type = 'button';
-  doneRest.className = 'focus-done-btn focus-done-rest';
-  doneRest.textContent = 'I\'m done for now';
-  doneRest.addEventListener('click', () => opts.onDone && opts.onDone());
+  const back = makeBtn('focus-box-back', 'Back', rest);
 
-  grid.after(back, doneRest);
+  // The phone's own bar. "I'm done" shares .focus-done-btn with the desktop
+  // one, so it isn't counted as a checkpoint either.
+  const noteBtn = makeBtn('focus-bar-btn focus-bar-note', 'Add a note', () => {
+    if (screen.classList.contains('focus-composing')) closeComposer();
+    else openComposer();
+  });
+  const doneBtn = makeBtn('focus-bar-btn focus-done-btn focus-bar-done', 'I\'m done for now',
+    () => opts.onDone && opts.onDone());
+  const bar = document.createElement('div');
+  bar.className = 'focus-phone-bar';
+  bar.append(noteBtn, doneBtn);
+
+  grid.after(back, bar);
 
   function refresh() {
     heads.forEach(({ box, summary }) => { summary.textContent = box.summary(); });
   }
 
+  function putKeyboardAway() {
+    const a = document.activeElement;
+    if (a && screen.contains(a)) a.blur();
+  }
+
+  function openComposer() {
+    screen.classList.add('focus-composing');
+    noteBtn.textContent = 'Cancel';
+    if (opts.noteInput) opts.noteInput.focus();
+  }
+
+  function closeComposer() {
+    if (!screen.classList.contains('focus-composing')) return;
+    putKeyboardAway();
+    screen.classList.remove('focus-composing');
+    noteBtn.textContent = 'Add a note';
+  }
+
   function open(box) {
+    closeComposer();
     boxes.forEach(b => b.col.classList.toggle('focus-box-active', b === box));
     screen.classList.add('focus-box-open');
     box.col.scrollTop = 0;
@@ -74,10 +109,9 @@ export function setUpFocusBoxes(screen, grid, boxes, opts = {}) {
   }
 
   function rest() {
+    closeComposer();
     if (!screen.classList.contains('focus-box-open')) return;
-    // Put the keyboard away with the box it was typing into.
-    const a = document.activeElement;
-    if (a && screen.contains(a)) a.blur();
+    putKeyboardAway();
     screen.classList.remove('focus-box-open');
     boxes.forEach(b => b.col.classList.remove('focus-box-active'));
     refresh();
@@ -96,5 +130,5 @@ export function setUpFocusBoxes(screen, grid, boxes, opts = {}) {
   }, IDLE_CHECK_MS);
 
   refresh();
-  return { refresh };
+  return { refresh, closeComposer };
 }

@@ -9,7 +9,8 @@
 // mattered most: no sideways overflow (phone and narrow desktop window), and
 // Settings (export) reachable, and focus mode usable: it scrolls itself, its
 // fields don't trigger iOS zoom, and it fits above the keyboard; the running
-// session is three boxes (js/ui/focus-boxes.js) that rest after a minute.
+// session (js/ui/focus-boxes.js): task on top, two boxes, a note bar, and a
+// rest after a minute idle.
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
@@ -112,13 +113,23 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // a tap target into view first, so a hard-coded offset broke wherever
   // fonts render a little taller (CI). Measure wherever we actually are.
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => window.scrollBy(0, -150)); // clear of anything pinned at the top
   await p.waitForTimeout(200);
   const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
   check('the page is scrolled before opening the menu', scrolledTo > 0, true);
   // Measured on the header: a tap gives the row and its card a 1px hover lift.
   const rowTop = () => p.evaluate(() => Math.round(document.querySelector('#header').getBoundingClientRect().top));
   const before = await rowTop();
-  await p.tap('#goals-list .task-item .row-menu-btn');
+  // A raw touch at the button's coordinates: p.tap() first "scrolls the
+  // target into view", and on CI it scrolled ~100px more even with the
+  // button on screen, moving the very position this checks.
+  const btn = await p.evaluate(() => {
+    const r = document.querySelector('#goals-list .task-item .row-menu-btn').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  check('the touch lands on the ⋯ button', await p.evaluate(({ x, y }) =>
+    !!document.elementFromPoint(x, y)?.closest('.row-menu-btn'), btn), true);
+  await p.touchscreen.tap(btn.x, btn.y);
   await p.waitForTimeout(250);
   // iPhone Safari ignores overflow:hidden for touch scrolling, so the page is
   // pinned with position:fixed instead (js/ui/scroll-lock.js).
@@ -179,7 +190,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.tap('.focus-fullscreen-close');
   await p.waitForTimeout(300);
 
-  console.log('  — the running session: three boxes');
+  console.log('  — the running session on a phone');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
   // Fake timers from here, to skip the idle minute. Installed before the
   // session starts, so its idle interval and Date.now() are both faked.
@@ -195,40 +206,74 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   const view = () => p.evaluate(() => {
     const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
     return {
-      heads: shown('.focus-box-head'),
+      task: shown('.focus-ambient-name'),
+      boxes: shown('.focus-box-head'),
       noteBox: shown('.focus-notes-input'),
+      bar: shown('.focus-phone-bar'),
       back: shown('.focus-box-back'),
-      done: shown('.focus-done-btn'),
     };
   });
-  check('resting: three boxes and a done button, nothing else', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
+  const REST = { task: 1, boxes: 2, noteBox: 0, bar: 1, back: 0 };
+  check('resting: the task on top, two boxes, the bar', await view(), REST);
   check('the "This session" box shows the intention', await p.evaluate(() =>
     document.querySelector('.focus-col-left .focus-box-summary').textContent), '“Draft the intro”');
-  await p.tap('.focus-col-center .focus-box-head');
+
+  await p.tap('.focus-bar-note');
+  await p.clock.runFor(300);
+  check('"Add a note" opens the note box, focused, under the boxes', {
+    ...(await view()),
+    focused: await p.evaluate(() => document.activeElement.classList.contains('focus-notes-input')),
+    label: await p.evaluate(() => document.querySelector('.focus-bar-note').textContent),
+  }, { task: 1, boxes: 2, noteBox: 1, bar: 1, back: 0, focused: true, label: 'Cancel' });
+  await p.keyboard.type('Outline done');
+  await p.tap('.focus-note-save-btn');
+  await p.clock.runFor(300);
+  check('saving closes the note box', await view(), REST);
+  check('…and the session box counts it', await p.evaluate(() =>
+    document.querySelector('.focus-col-left .focus-box-summary').textContent), '“Draft the intro” · 1 note');
+
+  await p.tap('.focus-col-left .focus-box-head');
   await p.clock.runFor(400);
-  check('tapping a box: only it, with Back', await view(), { heads: 0, noteBox: 1, back: 1, done: 1 });
-  await p.fill('.focus-notes-input', 'Outline done');
-  await p.press('.focus-notes-input', 'Enter');
+  check('tapping a box: the task stays on top, the box, Back', await view(),
+    { task: 1, boxes: 0, noteBox: 0, bar: 0, back: 1 });
+  check('the open box lists the note', await p.evaluate(() =>
+    [...document.querySelectorAll('.focus-note-item')].map((n) => n.firstChild.nextSibling.textContent)), ['Outline done']);
   await p.tap('.focus-box-back');
   await p.clock.runFor(400);
-  check('Back returns to the three boxes', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
-  check('the task box counts the notes', await p.evaluate(() =>
-    document.querySelector('.focus-col-center .focus-box-summary').textContent), 'Add a note · 1 note so far');
+  check('Back returns to the resting screen', await view(), REST);
+
   await p.tap('.focus-col-right .focus-box-head');
   await p.clock.runFor(30 * 1000);
   check('half a minute idle: still open', (await view()).back, 1);
   await p.clock.runFor(35 * 1000);
-  check('a minute idle: back to the three boxes', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
+  check('a minute idle: back to the resting screen', await view(), REST);
+  await p.tap('.focus-bar-note');
+  await p.clock.runFor(65 * 1000);
+  check('a minute idle closes the note box too', await view(), REST);
   await p.tap('.focus-col-right .focus-box-head');
   await p.tap('.focus-breathe-card .focus-tool-btn');
   await p.clock.runFor(70 * 1000);
   check('box breathing running: idling doesn\'t close it', (await view()).back, 1);
   await p.tap('.focus-breathe-card .focus-tool-btn');
   await p.tap('.focus-box-back');
-  await p.tap('.focus-done-rest');
+  await p.tap('.focus-bar-done');
   await p.clock.runFor(700);
-  check('"I\'m done for now" from the boxes reaches the wrap-up screen', await p.evaluate(() =>
+  check('"I\'m done for now" reaches the wrap-up screen', await p.evaluate(() =>
     !!document.querySelector('.focus-exit-screen')), true);
+  // One action-button size in modals on touch screens (style.css § "One
+  // button size in every modal"): before, this screen alone had 46px and 24px.
+  check('wrap-up: every action button is 48px, the close 40px', await p.evaluate(() => {
+    const h = (el) => Math.round(el.getBoundingClientRect().height);
+    return {
+      actions: [...document.querySelectorAll('.focus-exit-screen :is(.focus-enter-btn, .focus-skip-btn)')].map(h),
+      close: h(document.querySelector('.focus-exit-screen .focus-fullscreen-close')),
+    };
+  }), { actions: [48, 48], close: 40 });
+  check('wrap-up: the feeling tags sit in two even columns', await p.evaluate(() => {
+    const w = [...document.querySelectorAll('.focus-exit-screen .focus-entry-tags:not(.focus-share-chips) .focus-entry-tag')]
+      .map((t) => Math.round(t.getBoundingClientRect().width));
+    return new Set(w.slice(0, -1)).size === 1 && w[w.length - 1] > w[0];
+  }), true);
   await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
   console.log('  — Settings from the drawer');

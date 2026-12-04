@@ -16,15 +16,18 @@
   testing (2026-12-04) found more; fixing on the same branch in steps:
   1. ✅ Header clock/date hidden on phones; page pinned behind every modal. (In draft PR #24.)
   2. ✅ Focus mode scrolls itself, sized above the keyboard, 16px fields. Confirmed on the real iPhone 2026-12-04. (In #24.)
-  3. ✅ (uncommitted) Running session on phones = three floating boxes (`js/ui/focus-boxes.js`): tap one → it fills the
-     screen with Back at the bottom; 1 min idle → back to the boxes (not while box breathing runs); resting "This
-     session" box shows the intention. Also: −/+ hour steppers in both focus pickers (phone + desktop), asked for
-     2026-12-04. Needs a real-iPhone look.
-  Also uncommitted: CI fix (test-touch's scroll check assumed a fixed scroll offset; broke where fonts render taller)
-  and suites now run in parallel, half the cores, max 4 (the maintainer found ~6 min too slow; 8 at once pinned the
-  MacBook at 99% CPU). Next CI speed-up if wanted: the 2.5 min `playwright install --with-deps` apt step (the browser
-  itself is cached; the system libraries aren't) — e.g. run the job in the official Playwright container.
-  4. Audit + fix the focus-mode end screens (the maintainer hasn't reached them on the phone yet).
+  3. ✅ Running session on phones. First version (three boxes) committed; the maintainer found it unappealing, so
+     (uncommitted, 2026-12-04) redesigned to their sketch: task name always on top, two boxes (This session, Focus
+     tools), a bar with Add a note (opens the note box inline, button turns Cancel) + I'm done. Box open → Back.
+     1 min idle → resting screen. −/+ hour steppers in both focus pickers are committed.
+  4. ✅ (uncommitted) End screens: wrap-up works on a phone (it scrolls itself); tags now an even 2-column grid; Save &
+     Skip a full-width equal pair. Plus the maintainer's ask: one button size in every modal on touch screens
+     (actions 48, chips/in-card 40, close 40; ⋯ rows stay 52). Desktop unchanged.
+  CI: test-touch's ⋯ tap is now a raw touch at its coordinates (Playwright's tap auto-scrolled ~100px on CI).
+  Suites run in parallel, half the cores, max 4 (CI 4). Next CI speed-up if wanted: the 2.5 min
+  `playwright install --with-deps` apt step (browser cached, system libs not) — e.g. the official Playwright container.
+- Next: maintainer checks the new running screen, the wrap-up and button sizes on the real iPhone; then mark the draft
+  PR ready, merge into develop, release develop → main.
 - Testing: Chromium emulation missed both iOS bugs. Xcode's iOS Simulator (real Mobile Safari, keyboard, scriptable via
   safaridriver): Xcode is installed and first-launch done (2026-12-04), but no iOS runtime yet
   (`xcrun simctl list runtimes` is empty; get it via `xcodebuild -downloadPlatform iOS`). The real phone stays the final check.

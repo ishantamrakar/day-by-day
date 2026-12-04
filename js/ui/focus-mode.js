@@ -817,6 +817,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         noteInput.style.height = '';
         renderNotesList();
         boxes.refresh();
+        boxes.closeComposer(); // phones: the note box closes once saved
         persistSnapshot();
       }
     });
@@ -990,24 +991,22 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     grid.append(leftCol, centerCol, rightCol);
     screen.appendChild(grid);
 
-    // On phones the columns become three tappable boxes (js/ui/focus-boxes.js).
+    // On phones: the task on top, two tappable boxes, and a bar with
+    // "Add a note" and "I'm done" (js/ui/focus-boxes.js).
     const noteCount = n => `${n} note${n === 1 ? '' : 's'}`;
     const boxes = setUpFocusBoxes(screen, grid, [
       {
         col: leftCol, icon: '📝', title: 'This session',
-        summary: () => sessionIntention
-          ? `“${sessionIntention}”`
-          : (sessionNotes.length ? noteCount(sessionNotes.length) : 'Your notes will gather here'),
-      },
-      {
-        col: centerCol, icon: catEmoji, title: goal.name,
-        summary: () => sessionNotes.length ? `Add a note · ${noteCount(sessionNotes.length)} so far` : 'Add a note as you go',
+        summary: () => [sessionIntention ? `“${sessionIntention}”` : '', sessionNotes.length ? noteCount(sessionNotes.length) : '']
+          .filter(Boolean).join(' · ') || 'Your notes will gather here',
       },
       {
         col: rightCol, icon: '🧘', title: 'Focus tools',
         summary: () => 'Breathing, grounding, park a thought',
       },
     ], {
+      composer: noteInputWrapper,
+      noteInput,
       isBusy: () => !!breatheInterval,
       onDone: () => doneBtn.click(),
     });

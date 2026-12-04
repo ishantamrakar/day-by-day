@@ -11,14 +11,23 @@
   rollover, new-day check on wake, one active tab). `main` and `develop` match.
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
   Until then: use the app daily, export weekly, and don't change the storage format.
-- **`feature/mobile-pass` is complete, uncommitted:** phone-browser pass with a ⋯ row menu on touch screens (decided
-  2026-12-03), Settings reachable from the drawer, no sideways overflow, finger-sized targets. New suite `test-touch.mjs`.
+- **`feature/mobile-pass`, PR #23 open, NOT merged — hold the release.** Pushed: phone pass with the ⋯ row menu. Real-iPhone
+  testing (2026-12-04) found more; fixing on the same branch in steps:
+  1. ✅ (uncommitted) Header clock/date hidden on phones; page pinned behind every modal (iOS ignores overflow:hidden).
+  2. Focus-mode entry screens: textarea hidden under the keyboard; overlay must fit the visible viewport and scroll itself.
+  3. Focus-mode running session on phones (decided 2026-12-04): three floating boxes (This session / Task / Focus tools).
+     Tap one → the others go, it fills the screen, a bottom button collapses back to the three boxes. After 1 min with no
+     tap or key → back to the three boxes. The resting "This session" box shows the intention as one line, if set.
+     The time-of-day clock is dropped on phones. Desktop keeps its three columns.
+  4. Audit + fix the focus-mode end screens (the maintainer hasn't reached them on the phone yet).
+- Testing: Chromium emulation missed both iOS bugs. Xcode's iOS Simulator (real Mobile Safari, keyboard, scriptable via
+  safaridriver) was suggested; only Command Line Tools are installed. The real phone stays the final check.
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/mobile-pass`, PR into `develop`.** Try it on the real phone first (same wifi: `python3 -m http.server
-   8000 --bind 0.0.0.0`, then the laptop's IP on the phone), then release `develop` → `main`.
+1. **Finish steps 2–4 above on `feature/mobile-pass`**, phone-test each (same wifi: `python3 -m http.server 8000 --bind
+   0.0.0.0`, then the laptop's IP on the phone), merge #23, then release `develop` → `main`.
 2. **Until 2027-01-01 (G2 window), low-risk work only:** undo on touch screens (roadmap Near-term), first-run experience,
    or the small known bugs. No storage-format changes.
 3. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).

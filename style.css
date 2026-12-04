@@ -6078,6 +6078,11 @@ footer {
     height: 100dvh;
   }
 
+  /* The phone's own status bar already shows the time and date. */
+  .header-right {
+    display: none;
+  }
+
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
   .sidebar-header-settings {

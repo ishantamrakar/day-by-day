@@ -120,7 +120,7 @@ How it's enforced (every new modal must follow this):
 
 1. Give the overlay the shared class **plus** its own: `overlay.className = 'modal-overlay my-new-overlay'`.
 2. Append the overlay directly to `document.body`; close it by removing the overlay element.
-3. That's it — a `MutationObserver` in app.js toggles `modal-open` on `<html>`
+3. That's it — a `MutationObserver` in app.js pins the page (`js/ui/scroll-lock.js`: `body` goes `position: fixed` at the current scroll offset, restored on close, because iPhone Safari ignores `overflow: hidden` for touch scrolling) and toggles `modal-open` on `<html>`
    (`overflow: hidden` on the root kills page scroll; on `body` alone Chromium
    still wheel-scrolls the viewport) whenever any `.modal-overlay` enters or
    leaves the DOM, so every open/close path is covered automatically.

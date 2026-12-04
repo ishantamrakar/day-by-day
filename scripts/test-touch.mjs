@@ -99,6 +99,30 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Alpha'), 'Delete');
   check('"Delete" removes the goal', await goalNames(p), ['Done one']);
 
+  console.log('  — the page behind an open menu');
+  await seed(p, { date: today(), goals: [
+    { name: 'One', hours: 0, progress: 0, category: 'career' },
+    { name: 'Two', hours: 0, progress: 0, category: 'career' },
+  ] });
+  check('the header clock is hidden (the phone shows the time)',
+    await p.evaluate(() => getComputedStyle(document.querySelector('.header-right')).display), 'none');
+  // Scrolled a little, with the row still on screen: Playwright scrolls a
+  // target into view before tapping, which would hide the bug under test.
+  await p.evaluate(() => window.scrollTo(0, 120));
+  await p.waitForTimeout(200);
+  // Measured on the header: a tap gives the row and its card a 1px hover lift.
+  const rowTop = () => p.evaluate(() => Math.round(document.querySelector('#header').getBoundingClientRect().top));
+  const before = await rowTop();
+  await p.tap('#goals-list .task-item .row-menu-btn');
+  await p.waitForTimeout(250);
+  // iPhone Safari ignores overflow:hidden for touch scrolling, so the page is
+  // pinned with position:fixed instead (js/ui/scroll-lock.js).
+  check('the page is pinned while the menu is open', await p.evaluate(() => getComputedStyle(document.body).position), 'fixed');
+  check('pinning doesn\'t move what you see', await rowTop(), before);
+  await p.tap('.row-menu-cancel');
+  await p.waitForTimeout(250);
+  check('closing restores the scroll position', await p.evaluate(() => ({ pinned: getComputedStyle(document.body).position, y: Math.round(window.scrollY) })), { pinned: 'static', y: 120 });
+
   console.log('  — Backlog, with an item hidden by today\'s focus areas');
   await seed(p, { date: today(), focusCategoryIds: ['fitness'], goals: [] }, [
     { name: 'First', category: 'general' },

@@ -29,6 +29,7 @@ that section header and is headed for the named file.
 | Need to change… | Look in |
 |---|---|
 | How data is persisted | ✅ `js/platform/storage.js` |
+| Freezing the page behind a modal | ✅ `js/ui/scroll-lock.js`, called from the modal observer in `app.js` |
 | Touch row menu (⋯ bottom sheet) | ✅ `js/ui/row-menu.js`; moves via `js/core/order.js`; wired in `js/ui/tasks.js` and `js/ui/backlog.js` |
 | One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |

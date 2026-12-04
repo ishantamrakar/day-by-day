@@ -144,6 +144,8 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 - Opening sidebar: `#main-content` gets `.sidebar-open` → padding-left transitions, content slides right
 - **Settings has a gear in the drawer header** (`#sidebar-settings-btn`, phones only). The rail's gear is hidden on phones, so before 2026-12 Settings, and with it export, was unreachable there.
 - The drawer is `100dvh` tall: on iPhone Safari `100vh` put its bottom behind the toolbar.
+- **No clock or date in the header on phones** (`.header-right` hidden ≤800px): the phone's status bar already shows them.
+- **The page behind any modal is pinned**, not just `overflow: hidden`, which iPhone Safari ignores for touch scrolling (found on a real iPhone 2026-12: the page scrolled behind the ⋯ menu and showed through focus mode). See design-system.md § Modals.
 
 ### Phones and touch (2026-12)
 

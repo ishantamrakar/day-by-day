@@ -11,6 +11,7 @@ import {
 } from './js/platform/storage.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
+import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -830,7 +831,13 @@ if (tab.active) (function () {
   new MutationObserver(() => {
     // Class goes on <html>: overflow:hidden on body alone doesn't reliably
     // stop viewport wheel scrolling in Chromium.
-    document.documentElement.classList.toggle('modal-open', isModalOpen());
+    const modalOpen = isModalOpen();
+    // overflow:hidden alone doesn't stop touch scrolling in iPhone Safari, so
+    // the page is also pinned. Order matters: read the scroll position before
+    // overflow:hidden lands, and restore it only after it's gone.
+    if (modalOpen) lockPageScroll();
+    document.documentElement.classList.toggle('modal-open', modalOpen);
+    if (!modalOpen) unlockPageScroll();
     // Focus fullscreen hides the blob layer and pauses its drift loop.
     // Driven from here so every overlay.remove() path is covered for free.
     const focusOpen = isFocusFullscreenOpen();

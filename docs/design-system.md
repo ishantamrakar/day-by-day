@@ -105,6 +105,10 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 - All new semantic colors → CSS custom property in `:root` first.
 - Derived colors use `rgba()` of the base hex, never new hex values.
 
+## Touch
+
+**Decide layout by screen width, interaction by input.** `@media (max-width: 800px)` for layout; `@media (hover: none)` for anything that depends on hovering. Never hide an action behind hover without a touch path: on touch screens row actions live in the ⋯ menu (`js/ui/row-menu.js`, a bottom sheet following the modal rules below). Touch targets are at least 36px, ideally 40px or more.
+
 ## Modals
 
 **Design rule: while a modal is open, the page behind it is inert.** No background

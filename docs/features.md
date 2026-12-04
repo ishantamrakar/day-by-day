@@ -142,3 +142,19 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 - `setSidebarOpen(open, { persist })` is the single path for every open/close (rail button, FAB, scrim, ×, Escape, resize), so the scrim, the FAB's `aria-expanded`, and the growth toast can't drift apart. A resize across the breakpoint closes the drawer and clears the scrim.
 - Quick-add lives inside the drawer: tap a category card there (the rail's one-tap emoji buttons are a desktop affordance).
 - Opening sidebar: `#main-content` gets `.sidebar-open` → padding-left transitions, content slides right
+- **Settings has a gear in the drawer header** (`#sidebar-settings-btn`, phones only). The rail's gear is hidden on phones, so before 2026-12 Settings, and with it export, was unreachable there.
+- The drawer is `100dvh` tall: on iPhone Safari `100vh` put its bottom behind the toolbar.
+
+### Phones and touch (2026-12)
+
+Two different questions, answered by two kinds of CSS query (style.css § PHONE & TOUCH):
+
+- **Layout follows screen width** (`max-width: 800px`): one column (`minmax(0, 1fr)`, so a wide row can't push cards off the screen), task names wrap with their buttons below rather than being squeezed, the progress slider takes the row's spare width, and Settings' buttons wrap.
+- **Interaction follows the input** (`hover: none`), not the device: a phone can't hover, so the hover-revealed row buttons were invisible there. A touchscreen laptop used with a trackpad keeps the hover UI; an iPad switches live when a trackpad connects.
+
+On touch screens:
+- **Top 5 and Backlog rows show one ⋯ button** that opens a bottom sheet (`js/ui/row-menu.js`): *Focus · Move up · Move down · Move to backlog · Delete* for goals; *Move to Top 5 · Move up · Move down · Delete* for the backlog. The hover buttons (`.in-row-menu`) and drag handles are hidden; **Move up/down replaces dragging**. Moves step over rows not shown there, completed goals and backlog items hidden by today's focus areas (`neighbourIndex`/`moveOne` in `js/core/order.js`).
+- **Rows whose only action is delete** (Avoid, Done Today, Journal) keep a visible, quiet (60%) delete button instead of a menu.
+- Tap targets are at least 36–40px; the progress slider's touch area is 28px tall while its drawn track stays 6px (`background-clip`, which is why `updateSliderFill` sets `backgroundImage`, never the `background` shorthand).
+
+Not yet on touch: undo. Cmd+Z works on a computer; a phone has no equivalent, so a delete from the ⋯ menu can't be taken back there. Guarded by `scripts/test-touch.mjs`.

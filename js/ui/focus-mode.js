@@ -18,6 +18,8 @@
 // rules for a snapshot found on a later day live in js/core/sessions.js.
 
 import { formatHours, hexToRgb } from '../core/format.js';
+import { fitToVisibleViewport } from './keyboard-fit.js';
+import { setUpFocusBoxes } from './focus-boxes.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
@@ -250,6 +252,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   overlay.style.setProperty('--focus-cat-color-rgb', hexToRgb(catColor));
   activeFocusOverlay = overlay;
   document.body.appendChild(overlay);
+  // Stay above the on-screen keyboard (stops by itself when the overlay goes).
+  fitToVisibleViewport(overlay);
 
   // Shared session state — carries through all screens
   const snap = resume ? resume.snap : null;
@@ -812,6 +816,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         noteInput.value = '';
         noteInput.style.height = '';
         renderNotesList();
+        boxes.refresh();
+        boxes.closeComposer(); // phones: the note box closes once saved
         persistSnapshot();
       }
     });
@@ -984,6 +990,26 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     grid.className = 'focus-ambient-grid';
     grid.append(leftCol, centerCol, rightCol);
     screen.appendChild(grid);
+
+    // On phones: the task on top, two tappable boxes, and a bar with
+    // "Add a note" and "I'm done" (js/ui/focus-boxes.js).
+    const noteCount = n => `${n} note${n === 1 ? '' : 's'}`;
+    const boxes = setUpFocusBoxes(screen, grid, [
+      {
+        col: leftCol, icon: '📝', title: 'This session',
+        summary: () => [sessionIntention ? `“${sessionIntention}”` : '', sessionNotes.length ? noteCount(sessionNotes.length) : '']
+          .filter(Boolean).join(' · ') || 'Your notes will gather here',
+      },
+      {
+        col: rightCol, icon: '🧘', title: 'Focus tools',
+        summary: () => 'Breathing, grounding, park a thought',
+      },
+    ], {
+      composer: noteInputWrapper,
+      noteInput,
+      isBusy: () => !!breatheInterval,
+      onDone: () => doneBtn.click(),
+    });
 
     // Crash-resumed ultra session → re-apply the gold visuals
     if (ultraFocus) applyUltraFocus();

@@ -194,7 +194,25 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
 
   await selectFocus(page, ['career', 'fitness']);
   check('intention fields start blank on a new day', await intentionInputs(page), ['', '']);
+  // The − / + buttons (tap instead of type), on both rows: Career is typed
+  // then stepped up and back; Fitness is stepped up from empty, then all the
+  // way down, which clears it rather than storing 0h.
+  const step = (catName, dir) => page.evaluate(({ n, d }) => {
+    const row = [...document.querySelectorAll('.day-modal .intention-row')]
+      .find((r) => r.querySelector('.intention-input').getAttribute('aria-label') === `Hours for ${n}`);
+    row.querySelectorAll('.intention-step')[d > 0 ? 1 : 0].click();
+  }, { n: catName, d: dir });
+  const minusDisabled = () => page.evaluate(() =>
+    [...document.querySelectorAll('.day-modal .intention-row')].map((r) => r.querySelector('.intention-step').disabled));
+  check('− is off on empty rows', await minusDisabled(), [true, true]);
   await setIntention(page, 'Career', 2);
+  await step('Career', 1);
+  await step('Fitness', 1); await step('Fitness', 1);
+  check('+ steps a whole hour, from empty too', await intentionInputs(page), ['3', '2']);
+  await step('Career', -1);
+  await step('Fitness', -1); await step('Fitness', -1);
+  check('− steps back, and clears at zero', { values: await intentionInputs(page), minusOff: await minusDisabled() },
+    { values: ['2', ''], minusOff: [false, true] });
   await clickModalButton(page, 'Start my day');
 
   check('Top 5: checked repeatables first, then focused carryover, hours reset, progress + prevHours kept',

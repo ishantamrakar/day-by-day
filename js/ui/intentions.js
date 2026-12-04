@@ -6,7 +6,7 @@
 // a change of selection, are rules in js/core/intentions.js.
 
 import {
-  MAX_INTENTION_HOURS, parseIntentionInput, keepSelectedIntentions,
+  MAX_INTENTION_HOURS, parseIntentionInput, keepSelectedIntentions, stepIntention,
 } from '../core/intentions.js';
 
 let _ctx = null;
@@ -40,7 +40,9 @@ export function makeIntentionFields(getSelected, initial) {
     ids.forEach(id => {
       const cat = ctx.getCategoryById(id);
       if (!cat) return;
-      const row = document.createElement('label');
+      // A div, not a <label>: a label forwards taps on the −/+ buttons to
+      // the field, which would pop up the phone keyboard on every step.
+      const row = document.createElement('div');
       row.className = 'intention-row';
 
       const name = document.createElement('span');
@@ -75,7 +77,38 @@ export function makeIntentionFields(getSelected, initial) {
       unit.className = 'intention-unit';
       unit.textContent = 'h';
 
-      row.append(name, input, unit);
+      // − / + for tapping instead of typing (2026-12: a phone could only
+      // type). Both are type="button" so they never submit anything.
+      const sync = () => {
+        input.value = draft[id] != null ? String(draft[id]) : '';
+        minus.disabled = draft[id] == null;
+        plus.disabled = draft[id] === MAX_INTENTION_HOURS;
+      };
+      const makeStep = (dir, glyph, what) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'intention-step';
+        b.textContent = glyph;
+        b.setAttribute('aria-label', `${what} an hour for ${cat.name}`);
+        b.addEventListener('click', () => {
+          const v = stepIntention(draft[id], dir);
+          if (v == null) delete draft[id]; else draft[id] = v;
+          sync();
+        });
+        return b;
+      };
+      const minus = makeStep(-1, '−', 'One less');
+      const plus = makeStep(1, '+', 'One more');
+      input.addEventListener('input', () => {
+        minus.disabled = draft[id] == null;
+        plus.disabled = draft[id] === MAX_INTENTION_HOURS;
+      });
+      sync();
+
+      const stepper = document.createElement('div');
+      stepper.className = 'intention-stepper';
+      stepper.append(minus, input, plus, unit);
+      row.append(name, stepper);
       rows.appendChild(row);
     });
   }

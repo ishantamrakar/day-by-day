@@ -3634,6 +3634,60 @@ footer {
   width: 10px;
 }
 
+/* − field + h: tap to step a whole hour, or type. */
+.intention-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.intention-stepper .intention-input {
+  width: 46px;
+  text-align: center;
+  /* The field sits between real buttons; the browser's own spinner arrows
+     would be a second, tiny pair. */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.intention-stepper .intention-input::-webkit-inner-spin-button,
+.intention-stepper .intention-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.intention-step {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.1);
+  background: var(--surface-solid);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition), border-color var(--transition);
+}
+.intention-step:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+}
+.intention-step:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-glow);
+  border-color: var(--primary);
+}
+.intention-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* Repeatable checklist */
 .day-modal-repeat-section.hidden { display: none; }
 
@@ -6078,6 +6132,11 @@ footer {
     height: 100dvh;
   }
 
+  /* The phone's own status bar already shows the time and date. */
+  .header-right {
+    display: none;
+  }
+
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
   .sidebar-header-settings {
@@ -6193,6 +6252,300 @@ footer {
   .progress-slider::-moz-range-thumb {
     width: 24px;
     height: 24px;
+  }
+}
+
+/* ── Focus mode on phones ──
+   The overlay is its own scroll area, sized to the visible screen (and kept
+   above the keyboard by js/ui/keyboard-fit.js, which sets its height). The
+   screen inside centres with margin:auto rather than align-items:center:
+   when it's taller than the overlay, the latter cuts off its top. */
+@media (max-width: 800px) {
+  .focus-fullscreen-overlay {
+    height: 100dvh;
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .focus-full-screen {
+    margin: auto 0;
+    padding: 64px 22px calc(32px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Settled screens drop their transform: any transform makes an element the
+     anchor for position:fixed children, and the close button would scroll
+     away with the screen. */
+  .focus-full-screen.focus-screen-enter {
+    transform: none;
+  }
+
+  /* Pinned to the overlay (its transform makes it the containing block), so
+     closing stays in reach while the screen scrolls. */
+  .focus-fullscreen-close {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    z-index: 1;
+  }
+}
+
+/* Finger-sized hour steppers in the focus pickers. */
+@media (hover: none) {
+  .intention-step {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ── The running session on phones ──
+   js/ui/focus-boxes.js adds a header button to the This session and Focus
+   tools columns, a Back button and the phone bar (Add a note / I'm done),
+   and toggles .focus-box-open (+ .focus-box-active on the open column) and
+   .focus-composing on the screen. The centre column is flattened with
+   display: contents so its pieces can be ordered around the boxes:
+   task emoji + name on top, boxes, then the note box. */
+.focus-box-head,
+.focus-box-back,
+.focus-phone-bar {
+  display: none;
+}
+/* The header is a column's first child; on desktop it's hidden, so the
+   centring auto margin moves to the next one. */
+.focus-col > .focus-box-head + * { margin-top: auto; }
+
+@media (max-width: 800px) {
+  .focus-ambient-screen {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 64px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .focus-ambient-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .focus-ambient-grid::-webkit-scrollbar { display: none; }
+  /* Centre the resting screen without justify-content: center, which cuts
+     off the top once the keyboard leaves too little room. */
+  .focus-ambient-grid::before,
+  .focus-ambient-grid::after {
+    content: '';
+    flex: 1 1 0;
+  }
+  .focus-ambient-grid::before { order: 0; }
+  .focus-ambient-grid::after { order: 99; }
+
+  .focus-col-center { display: contents; }
+  .focus-ambient-cat { order: 1; font-size: 2.2rem; align-self: center; }
+  .focus-ambient-name {
+    order: 2;
+    align-self: center;
+    font-size: 1.45rem;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .focus-ultra-badge { order: 3; }
+  .focus-col-left { order: 4; }
+  .focus-col-right { order: 5; }
+  .focus-note-input-wrapper { order: 6; max-width: none; }
+
+  /* The phone's status bar has the time; the bar has "I'm done". */
+  .focus-ambient-clock,
+  .focus-col-center > .focus-done-btn { display: none; }
+
+  .focus-box-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    color: rgba(255,255,255,0.92);
+    font-family: var(--font);
+    text-align: left;
+    cursor: pointer;
+    animation: focusIdleIn 0.35s ease both;
+  }
+  .focus-box-head:active { background: rgba(255,255,255,0.1); }
+
+  .focus-box-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .focus-box-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .focus-box-title {
+    font-size: 1rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .focus-box-summary {
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Resting: each box is just its header; the note box only when asked. */
+  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) {
+    overflow: visible;
+    flex: none;
+  }
+  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) > :not(.focus-box-head) {
+    display: none !important;
+  }
+  .focus-ambient-screen:not(.focus-composing) .focus-note-input-wrapper { display: none; }
+
+  /* The bar under everything: Add a note / Cancel, and I'm done. */
+  .focus-ambient-screen:not(.focus-box-open) .focus-phone-bar {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .focus-phone-bar .focus-bar-btn { flex: 1; margin: 0; }
+  .focus-composing .focus-bar-done { display: none; }
+
+  /* A box open: the task name stays on top, the box fills the rest, Back
+     under it. */
+  .focus-box-open .focus-ambient-grid::before,
+  .focus-box-open .focus-ambient-grid::after { display: none; }
+  .focus-box-open :is(.focus-col-left, .focus-col-right):not(.focus-box-active) { display: none; }
+  .focus-box-open .focus-box-head { display: none; }
+  .focus-box-open .focus-note-input-wrapper { display: none; }
+  .focus-box-open .focus-col.focus-box-active {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    animation: focusIdleIn 0.3s ease both;
+  }
+  .focus-box-open .focus-box-back {
+    display: block;
+    align-self: center;
+    flex-shrink: 0;
+    min-width: 160px;
+  }
+
+  /* One size for the screen's pill buttons on a phone. */
+  .focus-box-back,
+  .focus-bar-btn,
+  .focus-note-save-btn {
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 24px;
+    font-family: var(--font);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .focus-bar-note {
+    background: rgba(var(--focus-cat-color-rgb, 64,145,108), 0.25);
+    border: 1.5px solid rgba(var(--focus-cat-color-rgb, 64,145,108), 0.45);
+    color: rgba(255,255,255,0.9);
+  }
+  .focus-box-back,
+  .focus-bar-btn:not(.focus-bar-note),
+  .focus-composing .focus-bar-note {
+    background: rgba(255,255,255,0.08);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: rgba(255,255,255,0.75);
+  }
+  .focus-note-save-btn { align-self: stretch; }
+}
+
+/* ── One button size in every modal on touch screens (2026-12) ──
+   On a phone the modals had grown six heights (24 to 64px) for buttons
+   doing the same job. Three sizes now:
+     actions (what a modal is for: Save, Begin, Skip, Start my day): 48px
+     chips and in-card buttons (time chips, focus tools, shared tasks): 40px
+     close ✕: 40px
+   The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and
+   keep their own size. Desktop sizing is unchanged. */
+@media (hover: none) {
+  .modal-overlay :is(.btn, .focus-enter-btn, .focus-skip-btn, .focus-done-btn,
+    .focus-note-save-btn, .focus-idle-btn, .focus-box-back, .focus-bar-btn,
+    .cat-picker-done-btn) {
+    min-height: 48px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .modal-overlay :is(.focus-tool-btn, .time-ring-chip, .focus-entry-tag--compact) {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 0.88rem;
+  }
+
+  .modal-overlay :is(.focus-modal-close, .cat-modal-close, .focus-fullscreen-close) {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Skip was a faint text link: a real button now, quieter than the one it
+     sits under but the same size. */
+  .focus-skip-btn {
+    min-width: 160px;
+    padding-left: 24px;
+    padding-right: 24px;
+    border: 1.5px solid rgba(255,255,255,0.16);
+    border-radius: var(--radius-sm);
+    color: rgba(255,255,255,0.6);
+  }
+}
+
+/* Phones: the action pair fills the width, and the emoji tags sit in an
+   even two-column grid instead of ragged centred rows (a lone last tag
+   spans both columns). */
+@media (max-width: 800px) {
+  .focus-entry-start,
+  .focus-skip-btn {
+    max-width: none;
+    width: 100%;
+  }
+  .focus-entry-tags:not(.focus-share-chips) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .focus-entry-tags:not(.focus-share-chips) > .focus-entry-tag:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+}
+
+/* iPhone Safari zooms the page into any text field under 16px the moment
+   it's tapped; every field in the app was ~14px. */
+@media (hover: none) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
+  textarea,
+  select {
+    /* !important: dozens of field rules set their own size, and every one
+       of them must lose to this on a touch screen. */
+    font-size: 16px !important;
   }
 }
 

@@ -17,6 +17,8 @@ import { makeInlineHoursEditor } from './time-ring.js';
 import { makeEditable, updateSliderFill } from './editable.js';
 import { goalToBacklogItem } from '../core/backlog.js';
 import { isDragging } from './drag.js';
+import { makeRowMenuButton } from './row-menu.js';
+import { moveOne } from '../core/order.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -114,13 +116,14 @@ function createGoalElement(goal, index, displayNumber) {
   makeEditable(name, newVal => { ctx.state.goals[index].name = newVal; ctx.saveState(); });
 
   const deleteBtn = document.createElement('button');
-  deleteBtn.className = 'task-delete';
+  // `in-row-menu`: hidden on touch screens, where the ⋯ menu offers it.
+  deleteBtn.className = 'task-delete in-row-menu';
   deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => { ctx.permanentlyDeleteGoal(index); });
 
   const focusBtn = document.createElement('button');
-  focusBtn.className = 'task-focus-btn';
+  focusBtn.className = 'task-focus-btn in-row-menu';
   focusBtn.title = 'Focus on this task';
   focusBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg>';
   focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.openFocusModal(goal, index); });
@@ -136,20 +139,42 @@ function createGoalElement(goal, index, displayNumber) {
 
   // Demote button — shown on all goals (fade-in on hover), not just fromBacklog
   const demoteBtn = document.createElement('button');
-  demoteBtn.className = 'btn-demote' + (goal.fromBacklog ? '' : ' btn-demote-any');
+  demoteBtn.className = 'btn-demote in-row-menu' + (goal.fromBacklog ? '' : ' btn-demote-any');
   demoteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,149.66l-96,96a8,8,0,0,1-11.32,0l-96-96a8,8,0,0,1,11.32-11.32L120,226.69V40a8,8,0,0,1,16,0V226.69l82.34-88.35a8,8,0,0,1,11.32,11.32Z"/></svg> Backlog';
   demoteBtn.title = 'Move to backlog';
-  demoteBtn.addEventListener('click', () => {
+  const demote = () => {
     const goal = ctx.state.goals[index];
     const backlogItem = goalToBacklogItem(goal);
     ctx.backlog.push(backlogItem);
     ctx.state.goals.splice(index, 1);
     ctx.undoStack.push({ type: 'demote', item: goal, index, backlogItem });
     ctx.saveState(); ctx.saveBacklog(); ctx.render(); // render() includes the sidebar
+  };
+  demoteBtn.addEventListener('click', demote);
+
+  // Touch screens: one ⋯ button in place of the hover buttons and the drag
+  // handle (see js/ui/row-menu.js). Moves step over completed goals, which
+  // share state.goals but aren't shown in Top 5.
+  const isActive = g => (g.progress || 0) < 100;
+  const move = dir => () => {
+    if (moveOne(ctx.state.goals, index, dir, isActive)) { ctx.saveState(); ctx.render(); }
+  };
+  const menuBtn = makeRowMenuButton(goal.name, () => {
+    const pos = ctx.getActiveGoals().indexOf(ctx.state.goals[index]);
+    const count = ctx.getActiveGoals().length;
+    return [
+      { label: 'Focus', onSelect: () => ctx.openFocusModal(goal, index) },
+      { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
+      { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= count - 1 },
+      { label: 'Move to backlog', onSelect: demote },
+      { label: 'Delete', onSelect: () => ctx.permanentlyDeleteGoal(index), danger: true },
+    ];
   });
+
   trailing.push(demoteBtn);
   trailing.push(focusBtn);
   trailing.push(deleteBtn);
+  trailing.push(menuBtn);
   topRow.append(dragHandle, number, name, ...trailing);
 
   const logRow = document.createElement('div');

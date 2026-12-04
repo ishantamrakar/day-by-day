@@ -45,5 +45,8 @@ export function makeEditable(spanEl, onSave) {
 export function updateSliderFill(slider) {
   const val = slider.value;
   const pct = ((val - slider.min) / (slider.max - slider.min)) * 100;
-  slider.style.background = `linear-gradient(to right, #2D6A4F 0%, #40916C ${pct}%, rgba(45,106,79,0.1) ${pct}%)`;
+  // backgroundImage, not the background shorthand: the shorthand would also
+  // reset background-clip, which the touch-sized slider relies on to keep its
+  // drawn track thin (style.css § PHONE & TOUCH).
+  slider.style.backgroundImage = `linear-gradient(to right, #2D6A4F 0%, #40916C ${pct}%, rgba(45,106,79,0.1) ${pct}%)`;
 }

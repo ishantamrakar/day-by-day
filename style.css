@@ -6048,3 +6048,239 @@ footer {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* ============================================================
+   PHONE & TOUCH (2026-12) — see docs/features.md § Phones and touch
+   Two separate questions, two kinds of query:
+   - LAYOUT follows screen width: @media (max-width: 800px)
+   - INTERACTION follows the input: @media (hover: none). A phone can't
+     hover, so hover-revealed buttons were invisible there; a touchscreen
+     laptop used with a trackpad keeps the hover UI.
+   ============================================================ */
+
+/* Touch-only controls: absent until (hover: none) shows them. */
+.row-menu-btn,
+.sidebar-header-settings {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  /* A 1fr track can't shrink below its widest content (it's minmax(auto, 1fr)),
+     which pushed every card ~20px past the right edge of a 390px phone. */
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* dvh: on iPhone Safari 100vh is taller than the visible area, which put
+     the bottom of the drawer ("+ New area") behind the toolbar. */
+  .life-sidebar {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* The rail (and its gear) is hidden on phones; Settings, and with it
+     export, needs a way in from the drawer. */
+  .sidebar-header-settings {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -10px 0 -10px auto;
+    background: none;
+    border: none;
+    border-radius: 50%;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .sidebar-close-btn {
+    width: 40px;
+    height: 40px;
+    margin: -10px -10px -10px 0;
+  }
+
+  /* Export + Import side by side overflowed the Settings dialog. */
+  .settings-row {
+    flex-wrap: wrap;
+  }
+
+  /* Narrow windows on a computer still have the hover buttons (invisible
+     until hover, but taking ~160px). Let them wrap below the name rather
+     than squeeze it to a word per line. On touch screens they're hidden and
+     only the ⋯ button remains, which fits beside the name. */
+  .task-top-row {
+    flex-wrap: wrap;
+  }
+
+  .task-top-row .task-name {
+    flex: 1 1 160px;
+  }
+
+  /* The slider takes the row's spare width: longer is easier to set. */
+  .log-group {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .log-group .progress-slider {
+    flex: 1;
+    width: auto;
+    min-width: 80px;
+  }
+}
+
+@media (hover: none) {
+  /* Row actions move into the ⋯ menu (js/ui/row-menu.js), which also offers
+     Move up/down in place of dragging, so the handles go too. */
+  .in-row-menu,
+  .task-drag-handle,
+  .backlog-drag-handle,
+  .card-drag-handle {
+    display: none !important;
+  }
+
+  .row-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin: -8px -8px -8px 0;
+    background: none;
+    border: none;
+    border-radius: 50%;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .row-menu-btn:active {
+    background: var(--primary-glow);
+  }
+
+  /* Rows whose only action is delete (Avoid, Done Today, Journal) keep it,
+     visible but quiet, and big enough for a finger. */
+  .task-delete {
+    opacity: 0.6;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .btn-uncomplete {
+    min-height: 36px;
+  }
+
+  .cat-pill {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* A 6px slider is hard to hit with a finger. Padding makes the touch area
+     28px tall; background-clip keeps the drawn track at 6px. */
+  .progress-slider {
+    box-sizing: border-box;
+    height: 28px;
+    padding: 11px 0;
+    background-clip: content-box;
+  }
+
+  .progress-slider::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .progress-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ── The ⋯ menu's sheet (js/ui/row-menu.js) ── */
+.row-menu-overlay {
+  background: rgba(10,20,15,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 2100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.row-menu-sheet {
+  width: min(480px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+  box-shadow: 0 -8px 32px rgba(0,0,0,0.18);
+  animation: row-menu-up 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+
+@keyframes row-menu-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-menu-sheet { animation: none; }
+}
+
+.row-menu-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0 12px 12px;
+  overflow-wrap: anywhere;
+}
+
+.row-menu-actions {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.row-menu-action,
+.row-menu-cancel {
+  min-height: 52px;
+  padding: 0 16px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 1rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row-menu-action + .row-menu-action {
+  border-top: 1px solid var(--border);
+}
+
+.row-menu-action:active:not(:disabled),
+.row-menu-cancel:active {
+  background: var(--primary-light);
+}
+
+.row-menu-action:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.row-menu-action--danger {
+  color: var(--danger);
+}
+
+.row-menu-cancel {
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}

@@ -158,8 +158,13 @@ export function openSettingsModal() {
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) overlay.remove(); });
 }
 
-const settingsBtn = document.getElementById('settings-btn');
-if (settingsBtn) settingsBtn.addEventListener('click', openSettingsModal);
+// Two ways in: the rail's gear (desktop) and the drawer header's gear (phones,
+// where the rail is hidden; without it Settings, and so export, was
+// unreachable on a phone).
+['settings-btn', 'sidebar-settings-btn'].forEach(id => {
+  const btn = document.getElementById(id);
+  if (btn) btn.addEventListener('click', openSettingsModal);
+});
 
 // =========================================================
 // TODAY'S FOCUS EDITOR — sidebar row → picker modal.

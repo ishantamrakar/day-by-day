@@ -7,20 +7,19 @@
 
 ## Where things stand
 
-- **Released 2026-12-02** (PR #18): bug fixes, add-to-backlog from focus mode, journal/modal theming, shared session time,
-  checkpoints. PR #19 added this file and `docs/lessons.md`.
+- **Released 2026-12-02:** PR #18 (bug fixes, focus-mode backlog, shared time, checkpoints) and PR #22 (forward-only
+  rollover, new-day check on wake, one active tab). `main` and `develop` match.
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
   Until then: use the app daily, export weekly, and don't change the storage format.
-- **Sync decided 2026-12-02:** our own small server with a command log + sync token (Todoist-style), offline-first.
-  Design and phases S0–S4 in [docs/sync.md](docs/sync.md); product-plan.md resequenced (sync before the PWA beta).
-- **`feature/rollover-edge-cases` is complete, not yet pushed:** forward-only rollover + new-day check on wake (committed),
-  and one active tab (Web Locks; this commit). Stage 0 item 6 and the launch-checklist rollover item are done.
+- **`feature/mobile-pass` is complete, uncommitted:** phone-browser pass with a ⋯ row menu on touch screens (decided
+  2026-12-03), Settings reachable from the drawer, no sideways overflow, finger-sized targets. New suite `test-touch.mjs`.
+- **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Push `feature/rollover-edge-cases` and open its PR into `develop`.** Before merging, try it by hand: open the app
-   in two tabs (the older one shows "Use here"), and start a focus session then open a third tab.
-2. **Until 2027-01-01 (G2 window), low-risk work only:** launch-readiness UI (first-run experience, phone-browser pass),
+1. **Commit `feature/mobile-pass`, PR into `develop`.** Try it on the real phone first (same wifi: `python3 -m http.server
+   8000 --bind 0.0.0.0`, then the laptop's IP on the phone), then release `develop` → `main`.
+2. **Until 2027-01-01 (G2 window), low-risk work only:** undo on touch screens (roadmap Near-term), first-run experience,
    or the small known bugs. No storage-format changes.
 3. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
 4. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
@@ -30,6 +29,7 @@
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
 - CLAUDE.md says `npm run check` = "lint + html-validate + smoke"; it also runs the invariant checks and all regression suites.
 - Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
+- Touch has no undo yet (roadmap Near-term). The audit script for phone screenshots lives in `test-results/` (gitignored).
 - `test-tabs.mjs` "inactive tab never overwrites the store" is a weak check (no timer saves within its 1.5s wait); the
   "can no longer write" check is the one that catches a broken write-stop (verified by mutation).
 - Rollover is one builder (`nextDayState`); making it a pure `(store, fromDay, toDay)` function is sync S2 work.

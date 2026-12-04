@@ -1,0 +1,138 @@
+// Phones and touch screens: the ⋯ row menu and what it does to your data.
+//
+// Why this exists (2026-12): on a phone the hover-revealed row buttons were
+// invisible, so a task couldn't be focused, shelved, deleted or reordered.
+// Rows now offer a ⋯ menu on touch screens (js/ui/row-menu.js), with
+// "Move up/down" in place of dragging. Moves must step over rows the user
+// can't see there: completed goals (they share state.goals) and backlog items
+// hidden by today's focus areas. Also guards the phone layout fixes that
+// mattered most: no sideways overflow (phone and narrow desktop window), and
+// Settings (export) reachable.
+//
+// Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
+// either makes Chromium's emulation report a mouse, which turns (hover: none)
+// off mid-test.
+import { runSuite } from './harness.mjs';
+import { devices } from 'playwright';
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+async function seed(p, day, backlog = []) {
+  await p.evaluate(({ d, b }) => {
+    localStorage.clear();
+    localStorage.setItem('daybyday_data', JSON.stringify(Object.assign({
+      goals: [], distractions: [], successes: [], failures: [], quickDone: [], focusSessions: [],
+    }, d)));
+    localStorage.setItem('daybyday_backlog', JSON.stringify(b));
+  }, { d: day, b: backlog });
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(500);
+}
+
+const goalNames = (p) => p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
+const storedBacklog = (p) => p.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('daybyday_store') || '{}');
+  return (s.backlogIds || []).map((id) => s.entities[id]).filter(Boolean).map((e) => e.name);
+});
+
+async function menu(p, rowSelector, action) {
+  await p.tap(`${rowSelector} .row-menu-btn`);
+  await p.waitForTimeout(250);
+  const state = await p.evaluate((label) => {
+    const b = [...document.querySelectorAll('.row-menu-action')].find((x) => x.textContent === label);
+    return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing';
+  }, action);
+  if (state === 'enabled') await p.tap(`.row-menu-action:text-is("${action}")`);
+  else await p.tap('.row-menu-cancel');
+  await p.waitForTimeout(300);
+  return state;
+}
+
+const goalRow = (name) => `#goals-list .task-item:has(.task-name:text-is("${name}"))`;
+const backlogRow = (name) => `#backlog-list .backlog-item:has(.backlog-name:text-is("${name}"))`;
+
+await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) => {
+  // The harness page is a desktop one; this suite needs its own phone context.
+  const url = page.url();
+  const context = await page.context().browser().newContext({ ...devices['iPhone 13'] });
+  const p = await context.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(url, { waitUntil: 'networkidle' });
+
+  await seed(p, {
+    date: today(),
+    goals: [
+      { name: 'Alpha', hours: 0, progress: 10, category: 'career' },
+      { name: 'Done one', hours: 1, progress: 100, category: 'career' },
+      { name: 'Beta', hours: 0, progress: 0, category: 'career' },
+    ],
+  });
+
+  check('touch: ⋯ shown, hover buttons hidden', await p.evaluate(() => ({
+    menu: getComputedStyle(document.querySelector('#goals-list .row-menu-btn')).display !== 'none',
+    focus: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
+    handle: getComputedStyle(document.querySelector('#goals-list .task-drag-handle')).display !== 'none',
+  })), { menu: true, focus: false, handle: false });
+
+  check('nothing runs off the side of the screen', await p.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+
+  console.log('  — Top 5');
+  check('"Move up" is off for the first goal', await menu(p, goalRow('Alpha'), 'Move up'), 'disabled');
+  await menu(p, goalRow('Alpha'), 'Move down');
+  check('"Move down" steps over the completed goal', await goalNames(p), ['Beta', 'Done one', 'Alpha']);
+  check('"Move down" is off for the last active goal', await menu(p, goalRow('Alpha'), 'Move down'), 'disabled');
+  await menu(p, goalRow('Alpha'), 'Move up');
+  check('"Move up" puts it back', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(400);
+  check('the order survives a reload', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
+
+  await menu(p, goalRow('Beta'), 'Move to backlog');
+  check('"Move to backlog" moves it', { goals: await goalNames(p), backlog: await storedBacklog(p) },
+    { goals: ['Alpha', 'Done one'], backlog: ['Beta'] });
+
+  await menu(p, goalRow('Alpha'), 'Delete');
+  check('"Delete" removes the goal', await goalNames(p), ['Done one']);
+
+  console.log('  — Backlog, with an item hidden by today\'s focus areas');
+  await seed(p, { date: today(), focusCategoryIds: ['fitness'], goals: [] }, [
+    { name: 'First', category: 'general' },
+    { name: 'Hidden', category: 'career' },
+    { name: 'Last', category: 'general' },
+  ]);
+  check('the career item is hidden', await p.evaluate(() =>
+    [...document.querySelectorAll('#backlog-list .backlog-name')].map((e) => e.textContent)), ['First', 'Last']);
+  await menu(p, backlogRow('First'), 'Move down');
+  check('"Move down" steps over the hidden item', await storedBacklog(p), ['Last', 'Hidden', 'First']);
+  await menu(p, backlogRow('Last'), 'Move to Top 5');
+  check('"Move to Top 5" promotes it', { goals: await goalNames(p), backlog: await storedBacklog(p) },
+    { goals: ['Last'], backlog: ['Hidden', 'First'] });
+  await menu(p, backlogRow('First'), 'Delete');
+  check('"Delete" removes it', await storedBacklog(p), ['Hidden']);
+
+  console.log('  — Settings from the drawer');
+  await p.tap('#sidebar-fab');
+  await p.waitForTimeout(400);
+  await p.tap('#sidebar-settings-btn');
+  await p.waitForTimeout(300);
+  check('Settings (and export) reachable on a phone', await p.evaluate(() =>
+    [...document.querySelectorAll('.modal-overlay button')].some((b) => b.textContent === 'Export backup')), true);
+
+  check('no page errors', errors, []);
+  await context.close();
+
+  // A computer's browser window dragged narrow: the hover buttons are still
+  // there, and their width once pushed every card past the right edge.
+  console.log('  — narrow desktop window');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, { date: today(), goals: [
+    { name: 'Write the quarterly report draft for the team', hours: 1.5, progress: 60, category: 'career' },
+  ] });
+  check('narrow desktop: nothing runs off the side', await page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+});

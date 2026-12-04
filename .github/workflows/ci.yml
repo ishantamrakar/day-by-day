@@ -16,8 +16,31 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    # Playwright's official image: Chromium and every system library it needs
+    # are already in it. Installing them on the bare runner (`playwright
+    # install --with-deps`) spent ~2.5 min in apt on every run; the browser
+    # cache couldn't help with the system libraries.
+    # The tag MUST match the playwright version in package-lock.json; the
+    # first step below fails with a clear message when they drift (after a
+    # Playwright upgrade, bump the tag here and in the other workflow).
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.0-noble
     steps:
       - uses: actions/checkout@v4
+
+      - name: Container matches the lockfile's Playwright
+        run: |
+          want=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          case "$PLAYWRIGHT_IMAGE" in
+            *":v$want-"*) echo "playwright $want ✓" ;;
+            *) echo "::error::package-lock.json has playwright $want but the job runs in $PLAYWRIGHT_IMAGE. Update the container image tag in .github/workflows/ci.yml and deploy.yml."; exit 1 ;;
+          esac
+        env:
+          PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.61.0-noble
+
+      # The test harness serves the app with `python3 -m http.server`.
+      - name: Python for the test server
+        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
 
       - uses: actions/setup-node@v4
         with:
@@ -34,17 +57,6 @@ jobs:
 
       - name: Validate HTML
         run: npm run validate:html
-
-      # Chromium is most of this workflow's runtime — cache it between runs.
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
 
       - name: Smoke test (app boots cleanly)
         run: npm run test:smoke

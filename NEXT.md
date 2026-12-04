@@ -24,8 +24,11 @@
      Skip a full-width equal pair. Plus the maintainer's ask: one button size in every modal on touch screens
      (actions 48, chips/in-card 40, close 40; ⋯ rows stay 52). Desktop unchanged.
   CI: test-touch's ⋯ tap is now a raw touch at its coordinates (Playwright's tap auto-scrolled ~100px on CI).
-  Suites run in parallel, half the cores, max 4 (CI 4). Next CI speed-up if wanted: the 2.5 min
-  `playwright install --with-deps` apt step (browser cached, system libs not) — e.g. the official Playwright container.
+  Suites run in parallel, half the cores, max 4 (CI 4). Everything above is committed (2026-12-04).
+  (uncommitted) CI + deploy-verify jobs now run in the official Playwright container (v1.61.0-noble) instead of
+  `playwright install --with-deps` (~2.5 min of apt per run). Unverified until its first CI run: watch that python3
+  is found/installed and that the suites pass with the container's fonts. A guard step fails clearly if the image tag
+  and the lockfile's Playwright version drift — bump both workflows on a Playwright upgrade.
 - Next: maintainer checks the new running screen, the wrap-up and button sizes on the real iPhone; then mark the draft
   PR ready, merge into develop, release develop → main.
 - Testing: Chromium emulation missed both iOS bugs. Xcode's iOS Simulator (real Mobile Safari, keyboard, scriptable via

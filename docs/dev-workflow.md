@@ -69,4 +69,6 @@ The app itself still needs no install — `npm run serve` (or `python3 -m http.s
 
 **Deploy is gated.** The workflow runs `npm run check:all` in a `verify` job and the `deploy` job `needs:` it — nothing ships unless lint, HTML validation, the smoke test, and all regression suites are green. The gate lives *inside* the deploy workflow rather than trusting that CI ran, because this workflow fires on any push to `main` — including a direct push or an admin merge that bypassed the PR.
 
-CI also runs on push to `main` (not just PRs into it) for the same reason, and both workflows cache the Playwright Chromium download, which is most of their runtime.
+CI also runs on push to `main` (not just PRs into it) for the same reason, and both workflows' check jobs run inside **Playwright's official container** (`mcr.microsoft.com/playwright:v<version>-noble`), which already has Chromium and its system libraries. Before (2026-12), `playwright install --with-deps` spent ~2.5 min in apt on every run, and caching the browser couldn't help with the libraries.
+
+**Upgrading Playwright:** the image tag must match the `playwright` version in `package-lock.json`. Bump it in `ci.yml` **and** `deploy.yml` (two places in each: `container.image` and the guard step's `PLAYWRIGHT_IMAGE`). The first step of each job fails with a clear message if they drift, rather than a "browser executable not found" deep in the tests. A step also installs `python3` if the image lacks it, since the test server is `python3 -m http.server`.

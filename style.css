@@ -3634,6 +3634,60 @@ footer {
   width: 10px;
 }
 
+/* − field + h: tap to step a whole hour, or type. */
+.intention-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.intention-stepper .intention-input {
+  width: 46px;
+  text-align: center;
+  /* The field sits between real buttons; the browser's own spinner arrows
+     would be a second, tiny pair. */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.intention-stepper .intention-input::-webkit-inner-spin-button,
+.intention-stepper .intention-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.intention-step {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.1);
+  background: var(--surface-solid);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition), border-color var(--transition);
+}
+.intention-step:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+}
+.intention-step:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-glow);
+  border-color: var(--primary);
+}
+.intention-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* Repeatable checklist */
 .day-modal-repeat-section.hidden { display: none; }
 
@@ -6236,6 +6290,131 @@ footer {
     width: 40px;
     height: 40px;
     z-index: 1;
+  }
+}
+
+/* Finger-sized hour steppers in the focus pickers. */
+@media (hover: none) {
+  .intention-step {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ── The running session on phones: three floating boxes ──
+   js/ui/focus-boxes.js adds a header button to each column and toggles
+   .focus-box-open on the screen (.focus-box-active on the open column).
+   Resting: only the headers show. Open: only the active column, with Back. */
+.focus-box-head,
+.focus-box-back,
+.focus-done-rest {
+  display: none;
+}
+/* The header is a column's first child; on desktop it's hidden, so the
+   centring auto margin moves to the next one. */
+.focus-col > .focus-box-head + * { margin-top: auto; }
+
+@media (max-width: 800px) {
+  .focus-ambient-screen {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 72px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .focus-ambient-grid {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+
+  /* The phone's status bar has the time. */
+  .focus-ambient-clock { display: none; }
+
+  .focus-box-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    color: rgba(255,255,255,0.92);
+    font-family: var(--font);
+    text-align: left;
+    cursor: pointer;
+    animation: focusIdleIn 0.35s ease both;
+  }
+  .focus-box-head:active { background: rgba(255,255,255,0.1); }
+
+  .focus-box-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .focus-box-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .focus-box-title {
+    font-size: 1rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .focus-box-summary {
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Resting: each column is just its header. */
+  .focus-ambient-screen:not(.focus-box-open) .focus-col {
+    overflow: visible;
+    flex: none;
+  }
+  .focus-ambient-screen:not(.focus-box-open) .focus-col > :not(.focus-box-head) {
+    display: none !important;
+  }
+  .focus-ambient-screen:not(.focus-box-open) .focus-done-rest {
+    display: block;
+    align-self: center;
+  }
+
+  /* Open: one column fills the screen and scrolls; Back sits under it. */
+  .focus-box-open .focus-col:not(.focus-box-active) { display: none; }
+  .focus-box-open .focus-box-head { display: none; }
+  .focus-box-open .focus-col.focus-box-active {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    animation: focusIdleIn 0.3s ease both;
+  }
+  .focus-box-open .focus-box-back {
+    display: block;
+    align-self: center;
+    flex-shrink: 0;
+    min-width: 140px;
+    padding: 12px 28px;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.08);
+    border: 1.5px solid rgba(255,255,255,0.16);
+    color: rgba(255,255,255,0.75);
+    font-family: var(--font);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 }
 

@@ -8,7 +8,8 @@
 // hidden by today's focus areas. Also guards the phone layout fixes that
 // mattered most: no sideways overflow (phone and narrow desktop window), and
 // Settings (export) reachable, and focus mode usable: it scrolls itself, its
-// fields don't trigger iOS zoom, and it fits above the keyboard.
+// fields don't trigger iOS zoom, and it fits above the keyboard; the running
+// session is three boxes (js/ui/focus-boxes.js) that rest after a minute.
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
@@ -107,10 +108,13 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   ] });
   check('the header clock is hidden (the phone shows the time)',
     await p.evaluate(() => getComputedStyle(document.querySelector('.header-right')).display), 'none');
-  // Scrolled a little, with the row still on screen: Playwright scrolls a
-  // target into view before tapping, which would hide the bug under test.
-  await p.evaluate(() => window.scrollTo(0, 120));
+  // Scrolled down, with the ⋯ button already on screen: Playwright scrolls
+  // a tap target into view first, so a hard-coded offset broke wherever
+  // fonts render a little taller (CI). Measure wherever we actually are.
+  await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(200);
+  const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
+  check('the page is scrolled before opening the menu', scrolledTo > 0, true);
   // Measured on the header: a tap gives the row and its card a 1px hover lift.
   const rowTop = () => p.evaluate(() => Math.round(document.querySelector('#header').getBoundingClientRect().top));
   const before = await rowTop();
@@ -122,7 +126,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('pinning doesn\'t move what you see', await rowTop(), before);
   await p.tap('.row-menu-cancel');
   await p.waitForTimeout(250);
-  check('closing restores the scroll position', await p.evaluate(() => ({ pinned: getComputedStyle(document.body).position, y: Math.round(window.scrollY) })), { pinned: 'static', y: 120 });
+  check('closing restores the scroll position', await p.evaluate(() => ({ pinned: getComputedStyle(document.body).position, y: Math.round(window.scrollY) })), { pinned: 'static', y: scrolledTo });
 
   console.log('  — Backlog, with an item hidden by today\'s focus areas');
   await seed(p, { date: today(), focusCategoryIds: ['fitness'], goals: [] }, [
@@ -174,6 +178,58 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
     document.querySelector('.focus-fullscreen-overlay').style.height), `${await p.evaluate(() => Math.round(visualViewport.height))}px`);
   await p.tap('.focus-fullscreen-close');
   await p.waitForTimeout(300);
+
+  console.log('  — the running session: three boxes');
+  await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
+  // Fake timers from here, to skip the idle minute. Installed before the
+  // session starts, so its idle interval and Date.now() are both faked.
+  await p.clock.install();
+  await menu(p, goalRow('Report'), 'Focus');
+  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await p.clock.runFor(700);
+  await p.fill('.focus-intention-input', 'Draft the intro');
+  await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /next|continue/i.test(x.textContent))?.click());
+  await p.clock.runFor(700);
+  await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
+  await p.clock.runFor(900);
+  const view = () => p.evaluate(() => {
+    const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
+    return {
+      heads: shown('.focus-box-head'),
+      noteBox: shown('.focus-notes-input'),
+      back: shown('.focus-box-back'),
+      done: shown('.focus-done-btn'),
+    };
+  });
+  check('resting: three boxes and a done button, nothing else', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
+  check('the "This session" box shows the intention', await p.evaluate(() =>
+    document.querySelector('.focus-col-left .focus-box-summary').textContent), '“Draft the intro”');
+  await p.tap('.focus-col-center .focus-box-head');
+  await p.clock.runFor(400);
+  check('tapping a box: only it, with Back', await view(), { heads: 0, noteBox: 1, back: 1, done: 1 });
+  await p.fill('.focus-notes-input', 'Outline done');
+  await p.press('.focus-notes-input', 'Enter');
+  await p.tap('.focus-box-back');
+  await p.clock.runFor(400);
+  check('Back returns to the three boxes', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
+  check('the task box counts the notes', await p.evaluate(() =>
+    document.querySelector('.focus-col-center .focus-box-summary').textContent), 'Add a note · 1 note so far');
+  await p.tap('.focus-col-right .focus-box-head');
+  await p.clock.runFor(30 * 1000);
+  check('half a minute idle: still open', (await view()).back, 1);
+  await p.clock.runFor(35 * 1000);
+  check('a minute idle: back to the three boxes', await view(), { heads: 3, noteBox: 0, back: 0, done: 1 });
+  await p.tap('.focus-col-right .focus-box-head');
+  await p.tap('.focus-breathe-card .focus-tool-btn');
+  await p.clock.runFor(70 * 1000);
+  check('box breathing running: idling doesn\'t close it', (await view()).back, 1);
+  await p.tap('.focus-breathe-card .focus-tool-btn');
+  await p.tap('.focus-box-back');
+  await p.tap('.focus-done-rest');
+  await p.clock.runFor(700);
+  check('"I\'m done for now" from the boxes reaches the wrap-up screen', await p.evaluate(() =>
+    !!document.querySelector('.focus-exit-screen')), true);
+  await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-fab');

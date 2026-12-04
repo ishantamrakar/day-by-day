@@ -14,14 +14,16 @@
 - **`feature/mobile-pass` — hold the release.** PR #23 (⋯ row menu) is merged into `develop`, but `develop` must not go to
   `main` until the follow-up draft PR (same branch) is done. Real-iPhone
   testing (2026-12-04) found more; fixing on the same branch in steps:
-  1. ✅ (committed, pushed; draft PR open into develop) Header clock/date hidden on phones; page pinned behind every modal.
-  2. ✅ (uncommitted) Focus mode scrolls itself, close pinned, sized to the visual viewport above the keyboard
-     (`js/ui/keyboard-fit.js`); text fields 16px on touch (iOS zooms into smaller ones). Needs a real-iPhone check:
-     Chromium can't simulate the keyboard.
-  3. Focus-mode running session on phones (decided 2026-12-04): three floating boxes (This session / Task / Focus tools).
-     Tap one → the others go, it fills the screen, a bottom button collapses back to the three boxes. After 1 min with no
-     tap or key → back to the three boxes. The resting "This session" box shows the intention as one line, if set.
-     The time-of-day clock is dropped on phones. Desktop keeps its three columns.
+  1. ✅ Header clock/date hidden on phones; page pinned behind every modal. (In draft PR #24.)
+  2. ✅ Focus mode scrolls itself, sized above the keyboard, 16px fields. Confirmed on the real iPhone 2026-12-04. (In #24.)
+  3. ✅ (uncommitted) Running session on phones = three floating boxes (`js/ui/focus-boxes.js`): tap one → it fills the
+     screen with Back at the bottom; 1 min idle → back to the boxes (not while box breathing runs); resting "This
+     session" box shows the intention. Also: −/+ hour steppers in both focus pickers (phone + desktop), asked for
+     2026-12-04. Needs a real-iPhone look.
+  Also uncommitted: CI fix (test-touch's scroll check assumed a fixed scroll offset; broke where fonts render taller)
+  and suites now run in parallel, half the cores, max 4 (the maintainer found ~6 min too slow; 8 at once pinned the
+  MacBook at 99% CPU). Next CI speed-up if wanted: the 2.5 min `playwright install --with-deps` apt step (the browser
+  itself is cached; the system libraries aren't) — e.g. run the job in the official Playwright container.
   4. Audit + fix the focus-mode end screens (the maintainer hasn't reached them on the phone yet).
 - Testing: Chromium emulation missed both iOS bugs. Xcode's iOS Simulator (real Mobile Safari, keyboard, scriptable via
   safaridriver): Xcode is installed and first-launch done (2026-12-04), but no iOS runtime yet

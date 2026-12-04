@@ -51,3 +51,6 @@ jobs:
 
       - name: Regression suites (data integrity)
         run: npm run test:regression
+        # The runner is CI-only, so all 4 of its cores can go to the suites.
+        env:
+          REGRESSION_JOBS: 4

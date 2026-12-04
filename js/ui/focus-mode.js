@@ -19,6 +19,7 @@
 
 import { formatHours, hexToRgb } from '../core/format.js';
 import { fitToVisibleViewport } from './keyboard-fit.js';
+import { setUpFocusBoxes } from './focus-boxes.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
@@ -815,6 +816,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         noteInput.value = '';
         noteInput.style.height = '';
         renderNotesList();
+        boxes.refresh();
         persistSnapshot();
       }
     });
@@ -987,6 +989,28 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     grid.className = 'focus-ambient-grid';
     grid.append(leftCol, centerCol, rightCol);
     screen.appendChild(grid);
+
+    // On phones the columns become three tappable boxes (js/ui/focus-boxes.js).
+    const noteCount = n => `${n} note${n === 1 ? '' : 's'}`;
+    const boxes = setUpFocusBoxes(screen, grid, [
+      {
+        col: leftCol, icon: '📝', title: 'This session',
+        summary: () => sessionIntention
+          ? `“${sessionIntention}”`
+          : (sessionNotes.length ? noteCount(sessionNotes.length) : 'Your notes will gather here'),
+      },
+      {
+        col: centerCol, icon: catEmoji, title: goal.name,
+        summary: () => sessionNotes.length ? `Add a note · ${noteCount(sessionNotes.length)} so far` : 'Add a note as you go',
+      },
+      {
+        col: rightCol, icon: '🧘', title: 'Focus tools',
+        summary: () => 'Breathing, grounding, park a thought',
+      },
+    ], {
+      isBusy: () => !!breatheInterval,
+      onDone: () => doneBtn.click(),
+    });
 
     // Crash-resumed ultra session → re-apply the gold visuals
     if (ultraFocus) applyUltraFocus();

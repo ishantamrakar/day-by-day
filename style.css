@@ -6201,6 +6201,56 @@ footer {
   }
 }
 
+/* ── Focus mode on phones ──
+   The overlay is its own scroll area, sized to the visible screen (and kept
+   above the keyboard by js/ui/keyboard-fit.js, which sets its height). The
+   screen inside centres with margin:auto rather than align-items:center:
+   when it's taller than the overlay, the latter cuts off its top. */
+@media (max-width: 800px) {
+  .focus-fullscreen-overlay {
+    height: 100dvh;
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .focus-full-screen {
+    margin: auto 0;
+    padding: 64px 22px calc(32px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Settled screens drop their transform: any transform makes an element the
+     anchor for position:fixed children, and the close button would scroll
+     away with the screen. */
+  .focus-full-screen.focus-screen-enter {
+    transform: none;
+  }
+
+  /* Pinned to the overlay (its transform makes it the containing block), so
+     closing stays in reach while the screen scrolls. */
+  .focus-fullscreen-close {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    z-index: 1;
+  }
+}
+
+/* iPhone Safari zooms the page into any text field under 16px the moment
+   it's tapped; every field in the app was ~14px. */
+@media (hover: none) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
+  textarea,
+  select {
+    /* !important: dozens of field rules set their own size, and every one
+       of them must lose to this on a touch screen. */
+    font-size: 16px !important;
+  }
+}
+
 /* ── The ⋯ menu's sheet (js/ui/row-menu.js) ── */
 .row-menu-overlay {
   background: rgba(10,20,15,0.45);

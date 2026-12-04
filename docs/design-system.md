@@ -109,6 +109,10 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 
 **Decide layout by screen width, interaction by input.** `@media (max-width: 800px)` for layout; `@media (hover: none)` for anything that depends on hovering. Never hide an action behind hover without a touch path: on touch screens row actions live in the ⋯ menu (`js/ui/row-menu.js`, a bottom sheet following the modal rules below). Touch targets are at least 36px, ideally 40px or more.
 
+**Text fields are 16px on touch screens** (one `!important` rule in style.css § PHONE & TOUCH). iPhone Safari zooms the whole page into any field smaller than that the moment it's tapped.
+
+**A full-screen overlay with text fields must fit above the keyboard.** iOS doesn't shrink `position: fixed` elements when the keyboard opens, so their lower part hides behind it. Call `fitToVisibleViewport(overlay)` (`js/ui/keyboard-fit.js`): it sizes the overlay to `window.visualViewport` and scrolls the focused field into view. The overlay must be its own scroll area (`overflow-y: auto`; the base `.modal-overlay` is `overflow: hidden`), and anything pinned inside it with `position: fixed` breaks if an ancestor keeps a `transform`. Focus mode is the one user today.
+
 ## Modals
 
 **Design rule: while a modal is open, the page behind it is inert.** No background

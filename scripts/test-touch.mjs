@@ -7,7 +7,8 @@
 // can't see there: completed goals (they share state.goals) and backlog items
 // hidden by today's focus areas. Also guards the phone layout fixes that
 // mattered most: no sideways overflow (phone and narrow desktop window), and
-// Settings (export) reachable.
+// Settings (export) reachable, and focus mode usable: it scrolls itself, its
+// fields don't trigger iOS zoom, and it fits above the keyboard.
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
@@ -138,6 +139,41 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
     { goals: ['Last'], backlog: ['Hidden', 'First'] });
   await menu(p, backlogRow('First'), 'Delete');
   check('"Delete" removes it', await storedBacklog(p), ['Hidden']);
+
+  console.log('  — focus mode\'s entry screens');
+  await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
+  await menu(p, goalRow('Report'), 'Focus');
+  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await p.waitForTimeout(700);
+  // iPhone Safari zooms the page into any field under 16px when it's tapped.
+  check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
+    [...document.querySelectorAll('textarea, input:not([type=range]):not([type=file]):not([type=checkbox])')]
+      .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.className)), []);
+  await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
+  await p.waitForTimeout(700);
+  await p.tap('.focus-entry-tag');
+  await p.waitForTimeout(400);
+  // The tag opens a text box below the fold: focus mode must scroll itself
+  // (the page behind is pinned), and closing must stay in reach.
+  const fs = await p.evaluate(() => {
+    const o = document.querySelector('.focus-fullscreen-overlay');
+    o.scrollTop = o.scrollHeight;
+    const ta = [...o.querySelectorAll('textarea')].find((t) => t.offsetParent);
+    const r = ta.getBoundingClientRect();
+    return {
+      // overflow:hidden still lets a script set scrollTop; only auto lets a finger.
+      scrolls: o.scrollTop > 0 && getComputedStyle(o).overflowY === 'auto',
+      boxOnScreen: r.top >= 0 && r.bottom <= innerHeight,
+      closeOnScreen: document.querySelector('.focus-fullscreen-close').getBoundingClientRect().top >= 0,
+      pageStill: window.scrollY === 0,
+    };
+  });
+  check('focus mode scrolls itself to the text box, close stays in reach', fs,
+    { scrolls: true, boxOnScreen: true, closeOnScreen: true, pageStill: true });
+  check('focus mode is sized to the visible screen', await p.evaluate(() =>
+    document.querySelector('.focus-fullscreen-overlay').style.height), `${await p.evaluate(() => Math.round(visualViewport.height))}px`);
+  await p.tap('.focus-fullscreen-close');
+  await p.waitForTimeout(300);
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-fab');

@@ -18,6 +18,7 @@
 // rules for a snapshot found on a later day live in js/core/sessions.js.
 
 import { formatHours, hexToRgb } from '../core/format.js';
+import { fitToVisibleViewport } from './keyboard-fit.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
@@ -250,6 +251,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   overlay.style.setProperty('--focus-cat-color-rgb', hexToRgb(catColor));
   activeFocusOverlay = overlay;
   document.body.appendChild(overlay);
+  // Stay above the on-screen keyboard (stops by itself when the overlay goes).
+  fitToVisibleViewport(overlay);
 
   // Shared session state — carries through all screens
   const snap = resume ? resume.snap : null;

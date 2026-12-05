@@ -6637,3 +6637,50 @@ footer {
   box-shadow: var(--shadow-sm);
   font-weight: 600;
 }
+
+/* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
+   Sits above the page and the drawer button (z 98), below every modal.
+   Calm: dark pill, short label, one Undo, fades by itself. */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 18px;
+  border-radius: 24px;
+  background: rgba(30,36,32,0.92);
+  color: rgba(255,255,255,0.92);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: undo-toast-in 0.25s ease both;
+}
+
+.undo-toast-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  border: none;
+  background: rgba(255,255,255,0.12);
+  color: #9fd8b8;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes undo-toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast { animation: none; }
+}

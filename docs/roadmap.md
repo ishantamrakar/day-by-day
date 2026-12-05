@@ -61,7 +61,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 ## Backlog
 
 **Near-term**
-- **Undo on touch screens** — Cmd+Z has no phone equivalent, so a delete from the ⋯ menu can't be undone there. Likely a calm "Deleted · Undo" toast that calls the same undo path (the Cmd+Z handler in app.js would become a shared `undoLast()`).
 - Category hours imbalance in Day Transition Modal — needs more data to be useful, will improve with daily use
 - Standalone repeatable task templates — currently repeatables must be tied to a goal or backlog item
 

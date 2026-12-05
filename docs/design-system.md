@@ -105,6 +105,16 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 - All new semantic colors → CSS custom property in `:root` first.
 - Derived colors use `rgba()` of the base hex, never new hex values.
 
+## Touch
+
+**Decide layout by screen width, interaction by input.** `@media (max-width: 800px)` for layout; `@media (hover: none)` for anything that depends on hovering. Never hide an action behind hover without a touch path: on touch screens row actions live in the ⋯ menu (`js/ui/row-menu.js`, a bottom sheet following the modal rules below). Touch targets are at least 36px, ideally 40px or more.
+
+**Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
+
+**Text fields are 16px on touch screens** (one `!important` rule in style.css § PHONE & TOUCH). iPhone Safari zooms the whole page into any field smaller than that the moment it's tapped.
+
+**A full-screen overlay with text fields must fit above the keyboard.** iOS doesn't shrink `position: fixed` elements when the keyboard opens, so their lower part hides behind it. Call `fitToVisibleViewport(overlay)` (`js/ui/keyboard-fit.js`): it sizes the overlay to `window.visualViewport` and scrolls the focused field into view. The overlay must be its own scroll area (`overflow-y: auto`; the base `.modal-overlay` is `overflow: hidden`), and anything pinned inside it with `position: fixed` breaks if an ancestor keeps a `transform`. Focus mode is the one user today.
+
 ## Modals
 
 **Design rule: while a modal is open, the page behind it is inert.** No background
@@ -116,7 +126,7 @@ How it's enforced (every new modal must follow this):
 
 1. Give the overlay the shared class **plus** its own: `overlay.className = 'modal-overlay my-new-overlay'`.
 2. Append the overlay directly to `document.body`; close it by removing the overlay element.
-3. That's it — a `MutationObserver` in app.js toggles `modal-open` on `<html>`
+3. That's it — a `MutationObserver` in app.js pins the page (`js/ui/scroll-lock.js`: `body` goes `position: fixed` at the current scroll offset, restored on close, because iPhone Safari ignores `overflow: hidden` for touch scrolling) and toggles `modal-open` on `<html>`
    (`overflow: hidden` on the root kills page scroll; on `body` alone Chromium
    still wheel-scrolls the viewport) whenever any `.modal-overlay` enters or
    leaves the DOM, so every open/close path is covered automatically.

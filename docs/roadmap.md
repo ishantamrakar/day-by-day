@@ -20,6 +20,8 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - `makeEditable` reaches modules two ways: `js/ui/tasks.js` and `js/ui/done-today.js` import it directly, while Backlog and Journal get it through `configure()`. Pick one.
 - The encouragement-message choice is pure logic still sitting in `js/ui/summary.js`; it could move to `js/core/summary.js`.
 
+**Fixed (2026-12):** the phone browser. Settings (and so export) was unreachable on a phone; every card ran ~20px off the right edge; task names were squeezed to a word per line by invisible hover buttons, which also meant focus, move-to-backlog, delete and reordering couldn't be done by touch at all; tap targets were 23–28px and the progress slider 6px. Per the maintainer's decision, touch screens get a ⋯ row menu with Move up/down in place of dragging. Guarded in `scripts/test-touch.mjs`.
+
 **Fixed (2026-12):** with two tabs open, each saved its own in-memory copy of the day, so the last save silently erased the other tab's changes, and at midnight both tabs showed the day-transition modal. Per the maintainer's decision, the app now runs in one active tab (Web Locks): older tabs stop writing and show a "Use here" overlay. Guarded in `scripts/test-tabs.mjs`.
 
 **Fixed (2026-12):** the clock going backwards (flying west, a manual clock change) "rolled over" to the earlier date: the app showed that date's finished goals as today's, archived the later day early, and could overwrite tasks stored under either date. Rollover is now forward-only (`isNewDay`). Also, a laptop waking past midnight could log up to a minute of work against yesterday; the new-day check now also runs on visibility, focus and back/forward-cache restore. Guarded in `scripts/test-rollover-edges.mjs`.

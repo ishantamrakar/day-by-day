@@ -74,6 +74,15 @@ export function parseIntentionInput(raw) {
   return Math.round(Math.min(MAX_INTENTION_HOURS, Math.max(0, v)));
 }
 
+// The − / + buttons beside an intention field: one whole hour per tap.
+// Empty (null) is "no intention"; + from empty gives 1h, − at 1h clears it
+// back to empty rather than storing a 0h intention. Capped at the maximum.
+export function stepIntention(current, dir) {
+  const v = (current || 0) + dir;
+  if (v <= 0) return null;
+  return Math.min(MAX_INTENTION_HOURS, v);
+}
+
 // Only keep intentions for areas still selected — deselecting an area
 // shouldn't leave an orphaned target behind.
 export function keepSelectedIntentions(draft, selectedIds) {

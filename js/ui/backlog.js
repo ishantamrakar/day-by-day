@@ -8,6 +8,8 @@
 // item never shifts what a click acts on.
 
 import { isBacklogItemVisible, backlogItemToGoal } from '../core/backlog.js';
+import { moveOne } from '../core/order.js';
+import { makeRowMenuButton } from './row-menu.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -72,31 +74,51 @@ function createBacklogElement(item, index) {
   });
   actions.appendChild(catPill);
 
+  const promote = () => {
+    if (ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
+    ctx.state.goals.push(backlogItemToGoal(item));
+    ctx.backlog.splice(index, 1);
+    ctx.saveState(); ctx.saveBacklog(); ctx.render();
+    if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
+  };
+  const remove = () => {
+    ctx.undoStack.push({ type: 'backlog', item: ctx.backlog[index], index });
+    ctx.backlog.splice(index, 1); ctx.saveBacklog(); renderBacklog();
+  };
+
   const activeCount = ctx.getActiveGoals().length;
   if (activeCount < ctx.MAX_GOALS) {
     const promoteBtn = document.createElement('button');
-    promoteBtn.className = 'btn-promote';
+    // `in-row-menu`: hidden on touch screens, where the ⋯ menu offers it.
+    promoteBtn.className = 'btn-promote in-row-menu';
     promoteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,106.34l-96-96a8,8,0,0,0-11.32,0l-96,96a8,8,0,0,0,11.32,11.32L120,29.31V216a8,8,0,0,0,16,0V29.31l82.34,88.35a8,8,0,0,0,11.32-11.32Z"/></svg> Promote';
     promoteBtn.title = 'Move to active goals';
-    promoteBtn.addEventListener('click', () => {
-      if (ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
-      ctx.state.goals.push(backlogItemToGoal(item));
-      ctx.backlog.splice(index, 1);
-      ctx.saveState(); ctx.saveBacklog(); ctx.render();
-      if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
-    });
+    promoteBtn.addEventListener('click', promote);
     actions.appendChild(promoteBtn);
   }
 
   const deleteBtn = document.createElement('button');
-  deleteBtn.className = 'task-delete';
+  deleteBtn.className = 'task-delete in-row-menu';
   deleteBtn.textContent = '×';
-  deleteBtn.addEventListener('click', () => {
-    ctx.undoStack.push({ type: 'backlog', item: ctx.backlog[index], index });
-    ctx.backlog.splice(index, 1); ctx.saveBacklog(); renderBacklog();
-  });
-
+  deleteBtn.addEventListener('click', remove);
   actions.appendChild(deleteBtn);
+
+  // Touch screens: ⋯ in place of the hover buttons and the drag handle (see
+  // js/ui/row-menu.js). Moves step over rows hidden by today's focus areas,
+  // so "up" means the row the user sees above.
+  const visible = b => isBacklogItemVisible(b, ctx.state.focusCategoryIds);
+  const move = dir => () => { if (moveOne(ctx.backlog, index, dir, visible)) { ctx.saveBacklog(); renderBacklog(); } };
+  actions.appendChild(makeRowMenuButton(item.name, () => {
+    const shown = ctx.backlog.filter(visible);
+    const pos = shown.indexOf(ctx.backlog[index]);
+    const full = ctx.getActiveGoals().length >= ctx.MAX_GOALS;
+    return [
+      { label: full ? 'Move to Top 5 (it\'s full)' : 'Move to Top 5', onSelect: promote, disabled: full },
+      { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
+      { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= shown.length - 1 },
+      { label: 'Delete', onSelect: remove, danger: true },
+    ];
+  }));
   row.append(dragHandle, name, actions);
   ctx.setupBacklogItemDrag(row, item, index);
   return row;

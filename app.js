@@ -11,6 +11,7 @@ import {
 } from './js/platform/storage.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
+import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -55,6 +56,7 @@ import {
 import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
+import { showUndoToast, dismissUndoToast } from './js/ui/undo-toast.js';
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -359,7 +361,22 @@ if (tab.active) (function () {
   saveStore();
 
   // --- Undo stack ---
+  // Every undoable action pushes here; undoLast() (below) reverses the top.
+  // On touch screens, where there's no Cmd+Z, each push also shows an
+  // "… · Undo" toast (js/ui/undo-toast.js). Hooked on push itself so the
+  // many push sites across the modules need no change.
   const undoStack = [];
+  const isTouchScreen = () => window.matchMedia('(hover: none)').matches;
+  undoStack.push = function (...entries) {
+    const n = Array.prototype.push.apply(this, entries);
+    if (isTouchScreen()) {
+      showUndoToast(entries[entries.length - 1], {
+        undo: () => undoLast(),
+        isTop: e => this[this.length - 1] === e,
+      });
+    }
+    return n;
+  };
 
   // --- DOM ---
   const timeEl = document.getElementById('time');
@@ -830,7 +847,13 @@ if (tab.active) (function () {
   new MutationObserver(() => {
     // Class goes on <html>: overflow:hidden on body alone doesn't reliably
     // stop viewport wheel scrolling in Chromium.
-    document.documentElement.classList.toggle('modal-open', isModalOpen());
+    const modalOpen = isModalOpen();
+    // overflow:hidden alone doesn't stop touch scrolling in iPhone Safari, so
+    // the page is also pinned. Order matters: read the scroll position before
+    // overflow:hidden lands, and restore it only after it's gone.
+    if (modalOpen) lockPageScroll();
+    document.documentElement.classList.toggle('modal-open', modalOpen);
+    if (!modalOpen) unlockPageScroll();
     // Focus fullscreen hides the blob layer and pauses its drift loop.
     // Driven from here so every overlay.remove() path is covered for free.
     const focusOpen = isFocusFullscreenOpen();
@@ -867,57 +890,64 @@ if (tab.active) (function () {
   // activity — only a real interaction ends an away period.
 
   // =========================================================
-  // UNDO — Cmd+Z / Ctrl+Z
+  // UNDO — Cmd+Z / Ctrl+Z, and the touch toast's Undo button
   // =========================================================
   document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
       if (isModalOpen()) return; // modal owns the keyboard (native text undo etc.)
       if (!undoStack.length) return;
       e.preventDefault();
-      const { type, item, index, catId, hoursDelta, backlogItem, returns } = undoStack.pop();
-      // Deletes that took hours out of an area total record what they took.
-      if (hoursDelta) accumulateCategoryHours(catId, -hoursDelta);
-      if (type === 'goal') {
-        state.goals.splice(Math.min(index, state.goals.length), 0, item);
-        saveState(); render();
-      } else if (type === 'distraction') {
-        state.distractions.splice(Math.min(index, state.distractions.length), 0, item);
-        saveState(); render();
-      } else if (type === 'successes' || type === 'failures') {
-        state[type].splice(Math.min(index, state[type].length), 0, item);
-        saveState(); renderJournal();
-      } else if (type === 'backlog') {
-        backlog.splice(Math.min(index, backlog.length), 0, item);
-        // Sidebar too: backlog items are also listed under their life area,
-        // and deleting from there is now possible.
-        saveBacklog(); renderBacklog(); renderSidebar();
-      } else if (type === 'quickDone') {
-        state.quickDone.splice(Math.min(index, state.quickDone.length), 0, item);
-        saveState(); renderDone();
-      } else if (type === 'demote') {
-        // Take the backlog copy out again and put the goal back where it was.
-        // If that copy is gone (promoted or deleted since) or Top 5 has filled
-        // up, there's nothing safe to reverse.
-        const bi = backlog.indexOf(backlogItem);
-        if (bi !== -1 && getActiveGoals().length < MAX_GOALS) {
-          backlog.splice(bi, 1);
-          state.goals.splice(Math.min(index, state.goals.length), 0, item);
-          saveState(); saveBacklog(); render();
-        }
-      } else if (type === 'focusSession') {
-        if (!state.focusSessions) state.focusSessions = [];
-        state.focusSessions.splice(Math.min(index, state.focusSessions.length), 0, item);
-        // Give each task back what the delete took (found by name: it may
-        // have moved since), and its life area the same.
-        (returns || []).forEach(r => {
-          const goal = state.goals.find(g => g.name === r.goalName);
-          if (goal) goal.hours = Math.round(Math.min(24, (goal.hours || 0) + r.goalHours) * 100) / 100;
-          if (r.hoursDelta) accumulateCategoryHours(r.catId, -r.hoursDelta);
-        });
-        saveState(); render();
-      }
+      undoLast();
     }
   });
+
+  // Reverses the newest undoable action.
+  function undoLast() {
+    if (!undoStack.length) return;
+    dismissUndoToast();
+    const { type, item, index, catId, hoursDelta, backlogItem, returns } = undoStack.pop();
+    // Deletes that took hours out of an area total record what they took.
+    if (hoursDelta) accumulateCategoryHours(catId, -hoursDelta);
+    if (type === 'goal') {
+      state.goals.splice(Math.min(index, state.goals.length), 0, item);
+      saveState(); render();
+    } else if (type === 'distraction') {
+      state.distractions.splice(Math.min(index, state.distractions.length), 0, item);
+      saveState(); render();
+    } else if (type === 'successes' || type === 'failures') {
+      state[type].splice(Math.min(index, state[type].length), 0, item);
+      saveState(); renderJournal();
+    } else if (type === 'backlog') {
+      backlog.splice(Math.min(index, backlog.length), 0, item);
+      // Sidebar too: backlog items are also listed under their life area,
+      // and deleting from there is now possible.
+      saveBacklog(); renderBacklog(); renderSidebar();
+    } else if (type === 'quickDone') {
+      state.quickDone.splice(Math.min(index, state.quickDone.length), 0, item);
+      saveState(); renderDone();
+    } else if (type === 'demote') {
+      // Take the backlog copy out again and put the goal back where it was.
+      // If that copy is gone (promoted or deleted since) or Top 5 has filled
+      // up, there's nothing safe to reverse.
+      const bi = backlog.indexOf(backlogItem);
+      if (bi !== -1 && getActiveGoals().length < MAX_GOALS) {
+        backlog.splice(bi, 1);
+        state.goals.splice(Math.min(index, state.goals.length), 0, item);
+        saveState(); saveBacklog(); render();
+      }
+    } else if (type === 'focusSession') {
+      if (!state.focusSessions) state.focusSessions = [];
+      state.focusSessions.splice(Math.min(index, state.focusSessions.length), 0, item);
+      // Give each task back what the delete took (found by name: it may
+      // have moved since), and its life area the same.
+      (returns || []).forEach(r => {
+        const goal = state.goals.find(g => g.name === r.goalName);
+        if (goal) goal.hours = Math.round(Math.min(24, (goal.hours || 0) + r.goalHours) * 100) / 100;
+        if (r.hoursDelta) accumulateCategoryHours(r.catId, -r.hoursDelta);
+      });
+      saveState(); render();
+    }
+  }
 
   // =========================================================
   // AUTO NEW-DAY DETECTION

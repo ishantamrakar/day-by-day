@@ -38,7 +38,7 @@ Stage 2. Small and shippable.
 - [ ] **Visible export reminder** — a gentle nudge (settings tip or first-run mention) telling people to export their data periodically. This is the only safety net available to strangers until legacy keys / a backend exist.
 - [x] **Day-rollover edge cases spot-checked** — multi-tab open at midnight, timezone changes, laptop-asleep-across-midnight. Fixed 2026-12 with regression suites (`test-rollover-edges.mjs`, `test-tabs.mjs`). Strangers will hit these; the maintainer mostly hasn't.
 - [x] **Cross-card drag bug confirmed fixed by hand** — closed 2026-10: passed the automated check and hasn't recurred in the maintainer's daily use (roadmap.md § Known Bugs).
-- [ ] **Mobile/responsive pass** — Twitter traffic is majority mobile-web; confirm the app is at least usable (not necessarily install-quality) on a phone browser before linking it publicly.
+- [x] **Mobile/responsive pass** — Twitter traffic is majority mobile-web; confirm the app is at least usable (not necessarily install-quality) on a phone browser before linking it publicly. Done 2026-12 (features.md § Phones and touch); still open on touch: undo.
 - [ ] **`npm run check` green on the deployed `main`** — lint + html-validate + smoke, so the version strangers hit is the verified one.
 
 ## Decide before posting (not code — judgment calls)

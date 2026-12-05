@@ -10,7 +10,8 @@
 // Settings (export) reachable, and focus mode usable: it scrolls itself, its
 // fields don't trigger iOS zoom, and it fits above the keyboard; the running
 // session (js/ui/focus-boxes.js): task on top, two boxes, a note bar, and a
-// rest after a minute idle.
+// rest after a minute idle; and undo on a phone (a toast after each undoable
+// action, js/ui/undo-toast.js), while a computer keeps Cmd+Z and no toast.
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
@@ -102,6 +103,30 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Alpha'), 'Delete');
   check('"Delete" removes the goal', await goalNames(p), ['Done one']);
 
+  console.log('  — undo on a phone (the toast)');
+  await seed(p, { date: today(), goals: [
+    { name: 'Keep', hours: 0, progress: 0, category: 'career' },
+    { name: 'Report', hours: 1, progress: 40, category: 'career' },
+  ] });
+  await menu(p, goalRow('Report'), 'Delete');
+  check('deleting shows "Task deleted · Undo"', await p.evaluate(() =>
+    document.querySelector('.undo-toast-text')?.textContent), 'Task deleted');
+  await p.tap('.undo-toast-btn');
+  await p.waitForTimeout(300);
+  // Undo runs the same code as Cmd+Z; the hours bookkeeping of delete and
+  // undo is covered with real logged hours in test-hours.mjs.
+  check('Undo puts the task back in its place, with its hours and progress', {
+    goals: await p.evaluate(() => window.DayByDayApp.getGoals().map((g) => `${g.name} ${g.hours}h ${g.progress}%`)),
+    toast: !!(await p.$('.undo-toast')),
+  }, { goals: ['Keep 0h 0%', 'Report 1h 40%'], toast: false });
+  await menu(p, goalRow('Report'), 'Move to backlog');
+  check('"Move to backlog" offers undo too', await p.evaluate(() =>
+    document.querySelector('.undo-toast-text')?.textContent), 'Moved to backlog');
+  await p.tap('.undo-toast-btn');
+  await p.waitForTimeout(300);
+  check('…and Undo brings it back from the backlog', { goals: await goalNames(p), backlog: await storedBacklog(p) },
+    { goals: ['Keep', 'Report'], backlog: [] });
+
   console.log('  — the page behind an open menu');
   await seed(p, { date: today(), goals: [
     { name: 'One', hours: 0, progress: 0, category: 'career' },
@@ -120,23 +145,20 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // Measured on the header: a tap gives the row and its card a 1px hover lift.
   const rowTop = () => p.evaluate(() => Math.round(document.querySelector('#header').getBoundingClientRect().top));
   const before = await rowTop();
-  // A raw touch at the button's coordinates: p.tap() first "scrolls the
-  // target into view", and on CI it scrolled ~100px more even with the
-  // button on screen, moving the very position this checks.
-  const btn = await p.evaluate(() => {
-    const r = document.querySelector('#goals-list .task-item .row-menu-btn').getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  });
-  check('the touch lands on the ⋯ button', await p.evaluate(({ x, y }) =>
-    !!document.elementFromPoint(x, y)?.closest('.row-menu-btn'), btn), true);
-  await p.touchscreen.tap(btn.x, btn.y);
-  await p.waitForTimeout(250);
+  // Opened with a direct click, not a simulated finger. This check is about
+  // the scroll lock; tapping is tested throughout the rest of the suite.
+  // Both finger simulations failed here on CI: p.tap() scrolled the page
+  // ~100px first (moving the position under test), and a raw touchscreen
+  // press was once read as a long-press under load and opened nothing.
+  await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').click());
+  await p.waitForSelector('.row-menu-overlay', { timeout: 5000 });
   // iPhone Safari ignores overflow:hidden for touch scrolling, so the page is
   // pinned with position:fixed instead (js/ui/scroll-lock.js).
   check('the page is pinned while the menu is open', await p.evaluate(() => getComputedStyle(document.body).position), 'fixed');
   check('pinning doesn\'t move what you see', await rowTop(), before);
-  await p.tap('.row-menu-cancel');
-  await p.waitForTimeout(250);
+  // Cancel by click too: tapping it would scroll the page into view first.
+  await p.evaluate(() => document.querySelector('.row-menu-cancel').click());
+  await p.waitForSelector('.row-menu-overlay', { state: 'detached', timeout: 5000 });
   check('closing restores the scroll position', await p.evaluate(() => ({ pinned: getComputedStyle(document.body).position, y: Math.round(window.scrollY) })), { pinned: 'static', y: scrolledTo });
 
   console.log('  — Backlog, with an item hidden by today\'s focus areas');
@@ -296,4 +318,13 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   ] });
   check('narrow desktop: nothing runs off the side', await page.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+
+  // A computer keeps Cmd+Z and gets no toast.
+  await page.hover('#goals-list .task-item');
+  await page.click('#goals-list .task-item .task-delete');
+  await page.waitForTimeout(300);
+  check('desktop: a delete shows no toast', !!(await page.$('.undo-toast')), false);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await page.waitForTimeout(300);
+  check('desktop: Cmd/Ctrl+Z still undoes it', (await page.evaluate(() => window.DayByDayApp.getGoals().length)), 1);
 });

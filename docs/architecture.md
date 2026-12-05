@@ -33,6 +33,8 @@ that section header and is headed for the named file.
 | Keeping an overlay above the on-screen keyboard | ✅ `js/ui/keyboard-fit.js` (`fitToVisibleViewport`), used by focus mode |
 | Focus mode's running session on phones (task on top, two boxes, note bar, idle reset) | ✅ `js/ui/focus-boxes.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
+| Undo: the stack, `undoLast()`, Cmd+Z | `app.js` § Undo (`undoStack.push` is hooked to show the touch toast) |
+| Undo toast on touch screens | ✅ `js/ui/undo-toast.js` |
 | Touch row menu (⋯ bottom sheet) | ✅ `js/ui/row-menu.js`; moves via `js/core/order.js`; wired in `js/ui/tasks.js` and `js/ui/backlog.js` |
 | One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |

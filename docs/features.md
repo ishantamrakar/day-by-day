@@ -164,4 +164,4 @@ On touch screens:
 - **Rows whose only action is delete** (Avoid, Done Today, Journal) keep a visible, quiet (60%) delete button instead of a menu.
 - Tap targets are at least 36–40px; the progress slider's touch area is 28px tall while its drawn track stays 6px (`background-clip`, which is why `updateSliderFill` sets `backgroundImage`, never the `background` shorthand).
 
-Not yet on touch: undo. Cmd+Z works on a computer; a phone has no equivalent, so a delete from the ⋯ menu can't be taken back there. Guarded by `scripts/test-touch.mjs`.
+**Undo on touch screens** (2026-12): every undoable action (delete, Move to backlog, journal and quick-win deletes, focus-session deletes) shows a calm toast, e.g. "Task deleted · Undo", for 6 seconds (`js/ui/undo-toast.js`). Its Undo runs `undoLast()` in app.js, the same code as Cmd+Z, and only if that action is still the newest on the stack. A newer action replaces the toast. Hooked on `undoStack.push`, so no push site changed; shown only under `(hover: none)`, so a computer keeps Cmd+Z and gets no toast. Guarded by `scripts/test-touch.mjs`.

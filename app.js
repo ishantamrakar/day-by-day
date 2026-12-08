@@ -7,8 +7,9 @@
 
 import {
   storageGet, storageSet, storageRemove, isStorageAvailable, storageKeysWithPrefix,
-  stopWrites, canWrite,
+  stopWrites, canWrite, startSandbox,
 } from './js/platform/storage.js';
+import * as Onboarding from './js/core/onboarding.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
@@ -81,6 +82,17 @@ if (!tab.active) {
 
 if (tab.active) (function () {
   'use strict';
+
+  // =========================================================
+  // FIRST RUN — the tour runs on a sandbox (js/core/onboarding.js)
+  // =========================================================
+  // A visitor with no Day by Day data at all gets the first-run tour. It runs
+  // the real app on an in-memory copy of storage seeded with a made-up
+  // yesterday, so the boot below finds a day to roll over from and opens the
+  // real day modal. Nothing the tour does reaches real storage. Must happen
+  // before ANY read below.
+  const firstRun = Onboarding.isFirstRun(storageKeysWithPrefix('daybyday_'));
+  if (firstRun) startSandbox(Onboarding.mockSeed());
 
   const MAX_GOALS = 5;
   const MAX_DISTRACTIONS = 5;

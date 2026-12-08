@@ -16,7 +16,7 @@
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite } from './harness.mjs';
+import { runSuite, markOnboarded } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -62,6 +62,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // The harness page is a desktop one; this suite needs its own phone context.
   const url = page.url();
   const context = await page.context().browser().newContext({ ...devices['iPhone 13'] });
+  await markOnboarded(context);
   const p = await context.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

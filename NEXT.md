@@ -9,26 +9,29 @@
 
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
   Until then: use the app daily, export weekly, and don't change the storage format.
-- **Phone pass merged into `develop`** (PRs #23, #24): ⋯ row menu, page pinned behind modals (iOS ignores
-  overflow:hidden), focus mode fitted above the keyboard, running session redesigned for phones (task on top, This
-  session / Focus tools boxes, Add a note + I'm done bar, 1-min idle reset), even tag grids, one button size in modals on
-  touch screens, −/+ hour steppers. Checked on the maintainer's iPhone 2026-12-04.
-- **Release PR `develop` → `main` is open; its CI failed once on test-touch** — a flaky test, not the app.
-- **`fix/touch-test-flake` (uncommitted):** the scroll-lock check opens the ⋯ menu with a direct click and waits for it.
-  Both finger simulations failed on CI: `p.tap()` scrolled ~100px first, and a raw touchscreen press was once read as a
-  long-press under load (4 suites on 4 cores) and opened nothing. Mutation-checked: still fails without the lock.
-  Same branch, also uncommitted (asked 2026-12-04): **undo on touch screens** — a "Task deleted · Undo" toast after
-  every undoable action, running the same `undoLast()` as Cmd+Z (`js/ui/undo-toast.js`). Desktop unchanged.
-- CI and the deploy gate run in the official Playwright container (v1.61.0-noble): ~7 min → ~2.5 min. Python is in the
-  image. On a Playwright upgrade, bump the image tag in both workflows (the guard step fails clearly if you forget).
-- Testing: Xcode installed, but no iOS Simulator runtime yet (`xcodebuild -downloadPlatform iOS`). The real phone is
-  the final check for anything iOS.
+- **Released 2026-12-05:** the phone pass (⋯ menu, focus mode on phones, one button size, undo toast). `main` = `develop`.
+- **`feature/first-run`: building the first-run tour** (plan approved 2026-12-07, saved in
+  `~/.claude/plans/reflective-singing-bear-of-b370bee9-dda1-4709-9c7d-4446ba82031c.md`). Decisions: the user adds 1 task
+  and 4 examples are pre-filled; the tour covers "+ hrs" and points at Focus; the welcome ends with one soft button
+  ("I'll take it one day at a time"), no pledge. Phone first; desktop later.
+  1. ✅ (uncommitted) Sandbox storage + first-run detection + example yesterday: a new visitor gets the real day modal
+     on example data, and nothing reaches real storage. Suites mark themselves onboarded (`markOnboarded`).
+     New suite `test-first-run.mjs`; 11 suites pass.
+  2. Tour engine (spotlight + coach card) + welcome cards + steps 1–4 (day modal → add a task).
+  3. Steps 5–14 (⋯ menu, + hrs, Focus, rename, 100% → Done Today, backlog, 5 to Avoid, journal, sidebar) + finish/reset.
+  4. "Replay the tour" in Settings, docs, phone screenshot audit.
+- Growth plant ("streak emoji") on the phone: shown only on today's focus areas, and a faint `·` under 24h per area.
+  Phone data is separate from the laptop's. Confirm with a screenshot in step 4; the tour's sidebar step explains it.
+- Day modal copy oddity seen on the example data: "…are lagging behind. *Fitness* already has strong momentum. Consider
+  making space for it today." reads as contradictory. Look at it in step 2.
+- CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
+  image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Merge `fix/touch-test-flake` (test fix + touch undo) into `develop`**, let the release PR's CI re-run green, merge it (ships the phone pass).
-2. **Until 2027-01-01 (G2 window), low-risk work only:** first-run experience, or the small known bugs. No storage-format changes.
+1. **Finish `feature/first-run`** (steps 2–4 above), phone-test, PR into `develop`, release.
+2. **Until 2027-01-01 (G2 window), low-risk work only:** the small known bugs. No storage-format changes.
 3. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
 4. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
 

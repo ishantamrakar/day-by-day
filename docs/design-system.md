@@ -161,3 +161,12 @@ surroundings and tinted with the accent. Focus mode passes `dark` plus its live
 session colour (so Ultra Focus's gold carries through). With no `theme` the
 modal looks exactly as before. Add a new look as another `theme` field, never a
 second modal.
+
+## Tour (first run, 2026-12)
+
+`js/ui/tour.js`, style.css § TOUR.
+- **Layering:** the step layer sits at z-index 9800 and the welcome/finish at 9801. That's above every modal (they reach 9600) so a step can point into one, and below the one-active-tab overlay (10000). A new modal above 9600 would hide the tour's card: keep modals below 9800.
+- **Spotlight:** a ring (2px mint border, 16px radius) whose 9999px shadow dims the rest at `rgba(20,30,25,0.45)`. The layer ignores the pointer; only the cards take taps.
+- **Coach card:** solid white, 18px radius, pinned to the top or bottom edge, whichever side of the target has more room. Keep its text to **two lines** when it points into a tall window (the task window), or it covers the window's first field on a phone.
+- **Welcome/finish:** full screen, the app's soft green-and-amber wash at 96%, centred text, a 48px primary button and a quiet text button. Copy is calm and philosophical, never salesy.
+

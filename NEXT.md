@@ -17,13 +17,17 @@
   1. ✅ (uncommitted) Sandbox storage + first-run detection + example yesterday: a new visitor gets the real day modal
      on example data, and nothing reaches real storage. Suites mark themselves onboarded (`markOnboarded`).
      New suite `test-first-run.mjs`; 11 suites pass.
-  2. Tour engine (spotlight + coach card) + welcome cards + steps 1–4 (day modal → add a task).
+  2. ✅ (uncommitted) Tour engine (`js/ui/tour.js`, generic) + content (`js/ui/tour-steps.js`): welcome cards,
+     steps 1–4 (focus areas → hour steppers → Start my day → add a task, then 4 examples), skip and finish land
+     in an empty real app. test-first-run.mjs walks it (mutation-checked).
   3. Steps 5–14 (⋯ menu, + hrs, Focus, rename, 100% → Done Today, backlog, 5 to Avoid, journal, sidebar) + finish/reset.
   4. "Replay the tour" in Settings, docs, phone screenshot audit.
 - Growth plant ("streak emoji") on the phone: shown only on today's focus areas, and a faint `·` under 24h per area.
   Phone data is separate from the laptop's. Confirm with a screenshot in step 4; the tour's sidebar step explains it.
-- Day modal copy oddity seen on the example data: "…are lagging behind. *Fitness* already has strong momentum. Consider
-  making space for it today." reads as contradictory. Look at it in step 2.
+- Fixed in step 2: the day modal's insight read "…lagging behind. *Fitness* already has strong momentum. Consider making
+  space for it today." Now: "…Consider making space for them today. *Fitness* already has strong momentum."
+- Desktop: the engine and steps are layout-agnostic (a step's target can be a function per layout), but only the phone
+  has been walked and screenshotted. Check desktop at the end of step 4.
 - CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
   image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).

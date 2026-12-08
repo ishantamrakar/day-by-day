@@ -56,3 +56,23 @@ export function mockSeed(today = getTodayString()) {
     ]),
   };
 }
+
+// After the user adds their own task, the tour fills Top 5 with examples so
+// the next steps (reorder, ⋯ menu, progress) have something to work on.
+// Returns the goals to add: up to `max` active goals in all, skipping names
+// already there. Spread over areas so the list looks like a real day.
+const EXAMPLE_GOALS = [
+  { name: 'Reply to the important emails', category: 'career' },
+  { name: '20-minute workout', category: 'fitness' },
+  { name: 'Tidy the kitchen', category: 'chores' },
+  { name: 'Read for half an hour', category: 'general' },
+  { name: 'Text an old friend', category: 'relationships' },
+];
+export function exampleGoals(goals, max) {
+  const active = (goals || []).filter(g => (g.progress || 0) < 100);
+  const names = new Set((goals || []).map(g => g.name));
+  return EXAMPLE_GOALS
+    .filter(g => !names.has(g.name))
+    .slice(0, Math.max(0, max - active.length))
+    .map(g => ({ name: g.name, hours: 0, progress: 0, category: g.category }));
+}

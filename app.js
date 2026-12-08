@@ -7,9 +7,10 @@
 
 import {
   storageGet, storageSet, storageRemove, isStorageAvailable, storageKeysWithPrefix,
-  stopWrites, canWrite, startSandbox,
+  stopWrites, canWrite, startSandbox, realStorageSet,
 } from './js/platform/storage.js';
 import * as Onboarding from './js/core/onboarding.js';
+import { startFirstRunTour } from './js/ui/tour-steps.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
@@ -1075,5 +1076,22 @@ if (tab.active) (function () {
   // Last: nothing in the boot render may reach the nudge global (see
   // js/ui/nudges.js).
   initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });
+
+  // First run: the tour, over the day modal the example yesterday just opened.
+  if (firstRun) {
+    startFirstRunTour({
+      getGoals: () => state.goals,
+      addExampleGoals: () => {
+        state.goals.push(...Onboarding.exampleGoals(state.goals, MAX_GOALS));
+        saveState(); render();
+      },
+      // The marker goes to REAL storage (the sandbox would forget it), then a
+      // reload drops the sandbox: the user lands in an empty app of their own.
+      finish: () => {
+        realStorageSet(Onboarding.ONBOARDED_KEY, '1');
+        location.reload();
+      },
+    });
+  }
 
 })();

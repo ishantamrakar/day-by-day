@@ -37,8 +37,11 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   const stepTitle = () => p.evaluate(() => document.querySelector('.tour-card-title')?.textContent);
   // TOUR_SHOTS=1 saves a phone screenshot of every step (test-results/tour/).
   let shotN = 0;
+  // Waits for the step to appear (up to 4 s) rather than a fixed pause: the
+  // tour updates every 150 ms, which runs slower when the suites share CPU.
   const at = async (label, title) => {
     await p.waitForTimeout(350);
+    for (let k = 0; k < 25 && (await stepTitle()) !== title; k++) await p.waitForTimeout(150);
     check(label, await stepTitle(), title);
     if (process.env.TOUR_SHOTS) {
       await p.waitForTimeout(900);
@@ -240,5 +243,38 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     goals: await q.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name)),
   }, { modal: false, goals: ['Mine'] });
   check('their data is saved for real', (await appKeys(q)).includes('daybyday_store'), true);
+
+  console.log('  — replaying the tour (Settings)');
+  const realBefore = await q.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+  await q.click('#settings-btn');
+  await q.waitForTimeout(300);
+  await q.click('.settings-replay-tour');
+  await q.waitForLoadState('networkidle');
+  await q.waitForTimeout(700);
+  check('Replay reloads into the welcome', await q.evaluate(() =>
+    document.querySelector('.tour-welcome-title')?.textContent), 'Welcome to Day by Day');
+  check('…on the example data, not theirs', await q.evaluate(() =>
+    window.DayByDayApp.getGoals().some((g) => g.name === 'Mine')), false);
+  // Do real things inside the replay: start the day, add a task.
+  for (let k = 0; k < 3; k++) await q.click('.tour-welcome .tour-btn-primary');
+  await q.click('.tour-next');
+  await q.click('.tour-next');
+  await q.click('.day-modal-actions .btn-primary');
+  await q.waitForTimeout(400);
+  await q.evaluate(() => { const i = document.querySelector('#goal-input'); i.value = 'Replay task'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await q.waitForTimeout(300);
+  check('…where their real storage is untouched, even mid-tour', await q.evaluate(() =>
+    JSON.stringify(Object.entries(localStorage).sort())), realBefore);
+  await q.click('.tour-skip');
+  await q.waitForLoadState('networkidle');
+  await q.waitForTimeout(700);
+  check('leaving the replay returns to the plain address and their own day', {
+    search: await q.evaluate(() => location.search),
+    tour: !!(await q.$('.tour-welcome, .tour-layer')),
+    goals: await q.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name)),
+  }, { search: '', tour: false, goals: ['Mine'] });
+  const realAfter = await q.evaluate(() => JSON.parse(localStorage.getItem('daybyday_store')));
+  const before = JSON.parse(Object.fromEntries(JSON.parse(realBefore)).daybyday_store);
+  check('…with their store exactly as before', JSON.stringify(realAfter.entities), JSON.stringify(before.entities));
   await ctx2.close();
 });

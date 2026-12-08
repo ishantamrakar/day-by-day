@@ -37,7 +37,8 @@
      areas, + New area (6 steps, each with Next). Group targets (bar + caption as one highlight).
   3c. ✅ Rigid highlight while scrolling (cut-out on the page for page targets, per-frame for fixed
      ones, no transition; a same-frame scroll check guards it). ⋯ menu entry renamed "Focus / Add time".
-  4. "Replay the tour" in Settings, docs, phone screenshot audit.
+  4. ✅ (uncommitted) "Replay the tour" in Settings (reload with ?tour onto the sandbox; real data untouched).
+  5. Desktop check (next), then PR into develop.
 - Growth plant ("streak emoji") on the phone: shown only on today's focus areas, and a faint `·` under 24h per area.
   Phone data is separate from the laptop's. Confirm with a screenshot in step 4; the tour's sidebar step explains it.
 - Fixed in step 2: the day modal's insight read "…lagging behind. *Fitness* already has strong momentum. Consider making

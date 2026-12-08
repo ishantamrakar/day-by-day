@@ -95,7 +95,11 @@ if (tab.active) (function () {
   // yesterday, so the boot below finds a day to roll over from and opens the
   // real day modal. Nothing the tour does reaches real storage. Must happen
   // before ANY read below.
-  const firstRun = Onboarding.isFirstRun(storageKeysWithPrefix('daybyday_'));
+  //
+  // "Replay the tour" (Settings) reloads with ?tour: same sandbox, same tour,
+  // and the user's real data is never read or written meanwhile.
+  const replay = Onboarding.isReplay(location.search);
+  const firstRun = replay || Onboarding.isFirstRun(storageKeysWithPrefix('daybyday_'));
   if (firstRun) startSandbox(Onboarding.mockSeed());
 
   const MAX_GOALS = 5;
@@ -831,12 +835,20 @@ if (tab.active) (function () {
   const applyImportPayload = CoreBackup.applyImportPayload;
   const describeBackup = CoreBackup.describeBackup;
 
+  // Settings → Replay the tour: reloads with ?tour, which boots into the tour
+  // on example data (see the FIRST RUN block); real data is never touched.
+  function replayTour() {
+    const tourUrl = new URL(location.href);
+    tourUrl.searchParams.set(Onboarding.REPLAY_PARAM, '1');
+    location.assign(tourUrl.toString());
+  }
   Settings.configure({
     get state() { return state; },
     get categories() { return categories; },
     get backlog() { return backlog; },
     saveState, renderSidebar, renderBacklog, applyBlobColors,
     activeCategories, getCategoryById, getTodayString, APP_VERSION,
+    replayTour,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },
@@ -1099,7 +1111,9 @@ if (tab.active) (function () {
       // reload drops the sandbox: the user lands in an empty app of their own.
       finish: () => {
         realStorageSet(Onboarding.ONBOARDED_KEY, '1');
-        location.reload();
+        // A replay goes back to the plain address (dropping ?tour).
+        if (replay) location.replace(location.pathname);
+        else location.reload();
       },
     });
   }

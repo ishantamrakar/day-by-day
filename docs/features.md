@@ -55,7 +55,8 @@ A visitor with **no Day by Day data at all** (`isFirstRun` in `js/core/onboardin
   - *The rest:* Backlog; 5 to Avoid, **pre-filled** with three example traps when the step starts (`exampleDistractions`); Today's Journal; the sidebar button (passes itself if the sidebar is already open, as on desktop).
   - *Life areas* (drawer held open; if it closes anyway, e.g. a rotation, the tour goes back to "open it"), each with its own Next: what a life area is (a focus card); **today's bar** with its caption ("30m of 1h today"; skipped if no intention was set); **the long climb** bar with its caption ("22h 30m to sprout"); the plant and its stages (listed from `GROWTH_STAGES`); the **resting** areas; the **pencil** that changes today's focus mid-day; and **+ New area**. A bar and its caption are highlighted as one area (a target may be an array; the cut-out draws the outline around the group). The example areas the day modal suggests have just over 24h, so a 🌱 shows, and two example tasks bring 30m/15m of logged time (counted into their areas) so today's bars have something in them.
 - **Ending:** skipping at any point, or finishing (`showFinish`: "That's the day", **"Start my first real day"**), writes `daybyday_onboarded` to real storage and reloads into an empty app. The tour never returns.
-- Existing users never see it. Remaining: "Replay the tour" in Settings, and a desktop pass.
+- **Replay** (Settings → About → **Replay the tour**): reloads with `?tour` in the address. That page boots on the sandbox exactly like a new visitor's (`isReplay` in `js/core/onboarding.js`), so the user's real data is never read or written during it; finishing or skipping returns to the plain address (`location.replace`), back to their own day.
+- Existing users never see the tour unless they replay it. Remaining: a desktop pass.
 
 ## Day Transition Modal
 

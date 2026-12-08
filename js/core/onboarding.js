@@ -16,6 +16,14 @@ import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, KEY_PREFIX } from './keys.js'
 // tour again". A new, independent key; nothing existing changes shape.
 export const ONBOARDED_KEY = 'daybyday_onboarded';
 
+// "Replay the tour" (Settings) reloads the page with this in the address.
+// That page boots on the sandbox like a new visitor's; finishing returns to
+// the plain address, where the user's real data is untouched.
+export const REPLAY_PARAM = 'tour';
+export function isReplay(search) {
+  return new URLSearchParams(search || '').has(REPLAY_PARAM);
+}
+
 // A brand-new visitor: no Day by Day data of any kind. Anyone who has used
 // the app (or finished or skipped the tour) has at least one key.
 export function isFirstRun(appKeys) {

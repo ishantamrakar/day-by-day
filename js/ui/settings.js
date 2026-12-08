@@ -150,7 +150,19 @@ export function openSettingsModal() {
   const aboutText = document.createElement('p');
   aboutText.className = 'settings-hint';
   aboutText.textContent = `Day by Day v${ctx.APP_VERSION} — a finitude-aware daily focus app. Your data never leaves this browser.`;
-  aboutSection.append(aboutLabel, aboutText);
+  // Replay: runs on example data (see js/core/onboarding.js); the user's
+  // real tasks are never touched, so no confirmation is needed.
+  const tourRow = document.createElement('div');
+  tourRow.className = 'settings-row';
+  const tourBtn = document.createElement('button');
+  tourBtn.className = 'btn btn-ghost settings-replay-tour';
+  tourBtn.textContent = 'Replay the tour';
+  tourBtn.addEventListener('click', () => ctx.replayTour());
+  tourRow.appendChild(tourBtn);
+  const tourHint = document.createElement('p');
+  tourHint.className = 'settings-hint';
+  tourHint.textContent = 'Walk through the app again with example tasks. Your own data stays exactly as it is.';
+  aboutSection.append(aboutLabel, aboutText, tourHint, tourRow);
 
   modal.append(header, dataSection, aboutSection);
   overlay.appendChild(modal);

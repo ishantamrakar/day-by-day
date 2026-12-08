@@ -6112,6 +6112,12 @@ footer {
      laptop used with a trackpad keeps the hover UI.
    ============================================================ */
 
+/* No zooming on touch screens: scrolling only (js/ui/no-zoom.js has the
+   full story). Elements that set their own touch-action keep it. */
+@media (hover: none) {
+  html { touch-action: pan-x pan-y; }
+}
+
 /* Touch-only controls: absent until (hover: none) shows them. */
 .row-menu-btn,
 .sidebar-header-settings {
@@ -6793,12 +6799,35 @@ footer {
 .tour-layer.tour-no-target { background: rgba(20,30,25,0.45); }
 
 .tour-ring {
+  /* Only the dimming (its huge shadow) and, on explain-only steps, the tap
+     catcher. The visible highlight is .tour-target, drawn on the element
+     itself so it can't drift when the iPhone keyboard pans the page. */
+  /* Lives outside .tour-layer (js/ui/tour.js sets absolute or fixed), with
+     its own z-index. No transition: an animated position trails a scroll
+     and looks like stretching. */
   position: fixed;
+  z-index: 9799; /* just under the coach card's layer, so the card stays tappable */
+  pointer-events: none;
   border-radius: 16px;
-  border: 2px solid rgba(159,216,184,0.95);
   box-shadow: 0 0 0 9999px rgba(20,30,25,0.45);
-  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
 }
+.tour-target {
+  outline: 2px solid rgba(159,216,184,0.95) !important;
+  outline-offset: 4px;
+}
+/* A group target (a thin bar plus its caption): the outline is drawn by the
+   cut-out around them all. */
+.tour-ring.tour-ring-outlined { border: 2px solid rgba(159,216,184,0.95); }
+
+/* Everything but the highlighted element ignores taps. */
+.tour-blocker {
+  position: fixed;
+  pointer-events: auto;
+  touch-action: none;
+}
+/* Keyboard up: no dimming, no blockers; the outline alone marks the field. */
+.tour-ring.tour-typing { box-shadow: none; }
+.tour-typing .tour-blocker { pointer-events: none; }
 
 .tour-card {
   position: fixed;
@@ -6834,14 +6863,29 @@ footer {
   margin-top: 12px;
 }
 .tour-card-count {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  /* A slim progress bar, not "4 / 22": the length of the tour shouldn't
+     feel like a chore. */
+  flex: 1;
+  max-width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(45,106,79,0.12);
   margin-right: auto;
+  overflow: hidden;
+}
+.tour-card-bar {
+  display: block;
+  height: 100%;
+  background: #40916C;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+/* An explain-only step: the highlighted area takes the tap (and moves on). */
+.tour-ring.tour-ring-tap {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tour-fade { animation: none; }
-  .tour-ring { transition: none; }
 }

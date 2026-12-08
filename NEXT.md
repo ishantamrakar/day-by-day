@@ -20,12 +20,30 @@
   2. ✅ (uncommitted) Tour engine (`js/ui/tour.js`, generic) + content (`js/ui/tour-steps.js`): welcome cards,
      steps 1–4 (focus areas → hour steppers → Start my day → add a task, then 4 examples), skip and finish land
      in an empty real app. test-first-run.mjs walks it (mutation-checked).
-  3. Steps 5–14 (⋯ menu, + hrs, Focus, rename, 100% → Done Today, backlog, 5 to Avoid, journal, sidebar) + finish/reset.
+  3. ✅ (uncommitted) The full 22-step tour, reworked from the maintainer's first phone look (2026-12-07): the hour
+     steppers wait for Next; the Top 5 card is introduced before the +; the task window is walked field by field
+     (name → life area → Repeatable → Add Task); then ⋯, the menu, Focus, + hrs, rename, 100% → Done Today, Backlog,
+     5 to Avoid, Journal, the sidebar and a 🌱. Engine gained tapToContinue / skip / back, a progress bar, and
+     keyboard-aware card placement. test-first-run.mjs walks every step and the finish.
+  3b. ✅ (uncommitted) Second phone round (2026-12-07): highlight drawn on the element (no drift when the keyboard
+     opens); only the highlighted element takes taps; ⋯ asks for exactly Move down; time is logged via ⋯ → Focus →
+     15m chip → Add (the + hrs step is gone); Reopen is a required tap; 5 to Avoid is pre-filled; the sidebar holds
+     open and stops jumping (scroll once per step). Zoom off on phones (js/ui/no-zoom.js).
+     `TOUR_SHOTS=1 node scripts/test-first-run.mjs` saves a screenshot of every step to test-results/tour/.
+  3f. ✅ (uncommitted) The sidebar tour highlights the focus pencil (its own step) instead of only naming it.
+  3e. ✅ (uncommitted) Fixed: the phone sidebar drawer closed while scrolling (Safari's toolbar fires `resize`; it now
+     closes only on a breakpoint crossing). Tour life-area steps go back to "open it" if the drawer closes.
+  3d. ✅ (uncommitted) Life areas walked part by part: what an area is, today's bar, the long climb, the plant, resting
+     areas, + New area (6 steps, each with Next). Group targets (bar + caption as one highlight).
+  3c. ✅ Rigid highlight while scrolling (cut-out on the page for page targets, per-frame for fixed
+     ones, no transition; a same-frame scroll check guards it). ⋯ menu entry renamed "Focus / Add time".
   4. "Replay the tour" in Settings, docs, phone screenshot audit.
 - Growth plant ("streak emoji") on the phone: shown only on today's focus areas, and a faint `·` under 24h per area.
   Phone data is separate from the laptop's. Confirm with a screenshot in step 4; the tour's sidebar step explains it.
 - Fixed in step 2: the day modal's insight read "…lagging behind. *Fitness* already has strong momentum. Consider making
   space for it today." Now: "…Consider making space for them today. *Fitness* already has strong momentum."
+- Desktop check must cover: a desktop sidebar the user collapsed (the life-area steps' `back` → FAB step has no
+  visible FAB there).
 - Desktop: the engine and steps are layout-agnostic (a step's target can be a function per layout), but only the phone
   has been walked and screenshotted. Check desktop at the end of step 4.
 - CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
@@ -35,7 +53,9 @@
 ## Next up (agreed plan)
 
 1. **Finish `feature/first-run`** (steps 2–4 above), phone-test, PR into `develop`, release.
-2. **Until 2027-01-01 (G2 window), low-risk work only:** the small known bugs. No storage-format changes.
+2. **Phone density pass** (own branch, after first-run): less white space on phones, consistent font sizes (sidebar
+   text is smaller on a phone), desktop stays spacious. Details in roadmap.md § Backlog.
+3. **Until 2027-01-01 (G2 window), low-risk work only:** the small known bugs. No storage-format changes.
 3. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
 4. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
 

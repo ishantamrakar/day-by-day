@@ -35,22 +35,164 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   // Through the welcome (3 cards) into the guided steps.
   for (let k = 0; k < 3; k++) await p.tap('.tour-welcome .tour-btn-primary');
   const stepTitle = () => p.evaluate(() => document.querySelector('.tour-card-title')?.textContent);
-  check('step 1 points at the focus areas', await stepTitle(), 'Once a day');
+  // TOUR_SHOTS=1 saves a phone screenshot of every step (test-results/tour/).
+  let shotN = 0;
+  const at = async (label, title) => {
+    await p.waitForTimeout(350);
+    check(label, await stepTitle(), title);
+    if (process.env.TOUR_SHOTS) {
+      await p.waitForTimeout(900);
+      await p.screenshot({ path: `test-results/tour/${String(++shotN).padStart(2, '0')}.png` });
+    }
+  };
+  await at('step: the focus areas', 'Once a day');
   await p.tap('.tour-next');
-  check('step 2: the hour steppers', await stepTitle(), 'A rough intention');
-  await p.tap('.day-modal .intention-step >> nth=1'); // a + : advances by itself
-  await p.waitForTimeout(400);
-  check('…a tap on + moves on by itself', await stepTitle(), 'Start the day');
+  await at('step: the hour steppers, which wait for Next', 'A rough intention');
+  await p.tap('.day-modal .intention-step >> nth=1');
+  await at('…a tap on + doesn\'t rush on', 'A rough intention');
+  await p.tap('.tour-next');
   await p.tap('.day-modal-actions .btn-primary');
-  await p.waitForTimeout(400);
-  check('…and so does starting the day', await stepTitle(), 'Your Top 5');
+  await at('starting the day moves on by itself, to the Top 5 card', 'Your Top 5');
+  await p.tap('.tour-ring');
+  await at('a tap on the highlighted card moves on', 'Add a task');
   await p.tap('#add-goal-btn');
-  await p.fill('.quick-add-modal input[type=text]', 'Typed in the tour');
-  await p.press('.quick-add-modal input[type=text]', 'Enter');
-  await p.waitForTimeout(500);
+  await at('opening the task window moves on, to its name field', 'Name it');
+  await p.tap('.quick-add-modal .cat-modal-close');
+  await at('closing it halfway goes back to the +', 'Add a task');
+  await p.tap('#add-goal-btn');
+  await p.tap('.quick-add-input');
+  await p.keyboard.type('Typed in the tour');
+  await p.tap('.tour-next');
+  await at('then the life area', 'Its life area');
+  await p.tap('.task-modal-cat-chip >> nth=1');
+  await at('picking one moves on, to Repeatable', 'Repeatable');
+  await p.tap('.tour-next');
+  await at('then Add Task', 'Add it');
+  await p.tap('.quick-add-modal .cat-modal-actions .btn-primary');
+  await at('adding it moves on', 'A few examples');
   const goals = await p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
-  check('adding a task fills Top 5 with examples, the user\'s own first', [goals[0], goals.length], ['Typed in the tour', 5]);
+  check('Top 5 is filled with examples, the user\'s own first', [goals[0], goals.length], ['Typed in the tour', 5]);
+  // A real finger at the centre of an element: hit-tested, so a tap the
+  // tour blocks really does nothing.
+  const touch = async (sel) => {
+    // Wait for the tour's smooth scroll to settle, as a person would.
+    let box = await p.locator(sel).first().boundingBox();
+    for (let k = 0; k < 20; k++) {
+      await p.waitForTimeout(150);
+      const again = await p.locator(sel).first().boundingBox();
+      if (again && box && again.y === box.y && again.x === box.x) break;
+      box = again;
+    }
+    await p.waitForTimeout(200); // one more engine tick
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const action = (label) => `.row-menu-sheet .row-menu-action:text-is("${label}")`;
+  await p.tap('.tour-next');
+  await p.tap('#goals-section .row-menu-btn');
+  await at('opening ⋯ moves on, to one action', 'Plans change');
+  await touch(action('Focus / Add time'));
+  await p.waitForTimeout(300);
+  check('only the highlighted action takes a tap (Focus does nothing)', {
+    focusOpen: !!(await p.$('.focus-modal')), menuOpen: !!(await p.$('.row-menu-sheet')),
+  }, { focusOpen: false, menuOpen: true });
+  await touch(action('Move down'));
+  await at('Move down moves on', 'Log your time');
+  check('…and moved the task down', (await p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name)))[1], 'Typed in the tour');
+  await p.tap('#goals-section .row-menu-btn');
+  await p.waitForTimeout(300);
+  await touch(action('Focus / Add time'));
+  await at('this time Focus opens the time chips', 'Pick a duration');
+  await touch('.focus-modal .time-ring-chip[title="Add 15m"]');
+  await at('a chip moves on to Add', 'Add it');
+  await touch('.focus-modal .focus-add-time-btn');
+  await at('adding the time moves on', 'Rename');
+  check('…and logged 15 minutes', await p.evaluate(() => window.DayByDayApp.getGoals().reduce((t, g) => t + (g.hours || 0), 0)), 0.25 + 0.75);
+  await p.tap('.tour-next');
+  await p.evaluate(() => {
+    const sl = document.querySelector('#goals-section .progress-slider');
+    sl.value = 100;
+    sl.dispatchEvent(new Event('input', { bubbles: true }));
+    sl.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await at('100% moves on, to Reopen', 'Done today');
+  await p.waitForTimeout(400);
+  await touch('#done-section .btn-uncomplete');
+  await at('Reopen moves on', 'Backlog');
+  await p.waitForTimeout(1200); // let the scroll to Backlog settle
+  check('the highlight is rigid: scrolling moves it with its target, in the same frame', await p.evaluate(() => {
+    const gap = () => {
+      const t = document.querySelector('.tour-target').getBoundingClientRect();
+      const r = document.querySelector('.tour-ring').getBoundingClientRect();
+      return Math.round(t.top - r.top);
+    };
+    const before = gap();
+    window.scrollBy(0, -180); // no await: nothing in the tour can run in between
+    return [before, gap()];
+  }), [6, 6]);
+  await p.tap('.tour-next');
+  await at('then 5 to Avoid', '5 to Avoid');
+  check('…pre-filled with examples', await p.evaluate(() => document.querySelectorAll('#distractions-list > *').length >= 3), true);
+  for (const t of ['Today\'s journal', 'Your life areas']) {
+    await p.tap('.tour-next');
+    await at(`then ${t}`, t);
+  }
+  await p.tap('#sidebar-fab');
+  await at('opening the sidebar moves on, to what a life area is', 'What\'s a life area?');
+  const targetIs = (sel) => p.evaluate((q) => !!document.querySelector('.tour-target')?.matches(q), sel);
+  await p.touchscreen.tap(380, 400); // the dimmed page to the right of the drawer
+  await p.waitForTimeout(400);
+  check('…and a tap beside the sidebar doesn\'t close it', await p.evaluate(() =>
+    !!document.querySelector('#main-content.sidebar-open')), true);
+  // Each part of a focus card, then the resting areas, then + New area,
+  // each with its own Next and its own highlight.
+  for (const [t, sel] of [
+    ['Today\'s time', '.sidebar-cat-focused .sidebar-intention-container'],
+    ['The long climb', '.sidebar-cat-focused .sidebar-cat-bar-container:not(.sidebar-intention-container)'],
+    ['Watch it grow', '.sidebar-cat-focused .sidebar-cat-chamber'],
+    ['Resting today', '.sidebar-cat-card:not(.sidebar-cat-focused)'],
+    ['Change of plans', '.sidebar-focus-edit-btn'],
+    ['Make it yours', '#add-category-btn'],
+  ]) {
+    await p.tap('.tour-next');
+    await at(`then ${t}`, t);
+    if (!/bar-container|intention/.test(sel)) check(`…highlighting ${sel}`, await targetIs(sel), true);
+    else check('…the bar and its caption, outlined as one', await p.evaluate((q) => {
+      const bar = document.querySelector(`#life-sidebar ${q}`);
+      const ring = document.querySelector('.tour-ring');
+      const r = ring.getBoundingClientRect();
+      const cap = bar.nextElementSibling.getBoundingClientRect();
+      return ring.classList.contains('tour-ring-outlined') && r.top <= bar.getBoundingClientRect().top && r.bottom >= cap.bottom;
+    }, sel), true);
+  }
+  check('the plant step shows a real plant', await p.evaluate(() =>
+    document.querySelector('#life-sidebar .sidebar-cat-focused .sidebar-cat-chamber')?.textContent.trim()), '🌱');
   check('…and still nothing reaches real storage', await appKeys(p), []);
+  await p.tap('.tour-next');
+  check('the finish card', await p.evaluate(() => document.querySelector('.tour-welcome-title')?.textContent), 'That\'s the day');
+  await p.tap('.tour-welcome .tour-btn-primary');
+  await p.waitForLoadState('networkidle');
+  await p.waitForTimeout(700);
+  const store = await p.evaluate(() => JSON.parse(localStorage.getItem('daybyday_store') || '{}'));
+  check('finishing lands in an empty app of their own', {
+    tour: !!(await p.$('.tour-welcome, .tour-layer')),
+    goals: await p.evaluate(() => window.DayByDayApp.getGoals().length),
+    entities: Object.keys(store.entities || {}).length,
+    hours: (store.categories || []).reduce((t, c) => t + (c.totalHours || 0), 0),
+    onboarded: (await appKeys(p)).includes('daybyday_onboarded'),
+  }, { tour: false, goals: 0, entities: 0, hours: 0, onboarded: true });
+
+  // Back to a brand-new visitor, for the reload and skip checks.
+  await p.evaluate(() => localStorage.clear());
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(600);
+  for (let k = 0; k < 3; k++) await p.tap('.tour-welcome .tour-btn-primary');
+  await p.tap('.tour-next');
+  await p.tap('.tour-next');
+  await p.tap('.day-modal-actions .btn-primary');
+  await p.waitForTimeout(300);
+  await p.fill('#goal-input', 'Typed in the tour');
+  await p.press('#goal-input', 'Enter');
+  await p.waitForTimeout(300);
 
   await p.reload({ waitUntil: 'networkidle' });
   await p.waitForTimeout(600);

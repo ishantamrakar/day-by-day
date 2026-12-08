@@ -14,6 +14,7 @@ import { startFirstRunTour } from './js/ui/tour-steps.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
+import { preventZoom } from './js/ui/no-zoom.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -83,6 +84,8 @@ if (!tab.active) {
 
 if (tab.active) (function () {
   'use strict';
+
+  preventZoom(); // phones: fitted to the screen, scroll only (js/ui/no-zoom.js)
 
   // =========================================================
   // FIRST RUN — the tour runs on a sandbox (js/core/onboarding.js)
@@ -1082,7 +1085,14 @@ if (tab.active) (function () {
     startFirstRunTour({
       getGoals: () => state.goals,
       addExampleGoals: () => {
-        state.goals.push(...Onboarding.exampleGoals(state.goals, MAX_GOALS));
+        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS);
+        state.goals.push(...examples);
+        // Their logged time counts toward the areas, as if logged for real.
+        examples.forEach(g => { if (g.hours) accumulateCategoryHours(g.category, g.hours); });
+        saveState(); render();
+      },
+      addExampleDistractions: () => {
+        state.distractions.push(...Onboarding.exampleDistractions(state.distractions, MAX_DISTRACTIONS));
         saveState(); render();
       },
       // The marker goes to REAL storage (the sandbox would forget it), then a

@@ -180,7 +180,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
-  await menu(p, goalRow('Report'), 'Focus');
+  await menu(p, goalRow('Report'), 'Focus / Add time');
   await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
   await p.waitForTimeout(700);
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
@@ -218,7 +218,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // Fake timers from here, to skip the idle minute. Installed before the
   // session starts, so its idle interval and Date.now() are both faked.
   await p.clock.install();
-  await menu(p, goalRow('Report'), 'Focus');
+  await menu(p, goalRow('Report'), 'Focus / Add time');
   await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
   await p.clock.runFor(700);
   await p.fill('.focus-intention-input', 'Draft the intro');
@@ -299,9 +299,20 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   }), true);
   await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
-  console.log('  — Settings from the drawer');
+  console.log('  — The drawer while scrolling');
   await p.tap('#sidebar-fab');
   await p.waitForTimeout(400);
+  // Scrolling on an iPhone shows/hides Safari's toolbar, which resizes the
+  // window by its height. That used to close the drawer mid-scroll.
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: size.width, height: size.height - 80 });
+  await p.waitForTimeout(150);
+  await p.setViewportSize(size);
+  await p.waitForTimeout(150);
+  check('the drawer stays open when the toolbar resizes the window', await p.evaluate(() =>
+    !!document.querySelector('#main-content.sidebar-open')), true);
+
+  console.log('  — Settings from the drawer');
   await p.tap('#sidebar-settings-btn');
   await p.waitForTimeout(300);
   check('Settings (and export) reachable on a phone', await p.evaluate(() =>

@@ -36,6 +36,7 @@ that section header and is headed for the named file.
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
 | Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints) |
 | The first-run tour's content: welcome copy, each step's target, text and advance check | `js/ui/tour-steps.js`; started at the end of boot in `app.js` |
+| No pinch/double-tap zoom on phones | `js/ui/no-zoom.js` + viewport meta in `index.html` + style.css § PHONE & TOUCH |
 | The tour's storage sandbox | `js/platform/storage.js` (`startSandbox`, `isSandboxed`, `realStorageSet`) |
 | Undo: the stack, `undoLast()`, Cmd+Z | `app.js` § Undo (`undoStack.push` is hooked to show the touch toast) |
 | Undo toast on touch screens | ✅ `js/ui/undo-toast.js` |

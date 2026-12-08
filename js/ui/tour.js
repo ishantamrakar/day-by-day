@@ -6,8 +6,11 @@
 // can reuse runSteps() with a single step.
 //
 // How a step works
-//   { target, text, title?, next?, advance?, onEnter?, onExit? }
-//   target   — a selector or a function returning an element (or null). Looked
+//   { id?, target, text, title?, next?, advance?, tapToContinue?, skip?, back?,
+//     onEnter?, onExit? }
+//   target   — a selector or a function returning an element, an array of
+//              elements (highlighted together as one area: a thin bar plus
+//              its caption), or null. Looked
 //              up again on every tick, so it survives re-renders, and a
 //              function can pick a different element per layout (phone ⋯
 //              menu vs desktop hover buttons) or per moment (a modal opened).
@@ -15,11 +18,26 @@
 //   next     — label for a "Next" button, for steps that only explain.
 //   advance  — predicate polled every tick: the step ends by itself when the
 //              user has done the thing (picked an area, added a task, …).
-//   A step needs `next`, `advance`, or both.
+//   tapToContinue — for steps that only explain: a tap on the highlighted
+//              area moves on (and doesn't reach the UI under it).
+//   skip     — predicate: the step no longer applies, so pass it (pressing
+//              Enter in the task window adds the task, which makes the
+//              "pick a life area" step moot).
+//   back     — { when, to }: return to the step with id `to` (the user
+//              closed the task window halfway through).
+//   A step needs `next`, `advance` or `tapToContinue`.
 //
 // The layer is NOT a .modal-overlay: it must not trigger the modal scroll lock
-// or count as a modal. Its dim area ignores the pointer, so the user taps the
-// real UI underneath; only the coach card takes taps.
+// or count as a modal.
+//
+// Only the highlighted element takes taps (2026-12, from the first phone
+// test): four invisible blockers cover the rest of the screen, so the user
+// can't wander off mid-step (tap Focus in a menu, or the scrim that closes
+// the sidebar). The highlight itself is an outline ON the target element
+// (.tour-target), not a box placed by coordinates: on an iPhone the keyboard
+// pans the page, and a coordinate-placed box drifted off the text field.
+// While a text field is focused (keyboard up), the dimming and blockers step
+// aside so typing is never obstructed; the outline stays on the field.
 
 const TICK_MS = 150;
 
@@ -82,49 +100,130 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     const text = el('p', 'tour-card-text');
     const foot = el('div', 'tour-card-foot');
     const count = el('span', 'tour-card-count');
+    const bar = el('span', 'tour-card-bar');
+    count.appendChild(bar);
     const skip = el('button', 'tour-btn tour-btn-quiet tour-skip', skipLabel);
     const next = el('button', 'tour-btn tour-btn-primary tour-next');
     skip.type = next.type = 'button';
     foot.append(count, skip, next);
     card.append(title, text, foot);
-    layer.append(ring, card);
-    document.body.appendChild(layer);
+    const blockers = [0, 1, 2, 3].map(() => el('div', 'tour-blocker'));
+    layer.append(...blockers, card);
+    document.body.append(layer, ring);
 
     let i = -1;
     let step = null;
     let lastTarget = null;
+    let scrolled = false;
     let timer = null;
+    let onPage = false; // target scrolls with the page (vs. sits in a fixed window)
 
-    const resolveTarget = t => {
-      if (!t) return null;
+    // Does `el` scroll with the page, or does it sit in something pinned to
+    // the screen (a modal, the phone sidebar drawer, a pinned page)?
+    const scrollsWithPage = el => {
+      for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+        const pos = getComputedStyle(n).position;
+        if (pos === 'fixed' || pos === 'sticky') return false;
+      }
+      return true;
+    };
+
+    // Every visible element the step points at (usually one).
+    const resolveTargets = t => {
+      if (!t) return [];
       const found = typeof t === 'function' ? t() : document.querySelector(t);
-      return found && found.getClientRects().length ? found : null;
+      return [].concat(found || []).filter(e => e && e.getClientRects().length);
+    };
+    // One rectangle around them all.
+    const unionRect = els => {
+      const rs = els.map(e => e.getBoundingClientRect());
+      const top = Math.min(...rs.map(r => r.top)), left = Math.min(...rs.map(r => r.left));
+      const bottom = Math.max(...rs.map(r => r.bottom)), right = Math.max(...rs.map(r => r.right));
+      return { top, left, bottom, right, width: right - left, height: bottom - top };
     };
     const textOf = v => (typeof v === 'function' ? v() : v) || '';
 
+    const typing = () => {
+      const a = document.activeElement;
+      return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'range') || a.isContentEditable);
+    };
+
+    // Covers everything but `r` (or everything, when r is null).
+    function block(r) {
+      const W = window.innerWidth, H = window.innerHeight;
+      const boxes = r
+        ? [
+          [0, 0, W, Math.max(0, r.top)],                         // above
+          [0, r.bottom, W, Math.max(0, H - r.bottom)],           // below
+          [0, r.top, Math.max(0, r.left), r.height],             // left
+          [r.right, r.top, Math.max(0, W - r.right), r.height],  // right
+        ]
+        : [[0, 0, W, H], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      blockers.forEach((b, k) => {
+        const [x, y, w, h] = boxes[k];
+        Object.assign(b.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+      });
+    }
+
     function place() {
-      const target = resolveTarget(step.target);
+      const els = resolveTargets(step.target);
+      const target = els[0] || null;
+      // One element: the outline goes on it (rigid). Several: the cut-out
+      // draws the outline around the group instead.
+      const grouped = els.length > 1;
+      ring.classList.toggle('tour-ring-outlined', grouped);
       if (target !== lastTarget) {
+        if (lastTarget) lastTarget.classList.remove('tour-target');
         lastTarget = target;
-        if (target) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (target) {
+          onPage = scrollsWithPage(target);
+          if (!grouped) target.classList.add('tour-target');
+          // Once per step. A re-render (the sidebar rebuilds its cards)
+          // swaps in a new element; scrolling to it again each time made
+          // the sidebar step jump around.
+          if (!scrolled) { scrolled = true; target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        }
       }
-      const vh = window.innerHeight;
+      const relaxed = typing();
+      layer.classList.toggle('tour-typing', relaxed);
+      ring.classList.toggle('tour-typing', relaxed);
+      // The part of the screen the user can see. On a phone with the keyboard
+      // up, iOS doesn't shrink fixed elements, so a card pinned to the
+      // window's bottom would sit under the keyboard: measure the visual
+      // viewport and pin the card to its edges instead.
+      const vv = window.visualViewport;
+      const visTop = vv ? vv.offsetTop : 0;
+      const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      card.style.top = card.style.bottom = '';
       if (target) {
-        const r = target.getBoundingClientRect();
+        const r = unionRect(els);
         const pad = 6;
+        // Rigid while scrolling: a target on the page gets a cut-out placed
+        // on the page too (position: absolute, in document coordinates), so
+        // the browser scrolls both together with nothing to lag. A target in
+        // a fixed window gets a fixed cut-out, re-measured every scroll frame.
+        const dx = onPage ? window.scrollX : 0;
+        const dy = onPage ? window.scrollY : 0;
         Object.assign(ring.style, {
           display: 'block',
-          top: `${r.top - pad}px`, left: `${r.left - pad}px`,
+          position: onPage ? 'absolute' : 'fixed',
+          top: `${r.top - pad + dy}px`, left: `${r.left - pad + dx}px`,
           width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`,
         });
+        block(relaxed ? null : r);
         // The card goes in the larger free space, above or below the target.
-        const below = vh - r.bottom > r.top;
+        const below = visBottom - r.bottom > r.top - visTop;
         card.classList.toggle('tour-card-bottom', below);
         card.classList.toggle('tour-card-top', !below);
       } else {
         ring.style.display = 'none';
+        block(null);
         card.classList.add('tour-card-bottom');
         card.classList.remove('tour-card-top');
+      }
+      if (vv && (visTop > 0 || visBottom < window.innerHeight - 1)) {
+        if (card.classList.contains('tour-card-bottom')) card.style.bottom = `${window.innerHeight - visBottom + 12}px`;
+        else card.style.top = `${visTop + 12}px`;
       }
       layer.classList.toggle('tour-no-target', !target);
       title.textContent = textOf(step.title);
@@ -134,18 +233,27 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
 
     function tick() {
       if (!step) return;
-      if (step.advance && step.advance()) { go(i + 1); return; }
+      if (step.back && step.back.when()) {
+        const to = steps.findIndex(s => s.id === step.back.to);
+        if (to >= 0) { go(to); return; }
+      }
+      if ((step.skip && step.skip()) || (step.advance && step.advance())) { go(i + 1); return; }
       place();
     }
 
     function go(n) {
       if (step && step.onExit) step.onExit();
+      if (lastTarget) lastTarget.classList.remove('tour-target');
       i = n;
       if (i >= steps.length) { finish('done'); return; }
       step = steps[i];
       lastTarget = undefined;
+      scrolled = false;
+      if (step.skip && step.skip()) { go(i + 1); return; }
       if (step.onEnter) step.onEnter();
-      count.textContent = `${i + 1} / ${steps.length}`;
+      bar.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
+      count.setAttribute('aria-label', `Step ${i + 1} of ${steps.length}`);
+      ring.classList.toggle('tour-ring-tap', !!step.tapToContinue);
       next.hidden = !step.next;
       next.textContent = step.next || '';
       card.classList.remove('tour-fade');
@@ -156,14 +264,29 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
 
     function finish(how) {
       clearInterval(timer);
+      if (lastTarget) lastTarget.classList.remove('tour-target');
       window.removeEventListener('resize', tick);
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      cancelAnimationFrame(frame);
+      if (window.visualViewport) window.visualViewport.removeEventListener('resize', tick);
       layer.remove();
+      ring.remove();
       resolve(how);
     }
 
     next.addEventListener('click', () => go(i + 1));
+    ring.addEventListener('click', () => { if (step && step.tapToContinue) go(i + 1); });
     skip.addEventListener('click', () => finish('skip'));
+    // Re-place on every scroll frame (any scroller: the page, a modal, the
+    // sidebar drawer), not just on the 150 ms tick.
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (step) place(); });
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', tick);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', tick);
     timer = setInterval(tick, TICK_MS);
     go(0);
   });

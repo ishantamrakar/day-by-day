@@ -60,6 +60,15 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 
 ## Backlog
 
+- **Phone density pass** (maintainer, 2026-12-07; after the first-run tour ships). Phones have little room, so squeeze
+  white space hard on ≤800px (card padding, gaps, section headers, the struck-through Done Today names that wrap to
+  four lines), and keep the spacious layout for desktop. Make font sizes consistent across the app: the sidebar's text
+  is noticeably smaller than the rest on a phone. Check desktop too. Its own branch: it touches every screen's layout.
+- **Tour: promoting from the backlog.** Show how to bring a backlog task into Top 5 when there's room (deferred by the
+  maintainer, 2026-12-07). The engine supports it; it needs a free Top 5 slot at that point in the tour.
+- **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first
+  focus session or first backlog promote.
+
 **Near-term**
 - Category hours imbalance in Day Transition Modal — needs more data to be useful, will improve with daily use
 - Standalone repeatable task templates — currently repeatables must be tied to a goal or backlog item

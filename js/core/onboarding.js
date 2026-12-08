@@ -49,9 +49,14 @@ export function mockSeed(today = getTodayString()) {
       { name: 'Book a dentist appointment', category: 'chores' },
     ]),
     // Merged over the defaults by id (loadCategories), so partial is fine.
+    // Every area the day modal is likely to suggest (the least-invested ones
+    // with backlog tasks: Chores, General) is past 24h, so the sidebar step
+    // can show a real plant rather than bare soil.
     [CATEGORIES_KEY]: JSON.stringify([
       { id: 'career', totalHours: 52 },        // 🌿 sprout
       { id: 'fitness', totalHours: 30 },       // 🌱 seedling
+      { id: 'chores', totalHours: 25 },        // 🌱
+      { id: 'general', totalHours: 26 },       // 🌱
       { id: 'relationships', totalHours: 8 },
     ]),
   };
@@ -64,8 +69,10 @@ export function mockSeed(today = getTodayString()) {
 const EXAMPLE_GOALS = [
   { name: 'Reply to the important emails', category: 'career' },
   { name: '20-minute workout', category: 'fitness' },
-  { name: 'Tidy the kitchen', category: 'chores' },
-  { name: 'Read for half an hour', category: 'general' },
+  // A little time already logged, so the sidebar's "today" bars (in the
+  // areas the day modal suggests) have something in them to explain.
+  { name: 'Tidy the kitchen', category: 'chores', hours: 0.5 },
+  { name: 'Read for half an hour', category: 'general', hours: 0.25 },
   { name: 'Text an old friend', category: 'relationships' },
 ];
 export function exampleGoals(goals, max) {
@@ -74,5 +81,20 @@ export function exampleGoals(goals, max) {
   return EXAMPLE_GOALS
     .filter(g => !names.has(g.name))
     .slice(0, Math.max(0, max - active.length))
-    .map(g => ({ name: g.name, hours: 0, progress: 0, category: g.category }));
+    .map(g => ({ name: g.name, hours: g.hours || 0, progress: 0, category: g.category }));
+}
+
+// "5 to Avoid" is pre-filled when the tour reaches it, so the step shows a
+// lived-in list rather than asking the user to invent traps on the spot.
+const EXAMPLE_DISTRACTIONS = [
+  'Doomscrolling',
+  'Checking email every ten minutes',
+  'One more YouTube video',
+];
+export function exampleDistractions(distractions, max) {
+  const names = new Set((distractions || []).map(d => d.name));
+  return EXAMPLE_DISTRACTIONS
+    .filter(n => !names.has(n))
+    .slice(0, Math.max(0, max - (distractions || []).length))
+    .map(name => ({ name, hours: 0 }));
 }

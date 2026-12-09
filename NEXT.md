@@ -20,6 +20,10 @@
   - Done: test-first-run.mjs has no fixed waits. tour.js publishes `data-tour-seq` / `data-tour-ready` on `<html>`;
     the tour and phone drawer honour reduced motion; suites use `booted`, `reloadedBy`, `settled` (harness.mjs).
   - Mutation-checked: re-broke the layout, the blockers, and the "+ doesn't advance" rule; each check failed.
+- **Root cause of the #33/#34 CI failure (found 2026-12-09):** a quick flick leaves Chromium a fling running, and on
+  Linux the next tap only stops the fling, with no click. Reproduced 3/3 in the CI image locally (`docker run --cpus=2
+  mcr.microsoft.com/playwright:v1.61.0-noble`), never on a Mac. Fix: swipes that aren't about speed end with `holdMs`.
+  Reproduce CI bugs in that container first, not by throttling a Mac.
 - Lessons: Playwright's full-page screenshot drops touch emulation; use a tall phone viewport. CI runs in the official
   Playwright container (v1.61.0-noble): bump the image tag in both workflows on a Playwright upgrade.
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).

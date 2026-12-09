@@ -183,7 +183,12 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await p.touchscreen.tap(380, 400); // the dimmed page to the right of the drawer
   await tour.judged();
   check('…and a tap beside the sidebar doesn\'t close it', await drawerOpen(), true);
-  await swipe(cdp, p, [250, 400], [30, 405]);
+  // The finger holds still before it lifts. A quick flick leaves Chromium
+  // with a fling running (here on the drawer, whatever scrolls), and on
+  // Linux the next tap only stops that fling: no click. That swallowed the
+  // Next tap below on every CI run (2026-12, #33/#34), never on a Mac. What's
+  // under test is that the tour refuses the swipe, not the flick.
+  await swipe(cdp, p, [250, 400], [30, 405], { holdMs: 150 });
   await tour.judged();
   check('…nor a swipe left: the tour stays on the step', { open: await drawerOpen(), step: await stepTitle() },
     { open: true, step: 'What\'s a life area?' });

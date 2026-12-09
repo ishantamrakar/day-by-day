@@ -1,11 +1,10 @@
 name: CI
 
+# Pull requests only (2026-12). A PR run already tests the merge result, so
+# the push its merge makes would re-run the same code; and a push to main is
+# verified by deploy.yml's own gate before anything reaches production.
 on:
   pull_request:
-    branches: [develop, main]
-  # Also on push to main: a direct push or an admin merge must not reach
-  # production unverified.
-  push:
     branches: [develop, main]
 
 # A newer push to the same branch makes an in-flight run obsolete.

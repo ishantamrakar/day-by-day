@@ -22,7 +22,7 @@ so stack gotchas below are for what actually ran.
 
 - Layout: `index.html`, `style.css`, `app.js` (entry module, composition root), `js/core/` (pure domain logic), `js/platform/storage.js` (only browser-API file), `js/ui/` (DOM), `scripts/` (Node tooling and tests), `docs/`.
 - `package.json` has devDependencies only (`eslint`, `globals`, `html-validate`, `playwright`). Description says so, so nobody adds a runtime dep thinking there is a bundler.
-- `npm run check` = lint, `check:state-sync`, `check:configure-tdz`, `validate:html`, smoke, regression. `check:all` is the same plus regression again (redundant since `a772cfd` folded regression into `check`; harmless).
+- `npm run check` = lint, `check:state-sync`, `check:configure-tdz`, `validate:html`, smoke, regression. (`check:all`, which ran regression a second time, was removed 2026-12: the deploy gate paid ~3 extra minutes for it.)
 - `npm run serve` = `python3 -m http.server 8000`. Tests spawn the same server on their own ports (8123 smoke, one per suite), so there is no Node server dependency.
 - ESLint config is "errors only" (`no-undef`, dupe keys, unreachable). Its first run (`a66f549`) found two real ReferenceErrors in the cross-card drag path. Permissive lint caught real bugs with zero style churn.
 - `html-validate` with `recommended` minus `no-implicit-button-type` and `text-content`, which were noise for this markup.
@@ -147,7 +147,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run check:all
+      - run: npm run check
   deploy:
     needs: verify
 ```

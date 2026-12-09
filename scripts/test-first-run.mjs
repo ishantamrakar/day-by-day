@@ -80,16 +80,27 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   // A real finger at the centre of an element: hit-tested, so a tap the
   // tour blocks really does nothing.
   const touch = async (sel) => {
-    // Wait for the tour's smooth scroll to settle, as a person would.
-    let box = await p.locator(sel).first().boundingBox();
-    for (let k = 0; k < 20; k++) {
+    // Wait for the tour's smooth scroll to settle, as a person would: the
+    // element has stopped moving AND it's what a finger would hit at its
+    // centre. "Stopped moving" alone isn't enough: on a slow CI runner two
+    // equal readings can come BEFORE the tour starts scrolling to a target
+    // that has only just rendered (Reopen appears 350ms after 100%), and the
+    // tap then lands where the button used to be.
+    const hit = () => p.locator(sel).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { x, y, onTarget: !!top && (top === el || el.contains(top)) };
+    }, null, { timeout: 5000 }).catch(() => null);
+    let prev = await hit();
+    for (let k = 0; k < 30; k++) {
       await p.waitForTimeout(150);
-      const again = await p.locator(sel).first().boundingBox();
-      if (again && box && again.y === box.y && again.x === box.x) break;
-      box = again;
+      const now = await hit();
+      if (now && prev && now.onTarget && now.x === prev.x && now.y === prev.y) { prev = now; break; }
+      prev = now;
     }
     await p.waitForTimeout(200); // one more engine tick
-    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await p.touchscreen.tap(prev.x, prev.y);
   };
   const action = (label) => `.row-menu-sheet .row-menu-action:text-is("${label}")`;
   await p.tap('.tour-next');

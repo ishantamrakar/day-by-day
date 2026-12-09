@@ -19,7 +19,9 @@
   `daybyday_background`); off hides the layer and stops the drift loop and swirls. Suite `test-appearance.mjs` (8321).
   0.10.0's notes were at the 6-line limit, so it joined the "Easier to read" line.
 - Lessons: a test acting inside a short app timer must verify it did (#29); same for measuring an animating layout
-  (focus tools check in test-backlog.mjs now waits for it to settle, 2026-12-09). Playwright's full-page screenshot drops
+  (focus tools check in test-backlog.mjs now waits for it to settle, 2026-12-09).
+  #33's CI missed the tour's Reopen tap once (not reproduced locally, even at 6× CPU slowdown); test-first-run.mjs's
+  `touch()` now taps only once the target is what's under the finger (elementFromPoint), not just once it stops moving. Playwright's full-page screenshot drops
   touch emulation; use a tall phone viewport (test-results/density-audit.mjs, `VH=3100`).
 - CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
   image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).

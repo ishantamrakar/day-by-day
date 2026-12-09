@@ -85,6 +85,7 @@ const _blobState = _blobs.map((b, i) => {
 let _driftPaused = false;   // a swirl is playing
 let _driftHidden = false;   // tab hidden, or focus fullscreen is covering us
 let _reduceMotion = false;  // user asked the OS for reduced motion
+let _off = false;           // Settings → Appearance: no background shapes
 let _focusModeOpen = false;
 let _rafId = null;
 let _lastStep = 0;
@@ -148,7 +149,7 @@ function _stopDrift() {
 }
 
 function _refreshDriftGate() {
-  _driftHidden = document.hidden || _focusModeOpen;
+  _driftHidden = document.hidden || _focusModeOpen || _off;
   if (_driftHidden) _stopDrift(); else _startDrift();
 }
 
@@ -162,6 +163,15 @@ export const DayByDayBlobs = {
     _refreshDriftGate();
   }
 };
+
+// Settings → Appearance. Off hides the layer (html.no-blobs, style.css) and
+// stops the drift loop and event swirls, so a plain background costs nothing.
+export function setBlobsOn(on) {
+  _off = !on;
+  document.documentElement.classList.toggle('no-blobs', _off);
+  _refreshDriftGate();
+}
+export function blobsOn() { return !_off; }
 
 const _rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 _reduceMotion = _rmQuery.matches;
@@ -177,7 +187,7 @@ _startDrift();
 
 let _swirlTimer = null;
 export function pulseBlobEvent(type) {
-  if (_reduceMotion) return;
+  if (_reduceMotion || _off) return;
   if (_swirlTimer) { clearTimeout(_swirlTimer); _swirlTimer = null; }
 
   const dur = type === 'complete' ? 2200 : 1400;

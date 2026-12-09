@@ -14,9 +14,10 @@
   density (#30).
 - **What's new merged (#31, 2026-12-09):** release notes for existing users, in `js/core/releases.js` (also the app's
   version source, 0.10.0). Every user-visible change adds its line there in the same change (CLAUDE.md rule).
-- **`feature/swipe-sidebar` (uncommitted, 2026-12-09):** swipe right to open the phone drawer, left to close
-  (`js/ui/swipe.js`). Built by an agent in a worktree, rebased onto develop after #31. Behaviour change: × and scrim
-  closes now slide out instead of vanishing.
+- **Swipe merged (#32, 2026-12-09):** swipe right/left opens/closes the phone drawer (`js/ui/swipe.js`).
+- **`feature/background-toggle` (uncommitted, 2026-12-09):** Settings → Appearance → Background shapes (new key
+  `daybyday_background`); off hides the layer and stops the drift loop and swirls. Suite `test-appearance.mjs` (8321).
+  0.10.0's notes were at the 6-line limit, so it joined the "Easier to read" line.
 - Lessons: a test acting inside a short app timer must verify it did (#29); same for measuring an animating layout
   (focus tools check in test-backlog.mjs now waits for it to settle, 2026-12-09). Playwright's full-page screenshot drops
   touch emulation; use a tall phone viewport (test-results/density-audit.mjs, `VH=3100`).
@@ -26,7 +27,8 @@
 
 ## Next up (agreed plan)
 
-1. **Swipe gesture** → PR into develop.
+1. **Background toggle** → PR into develop. Next candidates: tour step Backlog → Top 5; dark mode (roadmap, step 1
+   first).
 2. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0` after
    the merge.
 3. **Small follow-ups:** tour step for Backlog → Top 5; a suite case for the desktop tour with the sidebar starting

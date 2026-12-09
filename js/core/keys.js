@@ -13,6 +13,9 @@ export const LAYOUT_KEY = 'daybyday_layout';       // card column order
 export const BACKLOG_KEY = 'daybyday_backlog';     // legacy: backlog array
 export const CATEGORIES_KEY = 'daybyday_categories'; // legacy: categories + totalHours
 export const SIDEBAR_KEY = 'daybyday_sidebar';     // 'collapsed' | 'open'
+// 'plain' = no background shapes (Settings → Appearance). Absent = shapes on.
+// An independent key (2026-12), like the sidebar's: no format change.
+export const BACKGROUND_KEY = 'daybyday_background';
 
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.

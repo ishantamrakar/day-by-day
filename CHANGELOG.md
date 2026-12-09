@@ -17,6 +17,8 @@ major.minor.patch: minor for features, patch for fixes only. Earlier history: `g
   scrim taps too (its `visibility: hidden` waits for the slide).
 
 ### Changed
+- Settings → Appearance → Background shapes: turn the drifting background off (new key `daybyday_background`); off
+  also stops the drift loop and swirls.
 - One type scale: 43 font sizes down to four variables (`--fs-label/small/body/title`), on desktop too, guarded by
   `npm run check:type-scale` (#30).
 - Denser phone layout: a task's controls on one line, Reopen icon-only on touch screens, tighter cards (#30).

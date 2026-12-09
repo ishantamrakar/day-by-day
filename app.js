@@ -32,11 +32,12 @@ import {
 } from './js/core/day.js';
 import {
   STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
+  BACKGROUND_KEY,
 } from './js/core/keys.js';
 import * as CoreState from './js/core/state.js';
 import * as CoreStore from './js/core/store.js';
 import {
-  applyBlobColors, DayByDayBlobs,
+  applyBlobColors, DayByDayBlobs, setBlobsOn, blobsOn,
   configureColorSource as configureBlobColorSource,
 } from './js/ui/blobs.js';
 import { makeTimeAddRing, makeInlineHoursEditor } from './js/ui/time-ring.js';
@@ -129,6 +130,14 @@ if (tab.active) (function () {
 
   // Deferred: state isn't loaded yet at this point in the IIFE.
   setTimeout(applyBlobColors, 0);
+
+  // Settings → Appearance: background shapes off. Read after the FIRST RUN
+  // block, so the tour (on its sandbox) always shows them.
+  setBlobsOn(storageGet(BACKGROUND_KEY) !== 'plain');
+  function setBackgroundShapes(on) {
+    setBlobsOn(on);
+    if (on) storageRemove(BACKGROUND_KEY); else storageSet(BACKGROUND_KEY, 'plain');
+  }
 
   // =========================================================
   // UNIFIED STORE (Phase 3, step 1)
@@ -852,6 +861,7 @@ if (tab.active) (function () {
     activeCategories, getCategoryById, getTodayString, APP_VERSION,
     replayTour,
     openWhatsNew: openWhatsNewModal,
+    blobsOn, setBackgroundShapes,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },

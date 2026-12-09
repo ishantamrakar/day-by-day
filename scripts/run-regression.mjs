@@ -28,6 +28,7 @@ const SUITES = [
   'scripts/test-checkpoints.mjs',
   'scripts/test-first-run.mjs',
   'scripts/test-whats-new.mjs',
+  'scripts/test-appearance.mjs',
 ];
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));

@@ -32,10 +32,10 @@ export const RELEASES = [
     items: [
       { kind: 'new', text: 'A guided tour of the app. Take it any time: Settings → Replay the tour.' },
       { kind: 'new', text: 'Update notes like these. Past ones are in Settings → What\'s new.' },
-      { kind: 'new', text: 'Phones: swipe right to open your life areas, and left to close them.' },
+      { kind: 'new', text: 'Phones: swipe right to open your life areas, and left to close them. With Reduce Motion on, the sidebar and the tour no longer slide.' },
       { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar.' },
       { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits.' },
-      { kind: 'fixed', text: 'Phones: the sidebar stays open while you scroll, and the page no longer zooms by accident.' },
+      { kind: 'fixed', text: 'Phones: the sidebar stays open while you scroll, and the page no longer zooms by accident. Focus mode: the tools always fit, whatever the quote.' },
     ],
   },
 ];

@@ -10,30 +10,31 @@
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
   Until then: use the app daily, export weekly, and don't change the storage format (new independent keys are fine).
 - **Releases are batched (maintainer, 2026-12-09):** features merge into `develop` one by one; `develop → main` only
-  when the maintainer says. Live on main: the first-run tour (#28). On develop, not yet released: type scale + phone
-  density (#30).
-- **What's new merged (#31, 2026-12-09):** release notes for existing users, in `js/core/releases.js` (also the app's
-  version source, 0.10.0). Every user-visible change adds its line there in the same change (CLAUDE.md rule).
-- **`feature/swipe-sidebar` (uncommitted, 2026-12-09):** swipe right to open the phone drawer, left to close
-  (`js/ui/swipe.js`). Built by an agent in a worktree, rebased onto develop after #31. Behaviour change: × and scrim
-  closes now slide out instead of vanishing.
-- Lessons: a test acting inside a short app timer must verify it did (#29); same for measuring an animating layout
-  (focus tools check in test-backlog.mjs now waits for it to settle, 2026-12-09). Playwright's full-page screenshot drops
-  touch emulation; use a tall phone viewport (test-results/density-audit.mjs, `VH=3100`).
-- CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
-  image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).
+  when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31), swipe (#32).
+- **#33 (feature/background-toggle) is BLOCKED** on flaky CI in test-first-run.mjs's phone walk (a lost tour tap, never
+  reproduced locally). The fix is the branch below; after it merges: `git checkout feature/background-toggle && git
+  merge develop && git push`.
+- **`fix/deterministic-tests` (2026-12-09, uncommitted).** Rule: tests wait for a state, never a duration.
+  - Done: `Math.random` pinned in every test page (`newContext`/`pinRandom` in harness.mjs); the focus tools column
+    fits with all 7 quotes (icons beside titles; quotes 2, 5, 7 overflowed by 19px), and test-backlog checks each quote.
+  - Done: test-first-run.mjs has no fixed waits. tour.js publishes `data-tour-seq` / `data-tour-ready` on `<html>`;
+    the tour and phone drawer honour reduced motion; suites use `booted`, `reloadedBy`, `settled` (harness.mjs).
+  - Mutation-checked: re-broke the layout, the blockers, and the "+ doesn't advance" rule; each check failed.
+- Lessons: Playwright's full-page screenshot drops touch emulation; use a tall phone viewport. CI runs in the official
+  Playwright container (v1.61.0-noble): bump the image tag in both workflows on a Playwright upgrade.
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Swipe gesture** → PR into develop.
-2. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0` after
-   the merge.
-3. **Small follow-ups:** tour step for Backlog → Top 5; a suite case for the desktop tour with the sidebar starting
-   collapsed; the undo-delete `_carryover` bug.
-4. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
-5. **~Feb 2027:** personal sync server (S3). Then the PWA beta with a service worker (S4): it will need an "update
-   ready, reload" prompt next to the What's new card.
+1. **Finish `fix/deterministic-tests`:** the other suites in batches (test-touch next: its `swipe()` still waits
+   `stepMs` between moves, and the "drawer follows the finger" check needs motion on). Then app timers on `page.clock`,
+   and a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
+   Consider `reducedMotion: 'reduce'` as the default in `newContext`, opted out only by tests about an animation.
+2. **Unblock #33** (merge develop into it, see above).
+3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
+   step; plus the commit convention (Conventional Commits, CI check on PR subjects).
+4. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

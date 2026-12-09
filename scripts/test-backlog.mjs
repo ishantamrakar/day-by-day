@@ -337,19 +337,28 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   await page.waitForTimeout(600);
   check('a backlog card sits under Focus tools',
     await page.evaluate(() => !!document.querySelector('.focus-col-right .focus-park-card')), true);
-  // The cards animate in; under load (4 suites at once) 600ms wasn't always
-  // enough and they were measured mid-slide. Wait for the layout to settle.
-  const toolsLayout = () => page.evaluate(() => {
+  // The cards animate in: wait until they have settled side by side (a
+  // state, not a duration), then measure. The quote is random in the app, so
+  // the fit is checked with each of the seven in turn, not whichever one this
+  // run happened to draw (quotes that wrap to three lines once overflowed).
+  await page.waitForFunction(() => {
     const [a, b] = [...document.querySelectorAll('.focus-tool-pair .focus-tool-card')].map((e) => e.getBoundingClientRect());
-    const col = document.querySelector('.focus-col-right');
-    return { sideBySide: !!a && !!b && Math.abs(a.top - b.top) < 1 && b.left > a.right, fits: !!col && col.scrollHeight <= col.clientHeight + 1 };
+    return !!a && !!b && Math.abs(a.top - b.top) < 1 && b.left > a.right
+      && document.getAnimations().every((an) => an.playState !== 'running' || an.effect?.getTiming().iterations === Infinity);
   });
-  for (let k = 0; k < 20; k++) {
-    const l = await toolsLayout();
-    if (l.sideBySide && l.fits) break;
-    await page.waitForTimeout(150);
-  }
-  check('breathing and grounding sit side by side, and the tools fit without scrolling', await toolsLayout(), { sideBySide: true, fits: true });
+  check('breathing and grounding sit side by side, and the tools fit without scrolling, whatever the quote',
+    await page.evaluate(async () => {
+      const { FOCUS_WISDOM } = await import('/js/ui/focus-mode.js');
+      const text = document.querySelector('.focus-wisdom-card .focus-tool-text');
+      const col = document.querySelector('.focus-col-right');
+      const shown = text.textContent;
+      const overflowing = FOCUS_WISDOM.filter((q) => {
+        text.textContent = q;
+        return col.scrollHeight > col.clientHeight + 1;
+      });
+      text.textContent = shown;
+      return { quotes: FOCUS_WISDOM.length, overflowing };
+    }), { quotes: 7, overflowing: [] });
   await page.click('.focus-park-card .focus-tool-btn');
   await page.waitForTimeout(300);
   check('it opens the same modal, titled for the backlog', await modalTitle(), 'Add to Backlog');

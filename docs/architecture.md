@@ -34,7 +34,7 @@ that section header and is headed for the named file.
 | Focus mode's running session on phones (task on top, two boxes, note bar, idle reset) | ✅ `js/ui/focus-boxes.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
-| Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints) |
+| Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints). Publishes its state on `<html>` for the tests: `data-tour-seq` (step changes), `data-tour-ready` (a tick judged the step and its target is still). Honours reduced motion (instant scroll) |
 | The first-run tour's content: welcome copy, each step's target, text and advance check | `js/ui/tour-steps.js`; started at the end of boot in `app.js` |
 | No pinch/double-tap zoom on phones | `js/ui/no-zoom.js` + viewport meta in `index.html` + style.css § PHONE & TOUCH |
 | Release notes, the app version, who sees which notes | `js/core/releases.js` (`RELEASES`, `APP_VERSION`, `unseenReleases`); the card and the Settings list in `js/ui/whats-new.js`; wired at the end of boot in `app.js`. Release steps: docs/dev-workflow.md § Releasing |

@@ -33,7 +33,6 @@ No build. Pure static checks — see `.github/workflows/ci.yml`.
 | `npm run check:state-sync` · `check:configure-tdz` · `check:type-scale` | Source checks, no browser: state wiring, a boot-order hazard in `app.js`, and the type scale (no raw `font-size` below 1.3rem; see [design-system.md](design-system.md) § Type scale). CI runs them as "Static checks" (added 2026-12-08; before that they ran only locally). |
 | `npm run check` | Lint, the source checks, HTML validation, the smoke test, then all regression suites. |
 | `npm run test:regression` | The data-integrity suites below (`scripts/run-regression.mjs`). |
-| `npm run check:all` | Everything: `check` + `test:regression`. What CI and the deploy gate run. |
 
 ### Regression suites
 
@@ -109,8 +108,10 @@ Every existing user sees the new notes once, as a card ([features.md](features.m
 
 `.github/workflows/deploy.yml` uploads the repo root to GitHub Pages on push to `main`. No build step — static files as-is. Pages source must be set to **GitHub Actions** in repo settings.
 
-**Deploy is gated.** The workflow runs `npm run check:all` in a `verify` job and the `deploy` job `needs:` it — nothing ships unless lint, HTML validation, the smoke test, and all regression suites are green. The gate lives *inside* the deploy workflow rather than trusting that CI ran, because this workflow fires on any push to `main` — including a direct push or an admin merge that bypassed the PR.
+**Deploy is gated.** The workflow runs `npm run check` in a `verify` job and the `deploy` job `needs:` it — nothing ships unless lint, HTML validation, the smoke test, and all regression suites are green. The gate lives *inside* the deploy workflow rather than trusting that CI ran, because this workflow fires on any push to `main` — including a direct push or an admin merge that bypassed the PR.
 
-CI also runs on push to `main` (not just PRs into it) for the same reason, and both workflows' check jobs run inside **Playwright's official container** (`mcr.microsoft.com/playwright:v<version>-noble`), which already has Chromium and its system libraries. Before (2026-12), `playwright install --with-deps` spent ~2.5 min in apt on every run, and caching the browser couldn't help with the libraries.
+**CI runs on pull requests only** (2026-12). It used to run on pushes to `develop` and `main` too: a merge then ran the whole suite again on the code its PR had just checked (a PR run tests the merge result), and a push to `main` is what this gate already verifies. The regression suites start longest first (`run-regression.mjs`), since with 4 at a time the run ends when the slowest suite does.
+
+Both workflows' check jobs run inside **Playwright's official container** (`mcr.microsoft.com/playwright:v<version>-noble`), which already has Chromium and its system libraries. Before (2026-12), `playwright install --with-deps` spent ~2.5 min in apt on every run, and caching the browser couldn't help with the libraries.
 
 **Upgrading Playwright:** the image tag must match the `playwright` version in `package-lock.json`. Bump it in `ci.yml` **and** `deploy.yml` (two places in each: `container.image` and the guard step's `PLAYWRIGHT_IMAGE`). The first step of each job fails with a clear message if they drift, rather than a "browser executable not found" deep in the tests. A step also installs `python3` if the image lacks it, since the test server is `python3 -m http.server`.

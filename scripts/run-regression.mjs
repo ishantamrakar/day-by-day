@@ -15,20 +15,23 @@
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 
+// Longest first (CI timings, 2026-12): with 4 at a time, the run ends when
+// the slowest suite does, so the slow ones must not start last. Re-sort when
+// a suite's time changes a lot; a new suite goes where its time puts it.
 const SUITES = [
-  'scripts/test-backlog.mjs',
-  'scripts/test-rollover.mjs',
-  'scripts/test-rollover-edges.mjs',
-  'scripts/test-tabs.mjs',
-  'scripts/test-touch.mjs',
-  'scripts/test-hours.mjs',
-  'scripts/test-growth.mjs',
-  'scripts/test-day-logic.mjs',
-  'scripts/test-shared-time.mjs',
-  'scripts/test-checkpoints.mjs',
-  'scripts/test-first-run.mjs',
-  'scripts/test-whats-new.mjs',
-  'scripts/test-appearance.mjs',
+  'scripts/test-touch.mjs',          // 106s
+  'scripts/test-first-run.mjs',      //  87s
+  'scripts/test-rollover-edges.mjs', //  64s
+  'scripts/test-backlog.mjs',        //  50s
+  'scripts/test-checkpoints.mjs',    //  37s
+  'scripts/test-day-logic.mjs',      //  29s
+  'scripts/test-hours.mjs',          //  28s
+  'scripts/test-tabs.mjs',           //  17s
+  'scripts/test-whats-new.mjs',      //  17s
+  'scripts/test-appearance.mjs',     //  13s
+  'scripts/test-shared-time.mjs',    //  12s
+  'scripts/test-rollover.mjs',       //   9s
+  'scripts/test-growth.mjs',         //   8s
 ];
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));

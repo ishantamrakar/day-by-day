@@ -18,6 +18,9 @@
   vertical swipe ends held (a fling carried the slider away under load); test-backlog's completion-window suite runs
   on a PAUSED fake clock (no more 3× retry; `install()` alone lets time flow) and its drags hover before measuring.
   Green 2× locally and 2× in the CI image. Rules written in dev-workflow.md § Writing a deterministic test.
+- **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
+  main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
+  No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
 - **#34 merged: tests wait for a state, never a duration.** `Math.random` pinned (`newContext`/`pinRandom`); focus
   tools fit all 7 quotes; tour.js publishes `data-tour-seq` / `data-tour-ready`; tour + phone drawer honour reduced
   motion; test-first-run.mjs has no fixed waits (`booted`, `reloadedBy`, `settled` in harness.mjs). Mutation-checked.

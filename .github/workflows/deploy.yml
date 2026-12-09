@@ -56,7 +56,7 @@ jobs:
         run: npm ci
 
       - name: Full check (lint, html, smoke, regression)
-        run: npm run check:all
+        run: npm run check
 
   deploy:
     needs: verify          # nothing ships unless the checks above are green

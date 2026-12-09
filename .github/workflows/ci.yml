@@ -55,6 +55,11 @@ jobs:
       - name: Lint (ESLint)
         run: npm run lint
 
+      # Quick source checks (no browser): state/config wiring and the type
+      # scale. These used to run only locally, via npm run check.
+      - name: Static checks
+        run: npm run check:state-sync && npm run check:configure-tdz && npm run check:type-scale
+
       - name: Validate HTML
         run: npm run validate:html
 

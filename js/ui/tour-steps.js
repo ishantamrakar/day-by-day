@@ -264,7 +264,7 @@ function steps(ctx) {
     {
       title: 'Done today',
       target: () => $('#done-section .btn-uncomplete'),
-      text: 'Finished tasks land in Done Today, with the time you gave them. Done too soon? Tap Reopen to put it back.',
+      text: 'Finished tasks land in Done Today, with the time you gave them. Done too soon? The ↻ button reopens it.',
       advance: () => !ctx.getGoals().some(g => (g.progress || 0) >= 100),
     },
 

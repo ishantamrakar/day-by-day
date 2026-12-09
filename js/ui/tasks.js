@@ -208,7 +208,7 @@ function createGoalElement(goal, index, displayNumber) {
   const pg = document.createElement('div'); pg.className = 'log-group';
   const pl = document.createElement('label'); pl.textContent = 'Progress';
   const ps = document.createElement('input');
-  ps.type = 'range'; ps.className = 'progress-slider'; ps.min = '0'; ps.max = '100'; ps.step = '5';
+  ps.type = 'range'; ps.className = 'progress-slider'; ps.setAttribute('aria-label', 'Progress'); ps.min = '0'; ps.max = '100'; ps.step = '5';
   ps.value = goal.progress || 0;
   updateSliderFill(ps);
   const pv = document.createElement('span');

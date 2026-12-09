@@ -301,14 +301,14 @@ function onTaskDragMove(e) {
         'padding:10px 16px',
         'box-shadow:0 8px 24px rgba(0,0,0,0.18)',
         'font-family:var(--font,system-ui)',
-        'font-size:0.85rem',
+        'font-size:var(--fs-small)',
         'font-weight:600',
         'color:#1B4332',
         'max-width:260px',
         'white-space:nowrap',
         'will-change:transform',
       ].join(';');
-      ghost.innerHTML = `<span style="font-size:1rem;flex-shrink:0">${cat.emoji}</span><span style="overflow:hidden;text-overflow:ellipsis">${goalData.name}</span>`;
+      ghost.innerHTML = `<span style="font-size:var(--fs-body);flex-shrink:0">${cat.emoji}</span><span style="overflow:hidden;text-overflow:ellipsis">${goalData.name}</span>`;
       document.body.appendChild(ghost);
       const gw = ghost.offsetWidth || 200;
       const gh = ghost.offsetHeight || 44;

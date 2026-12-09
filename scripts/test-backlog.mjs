@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, getGoals, getBacklog } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, getGoals, getBacklog, booted, settled } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -106,12 +106,16 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
     [['Alpha', 'Bravo', 'Charlie'], []]);
   check('…with its progress', (await getGoals(page)).find((g) => g.name === 'Bravo').progress, 40);
 
-  // Drag Charlie out of Top 5 onto the backlog card.
-  const from = await page.evaluate(() => {
-    const row = [...document.querySelectorAll('#goals-list .task-item')].find((r) => r.textContent.includes('Charlie'));
-    const r = row.querySelector('.task-drag-handle').getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  });
+  // Drag Charlie out of Top 5 onto the backlog card. The handle only shows
+  // on hover, and hovering a row lifts it and reveals its controls, so the
+  // layout changes under the pointer: hover the handle first (Playwright
+  // waits until it's stable and hittable), let the page settle, THEN measure
+  // where to press. Measuring first pressed the hours pill instead.
+  const handle = page.locator('#goals-list .task-item', { hasText: 'Charlie' }).locator('.task-drag-handle');
+  await handle.hover();
+  await settled(page);
+  const hb = await handle.boundingBox();
+  const from = { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 };
   const to = await page.evaluate(() => {
     const r = document.getElementById('backlog-list').getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + 10 };
@@ -122,7 +126,6 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
     await page.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20);
   }
   await page.mouse.up();
-  await page.waitForTimeout(500);
   check('dragging a goal onto the backlog demotes it', [await goalNames(), await backlogNames()],
     [['Alpha', 'Bravo'], ['Charlie']]);
   await undo();
@@ -155,12 +158,26 @@ function visibleRows(page) {
 // completion animation before Top 5 re-renders. During that window the row is
 // done but still drawn, so anything that maps screen rows to goals must skip
 // it, and the delayed re-render must not tear down a drag or an edit.
+//
+// The window is an app timer (350ms), so it runs on Playwright's fake clock,
+// paused: it stays open until the test moves the clock on. A press is then inside it
+// every time, on any machine (it used to be raced in real time, with retries).
 await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check }) => {
+  await page.clock.install();
   const reset = async () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(300);
+    await booted(page);
+    // Hovering a row moves things (a transition). The fake clock also stops
+    // animation frames, so nothing here can wait for one to end: transitions
+    // go, and a hover's layout is final at once. The completion animation is
+    // a class on the row, still checked below.
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     for (const n of ['A', 'B', 'C', 'D']) await addGoal(page, `Goal ${n}`);
+    // install() alone lets time flow on its own; paused, it moves only when
+    // the test says (runFor). Pausing jumps 2s ahead first, so anything the
+    // adds started (the background swirl) is over.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 2000);
   };
   const rowSel = (n) => `[...document.querySelectorAll('#goals-list .task-item')].find((r) => r.querySelector('.task-name').textContent === 'Goal ${n}')`;
   const slide = (n, v) => page.evaluate(({ sel, val }) => {
@@ -175,6 +192,14 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
   // completing row is there right after mouse.down, the press was inside
   // the window.
   const dragDown = async (n, rows) => {
+    // Hover the row first, then measure its handle: hovering reveals the
+    // row's controls, and a handle measured before that is pressed where the
+    // hours pill now sits.
+    const row = await page.evaluate((sel) => {
+      const r = eval(sel).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, rowSel(n));
+    await page.mouse.move(row.x, row.y);
     const b = await page.evaluate((sel) => {
       const row = eval(sel);
       const r = row.querySelector('.task-drag-handle').getBoundingClientRect();
@@ -185,7 +210,7 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
     const inWindow = await page.evaluate(() => !!document.querySelector('#goals-list .task-completing'));
     for (let i = 1; i <= 10; i++) await page.mouse.move(b.x, b.y + ((b.h + 10) * rows * i) / 10);
     await page.mouse.up();
-    await page.waitForTimeout(500);
+    await page.clock.runFor(1000); // well past the window: the delayed re-render
     return inWindow;
   };
 
@@ -193,26 +218,19 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
   await reset();
   await dragDown('B', 1);
   check('control: B dragged down one slot', await activeOrder(), 'ACBD');
-  // The window is 350ms. A slow machine (CI) can miss it between measuring
-  // B's handle and pressing: A's row is gone, rows shift up, and the press
-  // grabs C. That attempt tests nothing, so try again (up to 3 times).
-  let pressedInWindow = false, animated = false;
-  for (let attempt = 0; attempt < 3 && !pressedInWindow; attempt++) {
-    await reset();
-    await slide('A', 100);
-    animated = await page.evaluate((sel) => eval(sel).classList.contains('task-completing'), rowSel('A'));
-    pressedInWindow = await dragDown('B', 1);
-  }
+  await reset();
+  await slide('A', 100);
+  const animated = await page.evaluate((sel) => eval(sel).classList.contains('task-completing'), rowSel('A'));
+  const pressedInWindow = await dragDown('B', 1);
   check('completion animation still plays', animated, true);
   check('the drag started inside the completion window', pressedInWindow, true);
-  await page.waitForTimeout(500);
   check('inside the window: B (not C) moves down one slot', await activeOrder(), 'CBD');
 
   // ── 2. A rename started in the window isn't thrown away ──
   await reset();
   await slide('A', 100);
   await page.evaluate((sel) => eval(sel).querySelector('.task-name').click(), rowSel('B'));
-  await page.waitForTimeout(600); // well past the completion delay
+  await page.clock.runFor(600); // well past the completion delay
   check('the editor is still open after the delay', await page.evaluate(() =>
     !!document.querySelector('#goals-list .inline-edit-input')), true);
   await page.evaluate(() => { // caret to the end (End doesn't do this on macOS)
@@ -221,7 +239,7 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
   });
   await page.keyboard.type(' renamed');
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(600);
+  await page.clock.runFor(600);
   check('the rename is saved', (await getGoals(page)).map((g) => g.name).includes('Goal B renamed'), true);
   check('the completed goal still leaves Top 5 afterwards', await page.evaluate(() =>
     [...document.querySelectorAll('#goals-list .task-name')].map((e) => e.textContent).includes('Goal A')), false);

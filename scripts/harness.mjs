@@ -8,6 +8,19 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
+// The regression suites test an EXISTING user. A browser with no Day by Day
+// data now gets the first-run tour, running on a sandbox (js/core/onboarding.js),
+// and every suite starts from a cleared localStorage. So each page is marked
+// onboarded before any of its scripts run, on every navigation, including
+// after a suite's own localStorage.clear(). Only test-first-run.mjs skips this.
+export async function markOnboarded(pageOrContext) {
+  await pageOrContext.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('daybyday_onboarded')) localStorage.setItem('daybyday_onboarded', '1');
+    } catch (e) { /* storage unavailable: nothing to mark */ }
+  });
+}
+
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
   const url = `http://localhost:${port}/index.html`;
@@ -22,6 +35,7 @@ export async function withApp(port, fn) {
     await waitForServer(url);
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    await markOnboarded(page);
 
     // A page error during a data test invalidates whatever it claims to prove.
     page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`));

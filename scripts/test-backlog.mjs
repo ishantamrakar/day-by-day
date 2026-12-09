@@ -170,6 +170,10 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
   }, { sel: rowSel(n), val: v });
   const activeOrder = async () =>
     (await getGoals(page)).filter((g) => g.progress < 100).map((g) => g.name.slice(-1)).join('');
+  // Returns whether the press landed while a completing row was still drawn.
+  // Once the press starts a drag the re-render waits for it, so if a
+  // completing row is there right after mouse.down, the press was inside
+  // the window.
   const dragDown = async (n, rows) => {
     const b = await page.evaluate((sel) => {
       const row = eval(sel);
@@ -178,20 +182,29 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
     }, rowSel(n));
     await page.mouse.move(b.x, b.y);
     await page.mouse.down();
+    const inWindow = await page.evaluate(() => !!document.querySelector('#goals-list .task-completing'));
     for (let i = 1; i <= 10; i++) await page.mouse.move(b.x, b.y + ((b.h + 10) * rows * i) / 10);
     await page.mouse.up();
     await page.waitForTimeout(500);
+    return inWindow;
   };
 
   // ── 1. A drag right after a completion moves the row you grabbed ──
   await reset();
   await dragDown('B', 1);
   check('control: B dragged down one slot', await activeOrder(), 'ACBD');
-  await reset();
-  await slide('A', 100);
-  check('completion animation still plays', await page.evaluate((sel) =>
-    eval(sel).classList.contains('task-completing'), rowSel('A')), true);
-  await dragDown('B', 1);
+  // The window is 350ms. A slow machine (CI) can miss it between measuring
+  // B's handle and pressing: A's row is gone, rows shift up, and the press
+  // grabs C. That attempt tests nothing, so try again (up to 3 times).
+  let pressedInWindow = false, animated = false;
+  for (let attempt = 0; attempt < 3 && !pressedInWindow; attempt++) {
+    await reset();
+    await slide('A', 100);
+    animated = await page.evaluate((sel) => eval(sel).classList.contains('task-completing'), rowSel('A'));
+    pressedInWindow = await dragDown('B', 1);
+  }
+  check('completion animation still plays', animated, true);
+  check('the drag started inside the completion window', pressedInWindow, true);
   await page.waitForTimeout(500);
   check('inside the window: B (not C) moves down one slot', await activeOrder(), 'CBD');
 

@@ -32,17 +32,40 @@ let writesStopped = false;
 export function stopWrites() { writesStopped = true; }
 export function canWrite() { return !writesStopped; }
 
+// Sandbox (the first-run tour, js/ui/tour.js): while one is active, every
+// read and write below goes to an in-memory Map seeded with example data, and
+// real storage is never touched. Because every save in the app ends up here,
+// the tour's example tasks can't leak into the user's real data, whatever
+// code path saves them. Ending a tour reloads the page, which discards the
+// Map; closing the tab mid-tour discards it just the same.
+let sandbox = null; // Map<string, string> | null
+
+export function startSandbox(seed) {
+  sandbox = new Map(Object.entries(seed || {}));
+}
+export function isSandboxed() { return sandbox !== null; }
+
+// Writes straight to REAL storage, even inside a sandbox: only for what must
+// outlive the tour (the "onboarded" marker).
+export function realStorageSet(key, value) {
+  if (writesStopped) return;
+  try { localStorage.setItem(key, value); } catch (e) { /* quota or private mode */ }
+}
+
 export function storageGet(key) {
+  if (sandbox) return sandbox.has(key) ? sandbox.get(key) : null;
   try { return localStorage.getItem(key); } catch (e) { return null; }
 }
 
 export function storageSet(key, value) {
   if (writesStopped) return;
+  if (sandbox) { sandbox.set(key, String(value)); return; }
   try { localStorage.setItem(key, value); } catch (e) { /* quota or private mode */ }
 }
 
 export function storageRemove(key) {
   if (writesStopped) return;
+  if (sandbox) { sandbox.delete(key); return; }
   try { localStorage.removeItem(key); } catch (e) { /* nothing to undo */ }
 }
 
@@ -50,6 +73,7 @@ export function storageRemove(key) {
 // operation that isn't a simple get/set, so it lives here rather than
 // forcing callers to reach for localStorage directly.
 export function storageKeysWithPrefix(prefix) {
+  if (sandbox) return [...sandbox.keys()].filter(k => k.indexOf(prefix) === 0);
   const out = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {

@@ -163,7 +163,9 @@ function createGoalElement(goal, index, displayNumber) {
     const pos = ctx.getActiveGoals().indexOf(ctx.state.goals[index]);
     const count = ctx.getActiveGoals().length;
     return [
-      { label: 'Focus', onSelect: () => ctx.openFocusModal(goal, index) },
+      // Named for both jobs (2026-12): the window it opens is where time is
+      // logged too, which "Focus" alone hid.
+      { label: 'Focus / Add time', onSelect: () => ctx.openFocusModal(goal, index) },
       { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
       { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= count - 1 },
       { label: 'Move to backlog', onSelect: demote },

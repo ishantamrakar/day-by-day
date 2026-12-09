@@ -177,7 +177,7 @@ export function showDayTransitionModal(prev) {
       insightEl.className = 'day-modal-insight-row';
       const lagNames = lagging.map(c => `${c.emoji} ${c.name}`).join(', ');
       const thriveName = thriving.length > 0 ? thriving[0].name : null;
-      insightEl.innerHTML = `<strong>${lagNames}</strong> ${lagging.length === 1 ? 'is' : 'are'} lagging behind your other life areas.${thriveName ? ` <em>${thriveName}</em> already has strong momentum.` : ''} Consider making space for it today.`;
+      insightEl.innerHTML = `<strong>${lagNames}</strong> ${lagging.length === 1 ? 'is' : 'are'} lagging behind your other life areas. Consider making space for ${lagging.length === 1 ? 'it' : 'them'} today.${thriveName ? ` <em>${thriveName}</em> already has strong momentum.` : ''}`;
       insights.appendChild(insightEl);
     }
   }

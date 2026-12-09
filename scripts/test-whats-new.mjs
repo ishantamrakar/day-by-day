@@ -10,7 +10,7 @@
 // These pages are NOT marked onboarded by the harness (markOnboarded would
 // record the notes as seen on every load, hiding the card under test), so
 // each context sets up its own storage.
-import { runSuite } from './harness.mjs';
+import { runSuite, newContext } from './harness.mjs';
 import { devices } from 'playwright';
 import { RELEASES, APP_VERSION, compareVersions, unseenReleases } from '../js/core/releases.js';
 
@@ -52,7 +52,7 @@ await runSuite("What's new: notes after an update", 8320, async ({ page, check }
 
   const url = page.url();
   const browser = page.context().browser();
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const ctx = await newContext(browser, { viewport: { width: 1400, height: 1000 } });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -112,7 +112,7 @@ await runSuite("What's new: notes after an update", 8320, async ({ page, check }
   await ctx.close();
 
   console.log('  — on a phone');
-  const phone = await browser.newContext({ ...devices['iPhone 13'] });
+  const phone = await newContext(browser, { ...devices['iPhone 13'] });
   const q = await phone.newPage();
   await q.goto(url, { waitUntil: 'networkidle' });
   await existingUser(q);

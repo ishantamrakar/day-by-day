@@ -26,6 +26,36 @@ export async function markOnboarded(pageOrContext) {
   }, { key: LAST_SEEN_KEY, version: APP_VERSION });
 }
 
+// Randomness is pinned in every test page: the app picks a random focus
+// quote, nudge and background-shape layout, and a test whose outcome depends
+// on which one it got is a test that fails one run in five and never locally
+// (2026-12: one of the seven quotes overflowed the focus tools). Math.random
+// becomes a seeded generator (mulberry32), restarted on every navigation, so
+// the same test always sees the same "random" choices. A suite that wants a
+// particular choice can reseed: window.__seedRandom(n).
+export async function pinRandom(pageOrContext, seed = 1) {
+  await pageOrContext.addInitScript((initial) => {
+    let a = initial >>> 0;
+    const next = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    Math.random = next;
+    window.__seedRandom = (n) => { a = n >>> 0; };
+  }, seed);
+}
+
+// Every browser context a suite opens goes through here, so none can forget
+// the pinned randomness. Options are Playwright's newContext options.
+export async function newContext(browser, options = {}) {
+  const context = await browser.newContext(options);
+  await pinRandom(context);
+  return context;
+}
+
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
   const url = `http://localhost:${port}/index.html`;
@@ -39,7 +69,8 @@ export async function withApp(port, fn) {
   try {
     await waitForServer(url);
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const context = await newContext(browser, { viewport: { width: 1400, height: 1000 } });
+    const page = await context.newPage();
     await markOnboarded(page);
 
     // A page error during a data test invalidates whatever it claims to prove.
@@ -170,6 +201,33 @@ export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16
   if (holdMs) await p.waitForTimeout(holdMs);
   const seen = during ? await during() : undefined;
   await send('touchEnd', []);
-  await p.waitForTimeout(450); // the drawer's 0.3s slide
+  await settled(p); // the drawer's slide, if motion is on
   return seen;
+}
+
+// The app has booted: window.DayByDayApp is set by the boot, which runs to
+// the end in one go once the tab lock is claimed (app.js), so from any later
+// task its existence means the first render, day modal and tour are up.
+export async function booted(p) {
+  await p.waitForFunction(() => !!window.DayByDayApp);
+}
+
+// Runs `action`, which makes the page reload or navigate (the tour's finish
+// and skip, Settings → Replay), and waits for the new page to boot.
+export async function reloadedBy(p, action) {
+  await Promise.all([p.waitForEvent('load'), action()]);
+  await booted(p);
+}
+
+// Waits until nothing on the page is moving: no CSS transition or finite
+// animation still running (infinite ones, like a looping hint, never end and
+// don't count), and the page not scrolling (a touch swipe flings it on with
+// momentum after the finger lifts): the same scroll position two frames
+// running. A state to wait for instead of a guessed duration.
+export async function settled(p) {
+  await p.waitForFunction(() => new Promise((resolve) => {
+    const y = window.scrollY;
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY === y
+      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))));
+  }));
 }

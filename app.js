@@ -7,11 +7,14 @@
 
 import {
   storageGet, storageSet, storageRemove, isStorageAvailable, storageKeysWithPrefix,
-  stopWrites, canWrite,
+  stopWrites, canWrite, startSandbox, realStorageSet,
 } from './js/platform/storage.js';
+import * as Onboarding from './js/core/onboarding.js';
+import { startFirstRunTour } from './js/ui/tour-steps.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
+import { preventZoom } from './js/ui/no-zoom.js';
 import {
   pendingGrowthMilestones as corePendingMilestones,
   acknowledgeGrowthMilestones as coreAckMilestones,
@@ -81,6 +84,23 @@ if (!tab.active) {
 
 if (tab.active) (function () {
   'use strict';
+
+  preventZoom(); // phones: fitted to the screen, scroll only (js/ui/no-zoom.js)
+
+  // =========================================================
+  // FIRST RUN — the tour runs on a sandbox (js/core/onboarding.js)
+  // =========================================================
+  // A visitor with no Day by Day data at all gets the first-run tour. It runs
+  // the real app on an in-memory copy of storage seeded with a made-up
+  // yesterday, so the boot below finds a day to roll over from and opens the
+  // real day modal. Nothing the tour does reaches real storage. Must happen
+  // before ANY read below.
+  //
+  // "Replay the tour" (Settings) reloads with ?tour: same sandbox, same tour,
+  // and the user's real data is never read or written meanwhile.
+  const replay = Onboarding.isReplay(location.search);
+  const firstRun = replay || Onboarding.isFirstRun(storageKeysWithPrefix('daybyday_'));
+  if (firstRun) startSandbox(Onboarding.mockSeed());
 
   const MAX_GOALS = 5;
   const MAX_DISTRACTIONS = 5;
@@ -815,12 +835,20 @@ if (tab.active) (function () {
   const applyImportPayload = CoreBackup.applyImportPayload;
   const describeBackup = CoreBackup.describeBackup;
 
+  // Settings → Replay the tour: reloads with ?tour, which boots into the tour
+  // on example data (see the FIRST RUN block); real data is never touched.
+  function replayTour() {
+    const tourUrl = new URL(location.href);
+    tourUrl.searchParams.set(Onboarding.REPLAY_PARAM, '1');
+    location.assign(tourUrl.toString());
+  }
   Settings.configure({
     get state() { return state; },
     get categories() { return categories; },
     get backlog() { return backlog; },
     saveState, renderSidebar, renderBacklog, applyBlobColors,
     activeCategories, getCategoryById, getTodayString, APP_VERSION,
+    replayTour,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },
@@ -1063,5 +1091,32 @@ if (tab.active) (function () {
   // Last: nothing in the boot render may reach the nudge global (see
   // js/ui/nudges.js).
   initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });
+
+  // First run: the tour, over the day modal the example yesterday just opened.
+  if (firstRun) {
+    startFirstRunTour({
+      getGoals: () => state.goals,
+      addExampleGoals: () => {
+        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS);
+        state.goals.push(...examples);
+        // Their logged time counts toward the areas, as if logged for real.
+        examples.forEach(g => { if (g.hours) accumulateCategoryHours(g.category, g.hours); });
+        saveState(); render();
+      },
+      closeSidebar: () => Sidebar.setSidebarOpen(false, { persist: false }),
+      addExampleDistractions: () => {
+        state.distractions.push(...Onboarding.exampleDistractions(state.distractions, MAX_DISTRACTIONS));
+        saveState(); render();
+      },
+      // The marker goes to REAL storage (the sandbox would forget it), then a
+      // reload drops the sandbox: the user lands in an empty app of their own.
+      finish: () => {
+        realStorageSet(Onboarding.ONBOARDED_KEY, '1');
+        // A replay goes back to the plain address (dropping ?tour).
+        if (replay) location.replace(location.pathname);
+        else location.reload();
+      },
+    });
+  }
 
 })();

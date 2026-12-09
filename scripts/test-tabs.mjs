@@ -9,7 +9,7 @@
 //
 // Tabs here are real pages in one browser context, so they share
 // localStorage and Web Locks exactly as browser tabs do.
-import { runSuite, addGoal } from './harness.mjs';
+import { runSuite, addGoal, markOnboarded } from './harness.mjs';
 
 const overlay = (p) => p.evaluate(() => {
   const el = document.querySelector('.tab-elsewhere-overlay .tab-elsewhere-title');
@@ -42,6 +42,7 @@ await runSuite('One active tab', 8317, async ({ page, check }) => {
   // these tabs get a fresh context of their own (so start with clean storage).
   const url = page.url();
   const context = await page.context().browser().newContext({ viewport: { width: 1400, height: 1000 } });
+  await markOnboarded(context);
   const errors = [];
   const a = await openTab(context, url, errors);
   await a.evaluate(() => localStorage.setItem('daybyday_sidebar', 'collapsed'));

@@ -112,8 +112,15 @@ export function initSidebar() {
 
   // Crossing the breakpoint (rotation, resize) leaves the drawer's scrim
   // stranded over a desktop layout — close it and start clean.
+  //
+  // Only on an actual CROSSING (2026-12): on an iPhone, scrolling shows and
+  // hides Safari's toolbar, which fires `resize` without the layout
+  // changing, and closing on every resize shut the drawer mid-scroll.
+  let wasMobile = isMobileLayout();
   window.addEventListener('resize', () => {
     const mobile = isMobileLayout();
+    if (mobile === wasMobile) return;
+    wasMobile = mobile;
     if (mobile && !sidebarCollapsed) setSidebarOpen(false, { persist: false });
     if (!mobile && ctx.sidebarScrim) ctx.sidebarScrim.hidden = true;
   });

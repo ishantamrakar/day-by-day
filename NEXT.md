@@ -10,31 +10,31 @@
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
   Until then: use the app daily, export weekly, and don't change the storage format (new independent keys are fine).
 - **Releases are batched (maintainer, 2026-12-09):** features merge into `develop` one by one; `develop → main` only
-  when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31), swipe (#32).
-- **#33 (feature/background-toggle) is BLOCKED** on flaky CI in test-first-run.mjs's phone walk (a lost tour tap, never
-  reproduced locally). The fix is the branch below; after it merges: `git checkout feature/background-toggle && git
-  merge develop && git push`.
-- **`fix/deterministic-tests` (2026-12-09, uncommitted).** Rule: tests wait for a state, never a duration.
-  - Done: `Math.random` pinned in every test page (`newContext`/`pinRandom` in harness.mjs); the focus tools column
-    fits with all 7 quotes (icons beside titles; quotes 2, 5, 7 overflowed by 19px), and test-backlog checks each quote.
-  - Done: test-first-run.mjs has no fixed waits. tour.js publishes `data-tour-seq` / `data-tour-ready` on `<html>`;
-    the tour and phone drawer honour reduced motion; suites use `booted`, `reloadedBy`, `settled` (harness.mjs).
-  - Mutation-checked: re-broke the layout, the blockers, and the "+ doesn't advance" rule; each check failed.
-- **Root cause of the #33/#34 CI failure (found 2026-12-09):** a quick flick leaves Chromium a fling running, and on
-  Linux the next tap only stops the fling, with no click. Reproduced 3/3 in the CI image locally (`docker run --cpus=2
-  mcr.microsoft.com/playwright:v1.61.0-noble`), never on a Mac. Fix: swipes that aren't about speed end with `holdMs`.
-  Reproduce CI bugs in that container first, not by throttling a Mac.
+  when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
+  swipe (#32), deterministic tests (#34).
+- **#33 `feature/background-toggle` (2026-12-09):** Settings → Appearance → Background shapes (new key
+  `daybyday_background`); off hides the layer and stops the drift loop and swirls. Suite `test-appearance.mjs` (8321).
+  Its notes joined 0.10.0's "Easier to read" line (6-line limit). Was blocked on CI; develop (with #34) merged into it.
+  Its own `touch()` workaround in test-first-run.mjs was dropped for develop's version.
+- **#34 merged: tests wait for a state, never a duration.** `Math.random` pinned (`newContext`/`pinRandom`); focus
+  tools fit all 7 quotes; tour.js publishes `data-tour-seq` / `data-tour-ready`; tour + phone drawer honour reduced
+  motion; test-first-run.mjs has no fixed waits (`booted`, `reloadedBy`, `settled` in harness.mjs). Mutation-checked.
+- **Root cause of the #33/#34 CI failure:** a quick flick leaves Chromium a fling running, and on Linux the next tap
+  only stops the fling, with no click. Reproduced 3/3 in the CI image (`docker run --cpus=2
+  mcr.microsoft.com/playwright:v1.61.0-noble`), never on a Mac. Swipes that aren't about speed end with `holdMs`.
+  Reproduce CI-only bugs in that container first, not by throttling a Mac.
 - Lessons: Playwright's full-page screenshot drops touch emulation; use a tall phone viewport. CI runs in the official
   Playwright container (v1.61.0-noble): bump the image tag in both workflows on a Playwright upgrade.
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Finish `fix/deterministic-tests`:** the other suites in batches (test-touch next: its `swipe()` still waits
-   `stepMs` between moves, and the "drawer follows the finger" check needs motion on). Then app timers on `page.clock`,
-   and a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
-   Consider `reducedMotion: 'reduce'` as the default in `newContext`, opted out only by tests about an animation.
-2. **Unblock #33** (merge develop into it, see above).
+1. **#33 → green CI, merge into develop.**
+2. **Finish deterministic tests (branch `fix/deterministic-tests-2`):** the other suites in batches: test-touch first
+   (`swipe()` still waits `stepMs` between moves; "drawer follows the finger" needs motion on), and
+   test-appearance.mjs (6 fixed waits, one 1.7s). Then app timers on `page.clock`, and a static guard like
+   check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment. Consider
+   `reducedMotion: 'reduce'` as the default in `newContext`, opted out only by tests about an animation.
 3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
    step; plus the commit convention (Conventional Commits, CI check on PR subjects).
 4. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.

@@ -34,7 +34,7 @@ Motion is split across two nested elements so drift and swirl never contend for 
 
 | Element | Owns | Notes |
 |---|---|---|
-| `.blob-layer` | visibility | Fixed, full-viewport. Single switch — hidden via `html.focus-fullscreen-open` |
+| `.blob-layer` | visibility / display | Fixed, full-viewport. Single switch — hidden via `html.focus-fullscreen-open` (visibility, keeps textures warm), and `display: none` via `html.no-blobs` when the user turns shapes off in Settings → Appearance |
 | `.blob-drift` | JS drift `transform` | Zero-size, never painted. `_writeBlob` writes `translate3d()` here on each physics step |
 | `.blob` | CSS swirl `transform` + `opacity` | The painted blob; static blur, resting `opacity: 0.88` |
 

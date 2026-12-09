@@ -261,6 +261,10 @@ html.modal-open body {
    focus mode doesn't re-rasterize three half-viewport blurs. */
 html.focus-fullscreen-open .blob-layer { visibility: hidden; }
 
+/* Settings → Appearance → background shapes off (js/ui/blobs.js setBlobsOn).
+   display:none, not visibility: nothing to keep warm, it may stay off. */
+html.no-blobs .blob-layer { display: none; }
+
 /* Reduced motion — blobs stay visible and static; the drift rAF loop is
    stopped in JS, and event swirls are suppressed here. */
 @media (prefers-reduced-motion: reduce) {
@@ -5754,6 +5758,25 @@ footer {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+/* A setting with a switch: label and hint on the left, switch on the right. */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+}
+.settings-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+.settings-toggle-text .settings-hint {
+  margin: 0;
 }
 
 .settings-confirm {

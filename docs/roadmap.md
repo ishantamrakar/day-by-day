@@ -60,6 +60,13 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 
 ## Backlog
 
+- **Dark mode** (maintainer, 2026-12-09). Its own project, in steps: (1) move every colour into named variables with no
+  visible change, proven by pixel-comparing screenshots before and after, plus a guard check against new raw colours,
+  like the type scale's (today ~750 raw colours in style.css, ~455 of them translucent white/black that make the glass
+  look, and ~95 set from JS); (2) design the dark palette with the maintainer, mock-ups first (dark glass needs its own
+  recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
+  by default; (4) a screenshot check of every screen in both modes.
+
 - **Tour: promoting from the backlog.** Show how to bring a backlog task into Top 5 when there's room (deferred by the
   maintainer, 2026-12-07). The engine supports it; it needs a free Top 5 slot at that point in the tour.
 - **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first

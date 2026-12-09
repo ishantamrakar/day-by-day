@@ -59,6 +59,13 @@ Every page and context the suites create is marked onboarded first (`markOnboard
 
 **Randomness is pinned** (2026-12): every context comes from `newContext()` in `scripts/harness.mjs`, which replaces `Math.random` with a seeded generator before any app code runs (`pinRandom`, restarted on each navigation; `window.__seedRandom(n)` picks another sequence). The same test then always sees the same focus quote, nudge and background layout. Never create a context with `browser.newContext()` directly. Where a random choice matters to a check, check **every** choice rather than the one drawn (test-backlog.mjs measures the focus tools with each of the seven quotes). Part of making the suites deterministic: tests wait for a state, never a duration.
 
+**Writing a deterministic test** (2026-12, learned the hard way):
+- **Wait for a state**: `booted`, `reloadedBy`, `settled` (no transition or finite animation running, page scroll still) in harness.mjs, or a `waitForFunction` on what the action changes. Not `waitForTimeout`.
+- **App timers go on the fake clock, paused.** `page.clock.install()` alone lets time keep flowing in real time; only `pauseAt()` freezes it, and then `runFor()` moves it. test-backlog.mjs's completion window (350ms) does this; proven by adding a real 1s pause before the press, which must not matter. A paused clock also stops animation frames, so `settled()` can't be used there.
+- **Hover, then measure.** Hovering a row reveals its controls and moves things; a position measured before the hover is pressed on the wrong element. Hover (Playwright waits until stable), settle, then measure.
+- **Swipes that aren't about speed end with `holdMs`.** A flick leaves Chromium a fling running: on Linux the next tap only stops it (no click), and a coasting page can carry the next target away from under the finger.
+- **Reproduce CI-only failures in the CI image**: `docker run --rm --cpus=2 -v "$PWD":/src:ro mcr.microsoft.com/playwright:v1.61.0-noble` (copy /src elsewhere, `npm ci`, run). Throttling a Mac never reproduced them.
+
 `scripts/harness.mjs` holds the shared browser/server setup and helpers (`addGoal`, `getBacklog`, `getCategoryHours`, …). New suites go in `scripts/test-*.mjs` and get added to the list in `run-regression.mjs`, which runs **all** suites and reports every failure rather than stopping at the first. Suites run **in parallel** (each has its own port and browser): half the machine's cores, at most 4, because more Chromiums than that fight for the CPU, run slower and max out a laptop. `REGRESSION_JOBS=n` overrides it (CI sets 4). About 70–90s locally instead of ~6 minutes one at a time. A new suite must use a port no other suite uses.
 
 Run locally first:

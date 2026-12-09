@@ -82,7 +82,7 @@ export async function withApp(port, fn) {
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(400);
+    await booted(page);
 
     await fn({ page, check: makeCheck(failures) });
   } finally {
@@ -143,22 +143,20 @@ export async function runSuite(name, port, fn) {
 // directly) is what makes these tests meaningful: they exercise the same
 // code paths a user does.
 
+// Enter adds the task, saves and renders inside the keydown handler
+// (js/ui/tasks.js, js/ui/backlog.js), so it's done when press() returns:
+// nothing to wait for.
 export async function addGoal(page, name) {
   await page.fill('#goal-input', name);
   await page.press('#goal-input', 'Enter');
-  await page.waitForTimeout(300);
   // A category picker may open on add — confirm it.
   const confirm = await page.$('.modal button.btn-primary');
-  if (confirm) {
-    await confirm.click();
-    await page.waitForTimeout(250);
-  }
+  if (confirm) await confirm.click();
 }
 
 export async function addBacklogItem(page, name) {
   await page.fill('#backlog-input', name);
   await page.press('#backlog-input', 'Enter');
-  await page.waitForTimeout(250);
 }
 
 export const getGoals = (page) =>
@@ -186,7 +184,7 @@ export const getCategoryHours = (page, id) =>
 // an optional still `holdMs` (no flick), then touchEnd. `during` runs before
 // the finger lifts. Each event carries its own timestamp, so the swipe's
 // speed (a flick vs a slow drag) is what we say, not what CDP's round trips
-// make it on a loaded machine.
+// make it on a loaded machine; nothing here waits in real time.
 export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 0, during } = {}) {
   const at = (x, y) => [{ x: Math.round(x), y: Math.round(y) }];
   let t = Date.now() / 1000;
@@ -195,10 +193,8 @@ export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16
   for (let k = 1; k <= steps; k++) {
     t += stepMs / 1000;
     await send('touchMove', at(x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps));
-    await p.waitForTimeout(stepMs);
   }
   t += (holdMs || 16) / 1000;
-  if (holdMs) await p.waitForTimeout(holdMs);
   const seen = during ? await during() : undefined;
   await send('touchEnd', []);
   await settled(p); // the drawer's slide, if motion is on

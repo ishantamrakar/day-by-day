@@ -266,7 +266,11 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // it were read as a sideways swipe. Checked mid-gesture too: once Chromium
   // is scrolling it thins out the touchmoves, so the end state alone can
   // miss a drawer that was wrongly following the finger.
-  const tracked = await swipe(cdp, p, [30, 620], [210, 250], { steps: 10,
+  // The finger holds still before lifting: a flick would leave the page
+  // coasting (momentum), and under load that coasting can start after any
+  // "has it stopped?" check and carry the slider below out from under the
+  // next swipe. The drag alone scrolls the page, which is what's checked.
+  const tracked = await swipe(cdp, p, [30, 620], [210, 250], { steps: 10, holdMs: 150,
     during: () => p.evaluate(() => !!document.querySelector('.sidebar-swiping')
       || !!document.getElementById('life-sidebar').style.transform) });
   check('a vertical swipe scrolls the page and leaves the drawer alone', {

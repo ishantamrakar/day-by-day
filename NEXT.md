@@ -12,10 +12,12 @@
 - **Releases are batched (maintainer, 2026-12-09):** features merge into `develop` one by one; `develop → main` only
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
-- **#33 `feature/background-toggle` (2026-12-09):** Settings → Appearance → Background shapes (new key
-  `daybyday_background`); off hides the layer and stops the drift loop and swirls. Suite `test-appearance.mjs` (8321).
-  Its notes joined 0.10.0's "Easier to read" line (6-line limit). Was blocked on CI; develop (with #34) merged into it.
-  Its own `touch()` workaround in test-first-run.mjs was dropped for develop's version.
+- **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
+- **`fix/deterministic-tests-2` (2026-12-09, uncommitted), batch 1:** harness helpers wait on nothing (`addGoal`,
+  `addBacklogItem` are synchronous; `swipe()` has no real-time pauses, its events carry timestamps); test-touch's
+  vertical swipe ends held (a fling carried the slider away under load); test-backlog's completion-window suite runs
+  on a PAUSED fake clock (no more 3× retry; `install()` alone lets time flow) and its drags hover before measuring.
+  Green 2× locally and 2× in the CI image. Rules written in dev-workflow.md § Writing a deterministic test.
 - **#34 merged: tests wait for a state, never a duration.** `Math.random` pinned (`newContext`/`pinRandom`); focus
   tools fit all 7 quotes; tour.js publishes `data-tour-seq` / `data-tour-ready`; tour + phone drawer honour reduced
   motion; test-first-run.mjs has no fixed waits (`booted`, `reloadedBy`, `settled` in harness.mjs). Mutation-checked.
@@ -29,12 +31,11 @@
 
 ## Next up (agreed plan)
 
-1. **#33 → green CI, merge into develop.**
-2. **Finish deterministic tests (branch `fix/deterministic-tests-2`):** the other suites in batches: test-touch first
-   (`swipe()` still waits `stepMs` between moves; "drawer follows the finger" needs motion on), and
-   test-appearance.mjs (6 fixed waits, one 1.7s). Then app timers on `page.clock`, and a static guard like
-   check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment. Consider
-   `reducedMotion: 'reduce'` as the default in `newContext`, opted out only by tests about an animation.
+1. **Commit batch 1 of `fix/deterministic-tests-2`** (or continue to batch 2 first, maintainer's call).
+2. **Finish deterministic tests (batch 2+):** about 130 `waitForTimeout` left: backlog 25, hours 22, day-logic 18,
+   touch 18, checkpoints 16, shared-time 12, appearance 6, growth 5, rollover-edges 5, rollover 4, tabs 4, whats-new 2.
+   Then a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
+   Check each batch in the CI image (dev-workflow.md) before handing over.
 3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
    step; plus the commit convention (Conventional Commits, CI check on PR subjects).
 4. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.

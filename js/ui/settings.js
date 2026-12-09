@@ -162,6 +162,12 @@ export function openSettingsModal() {
   const tourHint = document.createElement('p');
   tourHint.className = 'settings-hint';
   tourHint.textContent = 'Walk through the app again with example tasks. Your own data stays exactly as it is.';
+  const newsBtn = document.createElement('button');
+  newsBtn.className = 'btn btn-ghost settings-whats-new';
+  newsBtn.textContent = "What's new";
+  // Opens on top of Settings; closing it comes back here.
+  newsBtn.addEventListener('click', () => ctx.openWhatsNew());
+  tourRow.appendChild(newsBtn);
   aboutSection.append(aboutLabel, aboutText, tourHint, tourRow);
 
   modal.append(header, dataSection, aboutSection);

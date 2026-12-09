@@ -44,6 +44,7 @@ These guard **data integrity** — the invariants where a regression silently lo
 | `test-backlog.mjs` | New entries stay visible (General is never filtered away); hours + progress survive the Top 5 ↔ backlog round trip, including across a reload. |
 | `test-rollover.mjs` | The `rescueCarryoverToBacklog()` invariant — no unfinished task is ever dropped, on either modal exit. Completed tasks aren't rescued. |
 | `test-first-run.mjs` | First run: a fresh phone browser opens the day modal on the example yesterday; typing and saving tasks works but real localStorage stays empty; a reload restarts the tour; a browser with data never sees it and saves for real; a desktop visitor walks the whole tour by mouse (no ⋯ steps; a real drag reorders Top 5 with the card off the drag path; the card stays clear of the time-chip window; hovering the slider is steady; the sidebar is folded for the user to open; the card floats beside each target; it ends on the rail's gear); Replay from Settings runs on example data, leaves real localStorage byte-for-byte unchanged (even mid-tour), and returns to the plain address. Its pages are deliberately **not** marked onboarded. |
+| `test-whats-new.mjs` | Release notes: version comparison (0.10.0 > 0.9.0) and who sees which notes; an existing user sees the latest notes as a card above the day, which writes nothing until **Got it** records the version (their data byte-for-byte unchanged) and it never returns; older/up-to-date/newer records; under the morning day modal it stays in the page (one dialog, not two); Settings → What's new lists every release and Escape returns to Settings; on a phone it fits and works by touch. Its pages aren't marked onboarded (that marks the notes seen). |
 | `test-touch.mjs` | Phones (emulated iPhone, taps only): the ⋯ menu shows and hover buttons hide; Move up/down step over completed goals and hidden backlog items and survive a reload; Move to backlog / Top 5 and Delete; the page is pinned behind an open menu and its scroll position restored; the header clock hidden; the scroll check measures from wherever the ⋯ button sits after scrolling it into view (a fixed offset broke on CI, where fonts render taller); the running session on a phone (task on top, two boxes, Add a note → note box → saved and counted, a box open with Back, the 1-minute idle reset of boxes and note box (fake clock) and its breathing exception, done from the bar); the wrap-up screen's 48px actions, 40px close and even two-column tags; for the scroll-lock check the ⋯ menu is opened by a direct click and awaited, not tapped: Playwright's tap scrolled the page ~100px on CI, and a raw touchscreen press was once read as a long-press under load; focus mode's text fields 16px, the overlay scrollable by touch with the close button in reach, and sized to the visible screen; undo on a phone (a delete and a Move to backlog each show a toast whose Undo restores them), while a desktop delete shows no toast and Cmd/Ctrl+Z still works; Settings reachable from the drawer; nothing overflows sideways on a phone or a narrow desktop window; density: a task's controls on one line, a one-line task row ≤ 130px, Reopen icon-only, and no text under 12px on the page or in the sidebar. Note: a full-page screenshot or a mouse click makes Chromium's emulation report a mouse and switches `(hover: none)` off, so the suite avoids both. |
 | `test-tabs.mjs` | One active tab, with real tabs in one browser context: the newest tab takes over, the older one shows the overlay and can't write, "Use here" takes back over with fresh data, a new tab waits while a focus session runs elsewhere, and a mid-session reload keeps the active tab (crash recovery still offered). |
 | `test-rollover-edges.mjs` | Rollover edge cases, with Playwright's fake clock: the clock going backwards (reload and tab open) keeps the open day and touches no stored tasks; waking from sleep past midnight rolls over at once on visibility, focus, or a back/forward-cache restore. |
@@ -66,6 +67,33 @@ npm run check
 ```
 
 The app itself still needs no install — `npm run serve` (or `python3 -m http.server 8000`) and open `localhost:8000`.
+
+## Releasing
+
+Features merge into `develop` one by one; `develop → main` ships them **in batches, when the maintainer says so**.
+
+**Notes are written as you go, not at release time.** Every PR with a change a user can notice adds its line to the
+newest entry in `js/core/releases.js`, in the same PR (rule in CLAUDE.md). So `develop` always carries the notes for
+everything waiting to ship, and nothing is forgotten in a batch.
+
+- **What gets a line:** a new feature, a visible improvement, a fix a user could have hit. Not tests, CI, refactors,
+  docs, or internal renames.
+- **How it's written:** plain words, the user's point of view, tagged New / Better / Fixed. "Phones: tasks take half
+  the space, so more of your day fits", not "fix .task-logging-row wrap". At most 6 lines per release: merge small
+  related items into one line.
+- **Which entry:** the newest one, while it's unreleased. If it has already shipped (its version is tagged), start a
+  new entry at the top with the next version (minor for features, patch for fixes only), and bump `package.json`
+  and `package-lock.json`'s two root `version` lines to match. `npm run check:releases` fails if they differ.
+
+**At release time:**
+
+1. Run `npm run release:draft`: it lists the `feat:` and `fix:` commits since the last release (the newest `v*` tag,
+   or origin/main before the first tag). Check each user-visible one has a line; tidy the wording.
+2. Set the entry's `date` to the release day, and add a `CHANGELOG.md` entry (the developer record).
+3. Merge `develop → main`. Then tag the merge commit: `git tag v0.10.0 origin/main && git push origin v0.10.0`.
+   The tag marks the entry as released and is where the next draft starts.
+
+Every existing user sees the new notes once, as a card ([features.md](features.md) § What's new).
 
 ## Deploy
 

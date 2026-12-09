@@ -18,6 +18,16 @@
 //   next     — label for a "Next" button, for steps that only explain.
 //   advance  — predicate polled every tick: the step ends by itself when the
 //              user has done the thing (picked an area, added a task, …).
+//   cardBeside — () => element: on wide screens, float the card beside this
+//              instead of the target (a drag step must not cover the rows
+//              the user drags across). Inside a pop-up window this
+//              defaults to the window itself.
+//   motion   — () => [fromEl, toEl]: a looping "press and drag" hint, a
+//              dot travelling from one element to the other (drag to
+//              reorder on desktop).
+//   motionAxis — 'y' keeps that dot on a straight vertical line, down (or
+//              up) to the other element's height, the way a reorder drag
+//              actually moves.
 //   tapToContinue — for steps that only explain: a tap on the highlighted
 //              area moves on (and doesn't reach the UI under it).
 //   skip     — predicate: the step no longer applies, so pass it (pressing
@@ -40,6 +50,9 @@
 // aside so typing is never obstructed; the outline stays on the field.
 
 const TICK_MS = 150;
+// Above this width the coach card floats beside its target (see place()).
+// Matches the app's phone breakpoint (800px).
+const FLOAT_MIN_WIDTH = 800;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -108,7 +121,8 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     foot.append(count, skip, next);
     card.append(title, text, foot);
     const blockers = [0, 1, 2, 3].map(() => el('div', 'tour-blocker'));
-    layer.append(...blockers, card);
+    const motion = el('div', 'tour-motion');
+    layer.append(...blockers, motion, card);
     document.body.append(layer, ring);
 
     let i = -1;
@@ -165,6 +179,34 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
       });
     }
 
+    // Right of the target if it fits, else left, else below, else above;
+    // then kept inside the window.
+    function floatBeside(r, level = r.top) {
+      const W = window.innerWidth, H = window.innerHeight;
+      const cw = card.offsetWidth, ch = card.offsetHeight, gap = 18, m = 16;
+      let left, top;
+      if (r.right + gap + cw <= W - m) { left = r.right + gap; top = level; }
+      else if (r.left - gap - cw >= m) { left = r.left - gap - cw; top = level; }
+      else if (H - r.bottom - gap >= ch + m) { left = r.left; top = r.bottom + gap; }
+      else { left = r.left; top = r.top - gap - ch; }
+      card.style.left = `${Math.max(m, Math.min(W - cw - m, left))}px`;
+      card.style.top = `${Math.max(m, Math.min(H - ch - m, top))}px`;
+      card.style.bottom = '';
+    }
+
+    // The drag hint: from the centre of one element to the other's.
+    function placeMotion() {
+      const pair = step.motion && !typing() ? step.motion() : null;
+      if (!pair || !pair[0] || !pair[1]) { motion.style.display = 'none'; return; }
+      const a = pair[0].getBoundingClientRect(), b = pair[1].getBoundingClientRect();
+      const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
+      Object.assign(motion.style, {
+        display: 'block', left: `${x0}px`, top: `${y0}px`,
+      });
+      motion.style.setProperty('--dx', step.motionAxis === 'y' ? '0px' : `${b.left + b.width / 2 - x0}px`);
+      motion.style.setProperty('--dy', `${b.top + b.height / 2 - y0}px`);
+    }
+
     function place() {
       const els = resolveTargets(step.target);
       const target = els[0] || null;
@@ -194,7 +236,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
       const vv = window.visualViewport;
       const visTop = vv ? vv.offsetTop : 0;
       const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-      card.style.top = card.style.bottom = '';
+      card.style.top = card.style.bottom = card.style.left = '';
       if (target) {
         const r = unionRect(els);
         const pad = 6;
@@ -210,7 +252,10 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
           top: `${r.top - pad + dy}px`, left: `${r.left - pad + dx}px`,
           width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`,
         });
-        block(relaxed ? null : r);
+        // The hole matches the highlight's margin, not the bare element: a
+        // hovered task row lifts 1px, and a flush hole put the pointer on a
+        // blocker, which ended the hover, which dropped the row… (jitter).
+        block(relaxed ? null : { top: r.top - pad, left: r.left - pad, bottom: r.bottom + pad, right: r.right + pad, height: r.height + pad * 2 });
         // The card goes in the larger free space, above or below the target.
         const below = visBottom - r.bottom > r.top - visTop;
         card.classList.toggle('tour-card-bottom', below);
@@ -225,6 +270,19 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
         if (card.classList.contains('tour-card-bottom')) card.style.bottom = `${window.innerHeight - visBottom + 12}px`;
         else card.style.top = `${visTop + 12}px`;
       }
+      // Wide screens: the card floats right beside the highlighted element
+      // (maintainer, 2026-12: edge-pinned cards felt far from what they
+      // describe on a desktop). Phones keep the edge-pinned card: there's no
+      // room beside anything.
+      const float = !!target && window.innerWidth > FLOAT_MIN_WIDTH;
+      card.classList.toggle('tour-card-float', float);
+      if (float) {
+        // A target inside a pop-up window: float beside the WINDOW, level
+        // with the target, so the card never covers the window's controls.
+        const box = (step.cardBeside && step.cardBeside()) || target.closest('.modal-overlay > *');
+        floatBeside(box ? box.getBoundingClientRect() : unionRect(els), unionRect(els).top);
+      }
+      placeMotion();
       layer.classList.toggle('tour-no-target', !target);
       title.textContent = textOf(step.title);
       title.hidden = !title.textContent;

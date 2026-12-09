@@ -64,6 +64,9 @@ the maintainer made on the ambiguous ones are marked **Decision**.
   white space hard on ≤800px (card padding, gaps, section headers, the struck-through Done Today names that wrap to
   four lines), and keep the spacious layout for desktop. Make font sizes consistent across the app: the sidebar's text
   is noticeably smaller than the rest on a phone. Check desktop too. Its own branch: it touches every screen's layout.
+- **Swipe to open the sidebar on phones** (maintainer, 2026-12-08). Today the drawer opens from the round button
+  only. A swipe from the screen edge would be natural on a phone; once it exists, the tour's sidebar step can
+  teach it.
 - **Tour: promoting from the backlog.** Show how to bring a backlog task into Top 5 when there's room (deferred by the
   maintainer, 2026-12-07). The engine supports it; it needs a free Top 5 slot at that point in the tour.
 - **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first

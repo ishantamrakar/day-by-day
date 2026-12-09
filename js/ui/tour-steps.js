@@ -1,14 +1,20 @@
 // UI: the first-run tour's content — what each step points at and says.
 //
 // The engine (js/ui/tour.js) is generic; this file is Day by Day's tour. The
-// example data it runs on is js/core/onboarding.js. Phone first (2026-12):
-// where phone and desktop differ, a step's target is a function that picks
-// the element for the current layout.
+// example data it runs on is js/core/onboarding.js.
+//
+// Phone and desktop (2026-12): where the UI differs, there's one step per
+// device, each skipping itself on the other (`touchOnly` / `pointerOnly`).
+// A phone has the ⋯ menu and the sidebar button bottom right; a desktop has
+// hover buttons on each task (the round one is Focus / Add time) and the
+// sidebar toggle top left. Step text says "tap" and becomes "click" on a
+// desktop (see `forDevice`).
 //
 // ctx: {
 //   getGoals(),            live Top 5 goals
 //   addExampleGoals(),     fills Top 5 with examples (after the user's own)
 //   addExampleDistractions(), fills 5 to Avoid with examples
+//   closeSidebar(),        folds the sidebar away (desktop sidebar step)
 //   finish(),              marks onboarded in real storage and reloads
 // }
 
@@ -16,6 +22,7 @@ import { showWelcome, runSteps, showFinish } from './tour.js';
 import { GROWTH_STAGES } from '../core/growth.js';
 
 const $ = sel => document.querySelector(sel);
+const allOf = sel => [...document.querySelectorAll(sel)];
 
 export const WELCOME = [
   {
@@ -42,6 +49,16 @@ const taskWindow = () => {
 };
 const inTaskWindow = sel => { const m = taskWindow(); return m && m.querySelector(sel); };
 const sidebarOpen = () => !!$('#main-content.sidebar-open');
+// The interaction question, same as the app's CSS: (hover: none) is touch.
+const touchUI = () => window.matchMedia('(hover: none)').matches;
+const touchOnly = () => !touchUI();     // as a `skip`: pass on desktop
+const pointerOnly = () => touchUI();    // as a `skip`: pass on touch
+const firstVisible = (...sels) => sels.map(s => $(s)).find(e => e && e.getClientRects().length) || null;
+// "Tap" on a phone, "Click" with a mouse.
+const forDevice = text => () => {
+  const t = typeof text === 'function' ? text() : text;
+  return touchUI() ? t : t.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
+};
 // If the phone drawer closes mid-way (a rotation, say), go back to "open it".
 // On desktop the sidebar is always open, so this never fires there.
 const drawerClosed = { when: () => !sidebarOpen(), to: 'sidebar' };
@@ -56,6 +73,7 @@ function steps(ctx) {
   let goalsBefore = 0;
   let areaBefore = null;
   let hoursBefore = 0;
+  let firstBefore = null;
   // Examples arrive with some time logged, so "logged time" means more than
   // there was when the step began.
   const totalHours = () => ctx.getGoals().reduce((t, g) => t + (g.hours || 0), 0);
@@ -157,12 +175,37 @@ function steps(ctx) {
       target: () => inTop5('.row-menu-btn'),
       text: 'Each task has a ⋯ menu. Tap it.',
       advance: () => !!$('.row-menu-sheet'),
+      skip: touchOnly,
     },
     {
       title: 'Plans change',
       target: () => sheetAction('Move down'),
       text: 'From here you can reorder, send a task to the backlog, or delete it (with undo). Try it: tap Move down.',
       advance: () => !$('.row-menu-sheet'),
+      skip: touchOnly,
+    },
+    {
+      title: 'Plans change',
+      // Desktop: a real drag, from the first row's handle to below the
+      // second row. Moves on only once the order has actually changed.
+      target: () => inTop5('.task-item .task-drag-handle'),
+      motion: () => [inTop5('.task-item .task-drag-handle'), allOf('#goals-section .task-item')[1]],
+      motionAxis: 'y', // straight down from the handle, as the drag moves
+      // Beside the whole card, not the handle: the rows are the drag path.
+      cardBeside: () => $('#goals-section'),
+      onEnter: () => { firstBefore = (ctx.getGoals()[0] || {}).name; },
+      text: 'So can the order. Press and hold this handle, then drag the task down below the next one.',
+      advance: () => (ctx.getGoals()[0] || {}).name !== firstBefore,
+      skip: pointerOnly,
+    },
+    {
+      title: 'Quick actions',
+      // Desktop: the row's hover buttons (shown while highlighted).
+      target: () => inTop5('.task-item'),
+      text: 'Hover any task for its quick actions: Backlog sends it to another day, and × deletes it (with undo).',
+      tapToContinue: true,
+      next: 'Next',
+      skip: pointerOnly,
     },
 
     // Logging time: ⋯ → Focus → a time chip → Add.
@@ -173,6 +216,16 @@ function steps(ctx) {
       target: () => inTop5('.row-menu-btn'),
       text: 'Time is what grows your life areas. Open ⋯ again…',
       advance: () => !!$('.row-menu-sheet'),
+      skip: touchOnly,
+    },
+    {
+      title: 'Log your time',
+      // Desktop: the round button on the row opens the same window.
+      onEnter: () => { hoursBefore = totalHours(); },
+      target: () => inTop5('.task-focus-btn'),
+      text: 'Time is what grows your life areas. Click this circle: Focus / Add time.',
+      advance: () => !!$('.focus-modal'),
+      skip: pointerOnly,
     },
     {
       title: 'Log your time',
@@ -180,6 +233,7 @@ function steps(ctx) {
       text: '…and tap Focus / Add time.',
       advance: () => !!$('.focus-modal'),
       back: { when: () => !$('.row-menu-sheet') && !$('.focus-modal'), to: 'menu-again' },
+      skip: touchOnly,
     },
     {
       title: 'Pick a duration',
@@ -242,11 +296,15 @@ function steps(ctx) {
     {
       id: 'sidebar',
       title: 'Your life areas',
-      target: '#sidebar-fab',
-      text: 'Your life areas live in the sidebar. Tap to open it.',
+      // Phone: the round button bottom right. Desktop: the rail, top left;
+      // the desktop sidebar starts open, so it's folded away first and the
+      // user opens it themselves.
+      target: () => firstVisible('#sidebar-fab', '#sidebar-expand-btn'),
+      onEnter: () => { if (!touchUI()) ctx.closeSidebar(); },
+      text: () => (touchUI()
+        ? 'Your life areas live in the sidebar. Tap this button to open it.'
+        : 'Your life areas live in the sidebar. Click this button to open it.'),
       advance: sidebarOpen,
-      // A desktop sidebar is already open: nothing to tap.
-      skip: sidebarOpen,
     },
     // One focus card, part by part, each with its own Next. Pointing at
     // the parts rather than the whole sidebar also keeps the coach card off
@@ -310,7 +368,16 @@ function steps(ctx) {
       tapToContinue: true,
       next: 'Next',
     },
-  ];
+    {
+      title: 'Replay any time',
+      back: drawerClosed,
+      // Phone: the gear in the drawer header. Desktop: the gear on the rail.
+      target: () => firstVisible('#sidebar-settings-btn', '#settings-btn'),
+      text: 'Want this tour again later? It lives in Settings, under Replay the tour.',
+      tapToContinue: true,
+      next: 'Next',
+    },
+  ].map(step => Object.assign(step, { text: forDevice(step.text) }));
 }
 
 export async function startFirstRunTour(ctx) {
@@ -323,7 +390,7 @@ export async function startFirstRunTour(ctx) {
   if (result === 'skip') { ctx.finish(); return; }
   await showFinish({
     title: 'That\'s the day',
-    text: 'Everything you just saw was an example. Your real day starts empty, and more tips will appear as you go.',
+    text: 'Everything you just saw was an example. Your real day starts empty. More tips will appear as you go, and the tour is always in Settings if you want it again.',
     label: 'Start my first real day',
   });
   ctx.finish();

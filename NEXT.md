@@ -38,15 +38,20 @@
   3c. ✅ Rigid highlight while scrolling (cut-out on the page for page targets, per-frame for fixed
      ones, no transition; a same-frame scroll check guards it). ⋯ menu entry renamed "Focus / Add time".
   4. ✅ (uncommitted) "Replay the tour" in Settings (reload with ?tour onto the sandbox; real data untouched).
-  5. Desktop check (next), then PR into develop.
+  5. ✅ (uncommitted) Desktop pass: floating coach card beside targets; desktop step variants (task row hover
+     buttons, round Focus / Add time button, top-left sidebar button); "tap" → "click". Plus a final "Replay any
+     time" step on the Settings gear, and the finish card mentions Settings.
+  5b. ✅ (uncommitted) Desktop round 2 (2026-12-08): real drag-to-reorder step with a motion hint; card beside the
+     time-chip window, not over it; slider hover jitter fixed (padded tap hole); desktop sidebar folded so the user
+     opens it from the top-left button. Not done: a swipe-to-open gesture for the phone drawer (the app has none yet;
+     noted in roadmap.md).
+  6. Maintainer tries it on desktop + phone, then PR feature/first-run → develop, then release.
 - Growth plant ("streak emoji") on the phone: shown only on today's focus areas, and a faint `·` under 24h per area.
   Phone data is separate from the laptop's. Confirm with a screenshot in step 4; the tour's sidebar step explains it.
 - Fixed in step 2: the day modal's insight read "…lagging behind. *Fitness* already has strong momentum. Consider making
   space for it today." Now: "…Consider making space for them today. *Fitness* already has strong momentum."
-- Desktop check must cover: a desktop sidebar the user collapsed (the life-area steps' `back` → FAB step has no
-  visible FAB there).
-- Desktop: the engine and steps are layout-agnostic (a step's target can be a function per layout), but only the phone
-  has been walked and screenshotted. Check desktop at the end of step 4.
+- Desktop with a collapsed sidebar: the life-area steps go back to "open it", which points at the rail's expand
+  button. Not yet in the suite (the sandbox starts with the sidebar open).
 - CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
   image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).

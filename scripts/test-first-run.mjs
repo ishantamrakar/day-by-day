@@ -155,6 +155,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     ['Resting today', '.sidebar-cat-card:not(.sidebar-cat-focused)'],
     ['Change of plans', '.sidebar-focus-edit-btn'],
     ['Make it yours', '#add-category-btn'],
+    ['Replay any time', '#sidebar-settings-btn'],
   ]) {
     await p.tap('.tour-next');
     await at(`then ${t}`, t);
@@ -223,6 +224,120 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   check('…and the tour never comes back', !!(await p.$('.tour-welcome, .tour-layer')), false);
   check('no page errors', errors, []);
   await context.close();
+
+  console.log('  — a brand-new visitor (desktop)');
+  {
+    const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const d = await dctx.newPage();
+    const derr = [];
+    d.on('pageerror', (e) => derr.push(e.message));
+    await d.goto(url, { waitUntil: 'networkidle' });
+    await d.waitForTimeout(600);
+    for (let k = 0; k < 3; k++) await d.click('.tour-welcome .tour-btn-primary');
+    const seen = [];
+    const facts = {};
+    const titleOf = () => d.evaluate(() => document.querySelector('.tour-card-title')?.textContent);
+    // Walks the whole tour the way a mouse user would.
+    for (let guard = 0; guard < 45; guard++) {
+      let t = await titleOf();
+      for (let k = 0; k < 25 && t === seen[seen.length - 1]; k++) { await d.waitForTimeout(150); t = await titleOf(); }
+      if (!t) break;
+      await d.waitForTimeout(900); // the smooth scroll to the target
+      seen.push(t);
+      const has = async (q) => !!(await d.$(q));
+      const targetIs = (q) => d.evaluate((x) => !!document.querySelector('.tour-target')?.matches(x), q);
+      if (t === 'A few examples') facts.floats = await d.evaluate(() => {
+        const c = document.querySelector('.tour-card');
+        const r = document.querySelector('.tour-ring').getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
+        // Gap between the card and the highlight, on whichever side it sits.
+        const gapX = Math.max(0, cr.left - r.right, r.left - cr.right);
+        const gapY = Math.max(0, cr.top - r.bottom, r.top - cr.bottom);
+        return c.classList.contains('tour-card-float') && Math.max(gapX, gapY) <= 30;
+      });
+      if (t === 'Start the day') await d.click('.day-modal-actions .btn-primary');
+      else if (t === 'Add a task') {
+        facts.click = await d.evaluate(() => document.querySelector('.tour-card-text').textContent);
+        await d.click('#add-goal-btn');
+      }
+      else if (t === 'Name it') { await d.fill('.quick-add-input', 'Desk task'); await d.click('.tour-next'); }
+      else if (t === 'Its life area') await d.click('.task-modal-cat-chip >> nth=1');
+      else if (t === 'Add it' && await has('.quick-add-modal')) await d.click('.quick-add-modal .cat-modal-actions .btn-primary');
+      else if (t === 'Plans change') {
+        // A real mouse drag: press the handle, move below the next row, let go.
+        facts.hint = await d.evaluate(() => getComputedStyle(document.querySelector('.tour-motion')).display);
+        facts.straightDown = await d.evaluate(() => {
+          const m = document.querySelector('.tour-motion');
+          return m.style.getPropertyValue('--dx') === '0px' && parseFloat(m.style.getPropertyValue('--dy')) > 0;
+        });
+        facts.pathClear = await d.evaluate(() => {
+          const a = document.querySelector('.tour-card').getBoundingClientRect();
+          const b = document.querySelector('#goals-section').getBoundingClientRect();
+          return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+        });
+        const first = await d.evaluate(() => window.DayByDayApp.getGoals()[0].name);
+        const h = await d.locator('#goals-section .task-item .task-drag-handle').first().boundingBox();
+        const row2 = await d.locator('#goals-section .task-item').nth(1).boundingBox();
+        await d.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+        await d.mouse.down();
+        for (let k = 1; k <= 12; k++) await d.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + ((row2.y + row2.height * 0.8 - h.y) * k) / 12);
+        await d.mouse.up();
+        await d.waitForTimeout(500);
+        facts.dragged = (await d.evaluate(() => window.DayByDayApp.getGoals()[0].name)) !== first;
+      }
+      else if (t === 'Quick actions') { facts.row = await targetIs('#goals-section .task-item'); await d.click('.tour-next'); }
+      else if (t === 'Log your time') { facts.circle = await targetIs('.task-focus-btn'); await d.click('.tour-target'); }
+      else if (t === 'Pick a duration') {
+        // The card sits beside the window, never over its controls.
+        facts.clearOfWindow = await d.evaluate(() => {
+          const a = document.querySelector('.tour-card').getBoundingClientRect();
+          const b = document.querySelector('.focus-modal').getBoundingClientRect();
+          return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+        });
+        await d.click('.focus-modal .time-ring-chip[title="Add 15m"]');
+      }
+      else if (t === 'Add it') await d.click('.focus-modal .focus-add-time-btn');
+      else if (t === 'Progress') {
+        // Hovering the slider used to jitter: the row's 1px hover lift put
+        // the pointer on a blocker. Sample what's under a resting pointer.
+        const sb = await d.locator('#goals-section .progress-slider').first().boundingBox();
+        await d.mouse.move(sb.x + 2, sb.y + sb.height / 2);
+        const under = [];
+        for (let k = 0; k < 6; k++) {
+          await d.waitForTimeout(150);
+          under.push(await d.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className, [sb.x + 2, sb.y + sb.height / 2]));
+        }
+        facts.steadyHover = under.every((c) => c === under[0]) && !/tour-blocker/.test(under[0]);
+        await d.evaluate(() => { const sl = document.querySelector('#goals-section .progress-slider'); sl.value = 100; sl.dispatchEvent(new Event('input', { bubbles: true })); });
+      }
+      else if (t === 'Done today') await d.click('#done-section .btn-uncomplete');
+      else if (t === 'Your life areas') {
+        facts.foldedForUser = await d.evaluate(() => !document.querySelector('#main-content.sidebar-open'));
+        await d.click('#sidebar-expand-btn');
+      }
+      else if (t === 'Replay any time') { facts.gear = await targetIs('#settings-btn'); await d.click('.tour-next'); }
+      else await d.click('.tour-next');
+    }
+    check('desktop: no ⋯ steps, desktop steps instead', {
+      menu: seen.includes('More options'), floats: facts.floats, row: facts.row, circle: facts.circle,
+    }, { menu: false, floats: true, row: true, circle: true });
+    check('desktop: reorder is a real drag, with a hint, and the card off the drag path',
+      { hint: facts.hint, straightDown: facts.straightDown, dragged: facts.dragged, pathClear: facts.pathClear },
+      { hint: 'block', straightDown: true, dragged: true, pathClear: true });
+    check('desktop: the card stays clear of the time-chip window', facts.clearOfWindow, true);
+    check('desktop: hovering the slider is steady (no jitter)', facts.steadyHover, true);
+    check('desktop: the sidebar is folded so the user opens it', facts.foldedForUser, true);
+    check('desktop: ends on Replay any time, at the rail gear', [seen[seen.length - 1], facts.gear], ['Replay any time', true]);
+    check('desktop: the finish card mentions Settings', await d.evaluate(() =>
+      /Settings/.test(document.querySelector('.tour-welcome-text')?.textContent || '')), true);
+    check('desktop: "tap" reads "click"', facts.click, 'Click + to add one of your own.');
+    await d.click('.tour-welcome .tour-btn-primary');
+    await d.waitForLoadState('networkidle');
+    await d.waitForTimeout(700);
+    check('desktop: finishing lands in an empty app', await d.evaluate(() => window.DayByDayApp.getGoals().length), 0);
+    check('desktop: no page errors', derr, []);
+    await dctx.close();
+  }
 
   console.log('  — an existing user');
   const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });

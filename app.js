@@ -1103,6 +1103,7 @@ if (tab.active) (function () {
         examples.forEach(g => { if (g.hours) accumulateCategoryHours(g.category, g.hours); });
         saveState(); render();
       },
+      closeSidebar: () => Sidebar.setSidebarOpen(false, { persist: false }),
       addExampleDistractions: () => {
         state.distractions.push(...Onboarding.exampleDistractions(state.distractions, MAX_DISTRACTIONS));
         saveState(); render();

@@ -86,6 +86,32 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('nothing runs off the side of the screen', await p.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
+  console.log('  — density (phone layout)');
+  // A task is two lines: the name, then hours chip + slider + life area on
+  // ONE line. A phone rule once stacked those in a column: 214px+ per task.
+  const row = await p.evaluate(() => {
+    const r = document.querySelector('#goals-list .task-item');
+    const tops = [...r.querySelector('.task-logging-row').children]
+      .filter((c) => c.getClientRects().length).map((c) => c.getBoundingClientRect());
+    const mid = (b) => b.top + b.height / 2;
+    return { height: r.getBoundingClientRect().height, oneLine: tops.every((b) => Math.abs(mid(b) - mid(tops[0])) < 6) };
+  });
+  check('a task\'s controls sit on one line', row.oneLine, true);
+  check('a one-line task row stays compact (≤ 130px)', row.height <= 130 ? 'compact' : `${Math.round(row.height)}px`, 'compact');
+  // With the hours badge and ×, the word "Reopen" squeezed a finished
+  // task's name onto 2+ struck-through lines; on phones it's an icon.
+  check('Reopen is icon-only, so a finished task\'s name keeps its width', await p.evaluate(() => {
+    const b = document.querySelector('#done-section .btn-uncomplete');
+    return { icon: getComputedStyle(b.querySelector('.btn-label')).display === 'none', narrow: b.getBoundingClientRect().width <= 40, named: b.getAttribute('aria-label') };
+  }), { icon: true, narrow: true, named: 'Reopen' });
+  // The type scale's smallest step is 12px (docs/design-system.md § Type
+  // scale). The sidebar once had 9.9px counts.
+  check('no text smaller than 12px, page or sidebar', await p.evaluate(() =>
+    [...document.querySelectorAll('#main-content *, #sidebar-panel *')]
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+      .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11.9)
+      .map((e) => `${e.className || e.tagName} ${getComputedStyle(e).fontSize}`)), []);
+
   console.log('  — Top 5');
   check('"Move up" is off for the first goal', await menu(p, goalRow('Alpha'), 'Move up'), 'disabled');
   await menu(p, goalRow('Alpha'), 'Move down');

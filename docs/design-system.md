@@ -95,9 +95,36 @@ filter: drop-shadow(0 1px 0 rgba(255,255,255,0.7)) drop-shadow(0 2px 6px rgba(45
 
 Never combine with `text-shadow` — incompatible with `background-clip: text`.
 
+## Type scale (2026-12-08)
+
+**Four text sizes, on every screen.** Each is a variable in `:root` (style.css). Pick one, never a raw value:
+
+| Variable | Size | For |
+|---|---|---|
+| `--fs-label` | 12px (0.75rem) | labels, counts, captions, section headers |
+| `--fs-small` | 14px (0.875rem) | secondary text, buttons, meta, life-area names |
+| `--fs-body` | 15px (0.9375rem) | task names, body text |
+| `--fs-title` | 18px (1.125rem) | card titles |
+
+**Display text is the only exception:** the app title, the clock, focus-mode timers, big stat numbers and emoji icons are
+set where they're used, at 1.3rem (about 21px) and up.
+
+**Why:** by December 2026 the stylesheet had 43 font sizes, some only 0.3px apart, down to 9px. Life-area names in the
+sidebar were 12px beside 15px task names, and their "1 active · 1 backlog" counts were 9.9px, too small to read on a
+phone. All 200 text declarations were mapped onto the scale (under 0.79rem → label, under 0.91rem → small, under
+1.06rem → body, under 1.3rem → title). Two of the sidebar's sizes were also bumped by hand: names went up a step.
+
+**Enforced:** `npm run check:type-scale` (`scripts/check-type-scale.mjs`, also in CI) fails on any raw `font-size`
+below 1.3rem. The only allowed raw value is the 16px `!important` on text fields for touch screens (see § Touch). The
+phone suite (`test-touch.mjs`) also fails if any text on the page or in the sidebar renders below 12px. Sizes set from
+JavaScript (the drag ghost, the confirm dialog's buttons) use the same variables.
+
+**Adding text:** use the smallest step that reads comfortably. If nothing fits, that's a design question for the
+maintainer, not a new raw size.
+
 ## Guardrails
 
-- **Typography:** Plus Jakarta Sans → system-ui fallback
+- **Typography:** Plus Jakarta Sans → system-ui fallback. Sizes come from the type scale (above), never raw values.
 - **Radii:** 16px cards · 12px buttons/inner · 8px small · 20px pills
 - **Shadows:** always 2–3 layers + `inset 0 1px 0` highlight. Never a single flat shadow.
 - **Icons:** Phosphor inline SVGs. No emojis in UI chrome. Drag handles use `DotsSixVertical`.
@@ -110,6 +137,12 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 **Decide layout by screen width, interaction by input.** `@media (max-width: 800px)` for layout; `@media (hover: none)` for anything that depends on hovering. Never hide an action behind hover without a touch path: on touch screens row actions live in the ⋯ menu (`js/ui/row-menu.js`, a bottom sheet following the modal rules below). Touch targets are at least 36px, ideally 40px or more.
 
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
+
+**Phones are dense, desktop is spacious** (2026-12-08). On ≤800px: cards are padded 22px (top, for the floating chip)
+× 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
+then hours chip + slider + % + life area on **one** line. The "Progress" word is hidden on phones (the slider has an
+`aria-label`), and Done Today's Reopen is icon-only (↻, `aria-label`), so names keep their width. A phone rule once
+stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § density guards all of this.
 
 **Text fields are 16px on touch screens** (one `!important` rule in style.css § PHONE & TOUCH). iPhone Safari zooms the whole page into any field smaller than that the moment it's tapped.
 

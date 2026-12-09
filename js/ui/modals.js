@@ -66,7 +66,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
     const cancelBtn = document.createElement('button');
     cancelBtn.className = 'btn btn-ghost';
-    cancelBtn.style.fontSize = '0.75rem';
+    cancelBtn.style.fontSize = 'var(--fs-label)';
     cancelBtn.style.padding = '5px 10px';
     cancelBtn.textContent = 'Cancel';
     cancelBtn.type = 'button';
@@ -74,7 +74,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
     const okBtn = document.createElement('button');
     okBtn.className = 'btn btn-primary';
-    okBtn.style.fontSize = '0.75rem';
+    okBtn.style.fontSize = 'var(--fs-label)';
     okBtn.style.padding = '5px 10px';
     okBtn.textContent = 'OK';
     okBtn.type = 'button';

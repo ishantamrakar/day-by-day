@@ -6,7 +6,7 @@
 >
 > **Workflow (required) — use the pipeline for ALL new work.** Never edit `main` or `develop` directly. For any feature or fix:
 > 1. Branch `feature/<name>` off `develop` (give the maintainer the `git checkout` commands to run).
-> 2. Do the work; verify with `npm run check` (lint + html-validate + smoke) before handing over.
+> 2. Do the work; verify with `npm run check` (lint + source checks + html-validate + smoke + regression suites) before handing over.
 > 3. Hand over commit commands; the maintainer commits, pushes, and opens a PR into `develop`.
 > 4. After it merges to `develop`, a `develop → main` PR ships it (push to `main` auto-deploys to Pages).
 >

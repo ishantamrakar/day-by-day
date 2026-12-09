@@ -140,7 +140,10 @@ function createDoneGoalItem(goal, index, isLatest) {
 
   const reopenBtn = document.createElement('button');
   reopenBtn.className = 'btn-uncomplete';
-  reopenBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h31.39L181.19,69.8a80,80,0,1,0,1.67,114.1,8,8,0,0,1,11.16,11.46A96,96,0,1,1,207.07,73.93L224,90.51V48a8,8,0,0,1,16,0Z"/></svg> Reopen';
+  reopenBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h31.39L181.19,69.8a80,80,0,1,0,1.67,114.1,8,8,0,0,1,11.16,11.46A96,96,0,1,1,207.07,73.93L224,90.51V48a8,8,0,0,1,16,0Z"/></svg><span class="btn-label">Reopen</span>';
+  // Icon-only on phones (style.css), so the name keeps its width.
+  reopenBtn.setAttribute('aria-label', 'Reopen');
+  reopenBtn.title = 'Reopen';
   reopenBtn.addEventListener('click', () => {
     ctx.state.goals[index].progress = 95;
     ctx.saveState(); ctx.render();

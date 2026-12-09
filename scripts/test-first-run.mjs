@@ -11,6 +11,7 @@
 // Unlike every other suite, these pages are NOT marked onboarded
 // (harness.markOnboarded): a fresh browser is exactly the case under test.
 import { runSuite } from './harness.mjs';
+import { APP_VERSION } from '../js/core/releases.js';
 import { devices } from 'playwright';
 
 const appKeys = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('daybyday_')).sort());
@@ -29,6 +30,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   check('the day modal opens, on the example yesterday', await p.evaluate(() =>
     !!document.querySelector('.day-modal') && document.body.textContent.includes('Draft the project proposal')), true);
   check('nothing is written to real storage', await appKeys(p), []);
+  check('no "What\'s new" card on the tour\'s example data', !!(await p.$('#whats-new-card')), false);
 
   check('the welcome comes first', await p.evaluate(() => document.querySelector('.tour-welcome-title')?.textContent), 'Welcome to Day by Day');
 
@@ -184,6 +186,12 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     hours: (store.categories || []).reduce((t, c) => t + (c.totalHours || 0), 0),
     onboarded: (await appKeys(p)).includes('daybyday_onboarded'),
   }, { tour: false, goals: 0, entities: 0, hours: 0, onboarded: true });
+  // They just saw the whole app: no "What's new" for the version they
+  // started on (js/core/releases.js).
+  check('…with this version\'s notes marked seen, so no "What\'s new" card', {
+    seen: await p.evaluate(() => localStorage.getItem('daybyday_last_seen_version')),
+    card: !!(await p.$('#whats-new-card')),
+  }, { seen: APP_VERSION, card: false });
 
   // Back to a brand-new visitor, for the reload and skip checks.
   await p.evaluate(() => localStorage.clear());
@@ -222,6 +230,10 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await p.reload({ waitUntil: 'networkidle' });
   await p.waitForTimeout(500);
   check('…and the tour never comes back', !!(await p.$('.tour-welcome, .tour-layer')), false);
+  check('a skipped tour also marks the notes seen', {
+    seen: await p.evaluate(() => localStorage.getItem('daybyday_last_seen_version')),
+    card: !!(await p.$('#whats-new-card')),
+  }, { seen: APP_VERSION, card: false });
   check('no page errors', errors, []);
   await context.close();
 

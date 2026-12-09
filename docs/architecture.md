@@ -37,6 +37,7 @@ that section header and is headed for the named file.
 | Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints) |
 | The first-run tour's content: welcome copy, each step's target, text and advance check | `js/ui/tour-steps.js`; started at the end of boot in `app.js` |
 | No pinch/double-tap zoom on phones | `js/ui/no-zoom.js` + viewport meta in `index.html` + style.css § PHONE & TOUCH |
+| Release notes, the app version, who sees which notes | `js/core/releases.js` (`RELEASES`, `APP_VERSION`, `unseenReleases`); the card and the Settings list in `js/ui/whats-new.js`; wired at the end of boot in `app.js`. Release steps: docs/dev-workflow.md § Releasing |
 | Replay the tour: the `?tour` flag, the Settings button | `isReplay`/`REPLAY_PARAM` in `js/core/onboarding.js`; `replayTour` wired in `app.js` (Settings.configure); button in `js/ui/settings.js` § About |
 | The tour's storage sandbox | `js/platform/storage.js` (`startSandbox`, `isSandboxed`, `realStorageSet`) |
 | Undo: the stack, `undoLast()`, Cmd+Z | `app.js` § Undo (`undoStack.push` is hooked to show the touch toast) |
@@ -200,6 +201,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_backlog` | Persistent backlog array |
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
+| `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |

@@ -7,18 +7,23 @@
 // those breaks are visible and recoverable, and flaky UI tests get ignored.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { APP_VERSION, LAST_SEEN_KEY } from '../js/core/releases.js';
 
 // The regression suites test an EXISTING user. A browser with no Day by Day
 // data now gets the first-run tour, running on a sandbox (js/core/onboarding.js),
 // and every suite starts from a cleared localStorage. So each page is marked
 // onboarded before any of its scripts run, on every navigation, including
 // after a suite's own localStorage.clear(). Only test-first-run.mjs skips this.
+// It also records the current release notes as seen: the "What's new" card
+// (js/ui/whats-new.js) would otherwise shift the page under every suite's
+// taps. Only test-whats-new.mjs covers the card.
 export async function markOnboarded(pageOrContext) {
-  await pageOrContext.addInitScript(() => {
+  await pageOrContext.addInitScript(({ key, version }) => {
     try {
       if (!localStorage.getItem('daybyday_onboarded')) localStorage.setItem('daybyday_onboarded', '1');
+      if (!localStorage.getItem(key)) localStorage.setItem(key, version);
     } catch (e) { /* storage unavailable: nothing to mark */ }
-  });
+  }, { key: LAST_SEEN_KEY, version: APP_VERSION });
 }
 
 // Each test file uses its own port so they can run concurrently later.

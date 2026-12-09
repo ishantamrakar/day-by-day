@@ -40,7 +40,7 @@
 - **Category hours integrity** — `totalHours` is a running accumulator kept honest everywhere hours change: goal/quick-done hour edits accumulate deltas, changing a quick-done's category moves its hours between category totals, focus-session saves accumulate the capped goal-hours gain, `prevHours` accumulates across multi-day carryovers, and **deleting a quick win, a goal (active or completed) or a focus session takes its hours back out**. A deleted focus session hands back what it gave its goal: the exact `goalHoursAdded` it recorded at save (after the 24h/day cap), or its focused minutes for sessions saved before 2026-11, never more than the goal still holds. If the goal is gone, nothing is handed back, because deleting the goal already took its hours out. Undo re-adds exactly what was taken. For a carried-over goal only today's `hours` come out; `prevHours` were credited on earlier days and stay
 - **Checkpoints, attention check and Ultra Focus** — rules in `js/core/checkpoints.js`. Every **click, key press or scroll inside a running session** is a *checkpoint*: proof you were there, working on it. Starting the session is the first. Mouse movement and returning to the tab never count, and neither does the "I'm done for now" button. Time up to the last checkpoint counts as **certain**; only the time since it can be in question. **An hour with no checkpoint** opens a calm "Still working on this?" dialog ("Your last activity here was at 11:42, 1h 5m ago") with four choices: **keep counting** (all of it confirmed; session becomes Ultra Focus), **don't count the time since the last activity** (only that stretch is trimmed, session continues), **wrap up with custom hours** (prefilled with the confirmed time, 0–24h validated, then the normal exit flow), or **scrap the session**. A new checkpoint can't silently bridge an hour-long gap: the first click after a laptop wakes from sleep asks the question instead. **🔥 Ultra Focus turns on by itself once an hour is confirmed** (the first action past the hour mark), with no question: gold accent, badge under the clock, `ultraFocus: true` on the record, 🔥 in the journal. It waits for a checkpoint rather than the clock alone, so trimming away-time can never leave the badge on a session under an hour. The **exit screen** shows a quiet reference line, e.g. "40m confirmed by your activity · 30m since your last activity"; nothing is applied automatically. The **crash prompt** names the last activity and offers "Wrap it up — log 1h (up to your last activity)"; a resumed session asks straight away if it's been an hour since then. The last checkpoint is saved to the crash snapshot within 10s of each action
 
-## First run (in progress, 2026-12)
+## First run (2026-12)
 
 A visitor with **no Day by Day data at all** (`isFirstRun` in `js/core/onboarding.js`: no `daybyday_*` key) gets a guided tour of the daily loop, phone first. The full design is in the approved plan summarised in NEXT.md.
 
@@ -59,6 +59,26 @@ A visitor with **no Day by Day data at all** (`isFirstRun` in `js/core/onboardin
 - **Desktop** (2026-12-08): the coach card floats right beside the highlighted element (right, else left, else below or above) on screens wider than 800px; phones keep it pinned to the top or bottom edge. Where the UI differs there is one step per device, each skipping itself on the other: the ⋯ steps are touch-only. On desktop, "Plans change" asks for a **real drag**: the first row's handle is highlighted, a looping hint dot travels straight down from the handle to the next row (`motion`, `motionAxis: 'y'`), the card sits beside the whole Top 5 card so it doesn't cover the rows (`cardBeside`), and it moves on only once the order has changed. "Quick actions" then shows the row's hover buttons (Backlog, ×), and "Log your time" highlights the round Focus / Add time button. The desktop sidebar is folded away at the sidebar step, so the user opens it from the top-left rail button. For a target inside a pop-up window (the time chips), the card floats beside the window, never over it. The tap hole has the highlight's 6px margin: flush, a hovered row's 1px lift put the pointer on a blocker and the hover jittered. Step text says "tap" and reads "click" with a mouse (`forDevice`).
 - **The tour ends by pointing at the Settings gear** ("Replay any time": drawer header on a phone, rail on desktop), and the finish card says the tour is always in Settings.
 - Existing users never see the tour unless they replay it.
+- A finished or skipped tour also records the current release notes as seen (`daybyday_last_seen_version`), so a new
+  visitor never gets a "What's new" card for the version they started on. A replay leaves that record alone.
+
+## What's new (2026-12-09)
+
+Someone who already uses the app, including from the home screen, learns what changed after an update.
+
+- **Notes live in `js/core/releases.js`** (`RELEASES`, newest first: version, date, and 1-6 items tagged New / Better
+  / Fixed). They are written by hand for users at release time, in plain words, never copied from commits. The newest
+  entry's version is the app's version (`APP_VERSION`, shown in Settings → About and stamped into exports).
+- **The card** (`js/ui/whats-new.js`): if this browser's `daybyday_last_seen_version` is older than the newest
+  release, a card sits at the top of the page, above the day, with the newest release's notes. **Got it** records the
+  version and removes it; it never comes back for that release. After a long break, "See all N updates" opens the
+  list. With no record at all (someone from before notes existed), only the latest release shows, not the history.
+- **It's part of the page, not a pop-up.** An update often lands on the same boot as the morning day modal; the card
+  waits underneath it instead of stacking a second dialog.
+- **Settings → About → What's new** lists every release. Opening it changes nothing.
+- **Never** on the tour's example data, and never for a new visitor (the tour marks the notes seen).
+- Today's home-screen icon is a plain shortcut (no manifest or service worker yet), so the app is always fresh when
+  opened. Once the PWA beta adds a service worker, an "update ready, reload" prompt will be needed as well.
 
 ## Day Transition Modal
 

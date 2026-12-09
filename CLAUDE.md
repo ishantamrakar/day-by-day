@@ -10,6 +10,14 @@
 > 3. Hand over commit commands; the maintainer commits, pushes, and opens a PR into `develop`.
 > 4. After it merges to `develop`, a `develop → main` PR ships it (push to `main` auto-deploys to Pages).
 >
+> **Release notes (required for anything a user can notice).** In the same change, add a line to the newest entry in
+> [js/core/releases.js](js/core/releases.js): a new feature, a visible improvement, or a fix a user could have hit.
+> Write it for users, in plain words ("Phones: tasks take half the space"), tagged `new` / `better` / `fixed`; never a
+> commit message. Skip tests, CI, refactors and docs. If the newest entry has already been released (its version is
+> tagged), start a new entry at the top with the next version (minor for features, patch for fixes only) and bump
+> `package.json` + `package-lock.json` to match. Keep it to 6 lines per release: merge small items into one line.
+> `npm run check:releases` guards the format. See [docs/dev-workflow.md](docs/dev-workflow.md) § Releasing.
+>
 > Prefer small, verifiable steps each with their own commit point. See [docs/dev-workflow.md](docs/dev-workflow.md).
 >
 > **Session handoff:** read [NEXT.md](NEXT.md) first in every session — it says where the last one left off and what's planned. Rewrite it at every commit point and before ending a session, and include it in the commit.
@@ -40,6 +48,7 @@ inward, and ESLint enforces it (no browser globals in core). See
 
 | File | Contents |
 |------|----------|
+| [CHANGELOG.md](CHANGELOG.md) | Developer record of each release. User-facing notes live in `js/core/releases.js`; steps in dev-workflow.md § Releasing |
 | [NEXT.md](NEXT.md) | Session handoff: current state, agreed next steps, loose ends. Rewritten each session |
 | [docs/architecture.md](docs/architecture.md) | State shapes, localStorage keys, file internals, key functions |
 | [docs/data-model.md](docs/data-model.md) | Unified store schema, store⇄view adapter, future DB design |

@@ -3,3 +3,7 @@ node_modules/
 *.log
 test-results/
 playwright-report/
+
+# Claude Code: local settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/

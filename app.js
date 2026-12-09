@@ -11,6 +11,8 @@ import {
 } from './js/platform/storage.js';
 import * as Onboarding from './js/core/onboarding.js';
 import { startFirstRunTour } from './js/ui/tour-steps.js';
+import { APP_VERSION, LAST_SEEN_KEY } from './js/core/releases.js';
+import { showWhatsNewIfUnseen, openWhatsNewModal } from './js/ui/whats-new.js';
 import * as TabLock from './js/platform/tab-lock.js';
 import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
@@ -830,7 +832,7 @@ if (tab.active) (function () {
   // =========================================================
   // js/ui/settings.js. Backup rules come from js/core/backup.js; this module
   // only presents them and performs the download.
-  const APP_VERSION = '0.9.0'; // keep in sync with package.json
+  // APP_VERSION comes from js/core/releases.js (its newest release notes).
   const collectExportPayload = () => CoreBackup.collectExportPayload({ appVersion: APP_VERSION });
   const applyImportPayload = CoreBackup.applyImportPayload;
   const describeBackup = CoreBackup.describeBackup;
@@ -849,6 +851,7 @@ if (tab.active) (function () {
     saveState, renderSidebar, renderBacklog, applyBlobColors,
     activeCategories, getCategoryById, getTodayString, APP_VERSION,
     replayTour,
+    openWhatsNew: openWhatsNewModal,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },
@@ -1092,6 +1095,15 @@ if (tab.active) (function () {
   // js/ui/nudges.js).
   initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });
 
+  // After an update: a "What's new" card, once per release (js/ui/whats-new.js).
+  // Never on the tour's example data.
+  if (!firstRun) {
+    showWhatsNewIfUnseen({
+      lastSeen: storageGet(LAST_SEEN_KEY),
+      markSeen: (v) => storageSet(LAST_SEEN_KEY, v),
+    });
+  }
+
   // First run: the tour, over the day modal the example yesterday just opened.
   if (firstRun) {
     startFirstRunTour({
@@ -1112,6 +1124,10 @@ if (tab.active) (function () {
       // reload drops the sandbox: the user lands in an empty app of their own.
       finish: () => {
         realStorageSet(Onboarding.ONBOARDED_KEY, '1');
+        // A new visitor has just seen the whole app: no "What's new" for
+        // the version they started on. (A replay is an existing user; their
+        // record stays as it was.)
+        if (!replay) realStorageSet(LAST_SEEN_KEY, APP_VERSION);
         // A replay goes back to the plain address (dropping ?tour).
         if (replay) location.replace(location.pathname);
         else location.reload();

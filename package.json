@@ -1,6 +1,6 @@
 {
   "name": "day-by-day",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Finitude-aware daily focus app. Vanilla JS, no build step \u2014 dependencies here are dev tooling only (lint / validate / smoke test).",
   "type": "module",
@@ -10,8 +10,10 @@
     "check:state-sync": "node scripts/check-state-sync.mjs",
     "check:configure-tdz": "node scripts/check-configure-tdz.mjs",
     "check:type-scale": "node scripts/check-type-scale.mjs",
+    "check:releases": "node scripts/check-releases.mjs",
+    "release:draft": "node scripts/release-draft.mjs",
     "test:smoke": "node scripts/smoke-test.mjs",
-    "check": "npm run lint && npm run check:state-sync && npm run check:configure-tdz && npm run check:type-scale && npm run validate:html && npm run test:smoke && npm run test:regression",
+    "check": "npm run lint && npm run check:state-sync && npm run check:configure-tdz && npm run check:releases && npm run check:type-scale && npm run validate:html && npm run test:smoke && npm run test:regression",
     "serve": "python3 -m http.server 8000",
     "test:regression": "node scripts/run-regression.mjs",
     "check:all": "npm run check && npm run test:regression"

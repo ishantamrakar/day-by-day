@@ -61,6 +61,7 @@ that section header and is headed for the named file.
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
 | Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |
+| Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
 | Category colour palette, emoji→colour | ✅ `js/core/palette.js` |

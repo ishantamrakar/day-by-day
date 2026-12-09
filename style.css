@@ -3162,6 +3162,24 @@ footer {
     transform: translateX(-100%);
     pointer-events: none;
     visibility: hidden;
+    /* Stay painted while sliding out, then hide: closing (×, scrim, a
+       swipe that snaps back) animates instead of vanishing. */
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1), visibility 0s linear 0.3s;
+  }
+
+  /* Mid-swipe (js/ui/swipe.js): the drawer follows the finger through an
+     inline transform, so no transition, and it's visible even while still
+     .collapsed (a swipe-open hasn't committed yet). */
+  .life-sidebar.sidebar-swiping {
+    transition: none;
+    visibility: visible;
+  }
+  .sidebar-scrim.sidebar-swiping { animation: none; }
+  /* After a swipe opens the drawer the scrim eases from where the finger
+     left it to full, instead of replaying its fade-in from zero. */
+  .sidebar-scrim.sidebar-scrim-settle {
+    animation: none;
+    transition: opacity 0.25s ease;
   }
 
   .life-sidebar:not(.collapsed) {

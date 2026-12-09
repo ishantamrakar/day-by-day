@@ -12,11 +12,13 @@
 // session (js/ui/focus-boxes.js): task on top, two boxes, a note bar, and a
 // rest after a minute idle; and undo on a phone (a toast after each undoable
 // action, js/ui/undo-toast.js), while a computer keeps Cmd+Z and no toast.
+// And swiping the sidebar drawer open and closed (js/ui/swipe.js), driven by
+// real touch sequences through CDP (swipe() in harness.mjs).
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite, markOnboarded } from './harness.mjs';
+import { runSuite, markOnboarded, swipe } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -57,6 +59,13 @@ async function menu(p, rowSelector, action) {
 
 const goalRow = (name) => `#goals-list .task-item:has(.task-name:text-is("${name}"))`;
 const backlogRow = (name) => `#backlog-list .backlog-item:has(.backlog-name:text-is("${name}"))`;
+
+const drawerOpen = (p) => p.evaluate(() => !!document.querySelector('#main-content.sidebar-open'));
+// Settled: no swipe styling left on the drawer or the scrim.
+const drawerSettled = (p) => p.evaluate(() =>
+  !document.getElementById('life-sidebar').style.transform
+  && !document.getElementById('sidebar-scrim').style.opacity
+  && !document.querySelector('.sidebar-swiping'));
 
 await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) => {
   // The harness page is a desktop one; this suite needs its own phone context.
@@ -203,6 +212,90 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
     { goals: ['Last'], backlog: ['Hidden', 'First'] });
   await menu(p, backlogRow('First'), 'Delete');
   check('"Delete" removes it', await storedBacklog(p), ['Hidden']);
+
+  console.log('  — swiping the drawer open and closed');
+  await seed(p, { date: today(), goals: [
+    { name: 'Alpha', hours: 0, progress: 20, category: 'career' },
+    { name: 'Beta', hours: 0, progress: 0, category: 'career' },
+    { name: 'Gamma', hours: 0, progress: 0, category: 'career' },
+  ] }, [{ name: 'Later', category: 'general' }]);
+  const cdp = await context.newCDPSession(p);
+  const W = p.viewportSize().width;
+  // A plain spot in the left part of the page: the Top 5 card's heading.
+  const plain = await p.evaluate(() => {
+    const r = document.querySelector('#goals-section').getBoundingClientRect();
+    return [24, Math.round(r.top + 24)];
+  });
+  // Slow and held still before lifting: this one opens on distance alone
+  // (140px of a 300px drawer, past the 35% mark), not on speed.
+  const mid = await swipe(cdp, p, plain, [plain[0] + 140, plain[1] + 6], {
+    stepMs: 40, holdMs: 250,
+    during:() => p.evaluate(() => {
+      const sb = document.getElementById('life-sidebar');
+      const m = /translateX\((-?[\d.]+)px\)/.exec(sb.style.transform);
+      return {
+        x: m ? Math.round(+m[1]) : null, w: sb.offsetWidth,
+        visible: getComputedStyle(sb).visibility,
+        scrim: +document.getElementById('sidebar-scrim').style.opacity,
+      };
+    }),
+  });
+  check('mid-swipe the drawer follows the finger and the scrim fades in', {
+    follows: mid.x !== null && mid.x > -mid.w && mid.x < 0,
+    visible: mid.visible,
+    scrimPartial: mid.scrim > 0 && mid.scrim < 1,
+  }, { follows: true, visible: 'visible', scrimPartial: true });
+  check('a rightward swipe from the left of the page opens the drawer',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: true, settled: true });
+  await swipe(cdp, p, [200, 420], [40, 425]);
+  check('a leftward swipe on the drawer closes it',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
+  // Slow and short (60px of a 300px drawer), held still before lifting: no flick.
+  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 6, stepMs: 40, holdMs: 250 });
+  check('a short slow drag snaps back closed',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
+  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 3, stepMs: 16 });
+  check('…but the same distance flicked fast opens it', await drawerOpen(p), true);
+  await swipe(cdp, p, [250, 300], [190, 300], { steps: 3, stepMs: 16 });
+  check('…and a quick short flick left closes it', await drawerOpen(p), false);
+  await swipe(cdp, p, [Math.round(W * 0.6), plain[1]], [W - 10, plain[1]]);
+  check('a swipe starting past the left 40% doesn\'t open it', await drawerOpen(p), false);
+
+  const y0 = await p.evaluate(() => Math.round(window.scrollY));
+  // Mostly up, but with 180px of drift right: enough to open the drawer if
+  // it were read as a sideways swipe. Checked mid-gesture too: once Chromium
+  // is scrolling it thins out the touchmoves, so the end state alone can
+  // miss a drawer that was wrongly following the finger.
+  const tracked = await swipe(cdp, p, [30, 620], [210, 250], { steps: 10,
+    during: () => p.evaluate(() => !!document.querySelector('.sidebar-swiping')
+      || !!document.getElementById('life-sidebar').style.transform) });
+  check('a vertical swipe scrolls the page and leaves the drawer alone', {
+    tracked, open: await drawerOpen(p), scrolled: (await p.evaluate(() => Math.round(window.scrollY))) > y0,
+  }, { tracked: false, open: false, scrolled: true });
+
+  // The first goal's slider, touched in the left part of the screen.
+  await p.evaluate(() => document.querySelector('#goals-list .progress-slider').scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(200);
+  const sl = await p.evaluate(() => {
+    const r = document.querySelector('#goals-list .progress-slider').getBoundingClientRect();
+    return { x: Math.round(r.left + r.width * 0.2), y: Math.round(r.top + r.height / 2) };
+  });
+  check('the slider sits in the swipe zone', sl.x < W * 0.4, true);
+  await swipe(cdp, p, [sl.x, sl.y], [sl.x + 150, sl.y]);
+  check('a swipe on a progress slider moves the slider, not the drawer', {
+    open: await drawerOpen(p),
+    moved: (await p.evaluate(() => window.DayByDayApp.getGoals()[0].progress)) > 20,
+  }, { open: false, moved: true });
+
+  // Opened by a direct click, as in the scroll-lock check above.
+  await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').click());
+  await p.waitForSelector('.row-menu-overlay', { timeout: 5000 });
+  await swipe(cdp, p, [24, 200], [220, 205]);
+  await swipe(cdp, p, [24, 200], [100, 205], { steps: 3, stepMs: 10 });
+  check('no swipe opens the drawer while the ⋯ menu is open', await drawerOpen(p), false);
+  await p.evaluate(() => document.querySelector('.row-menu-cancel').click());
+  await p.waitForSelector('.row-menu-overlay', { state: 'detached', timeout: 5000 });
+  await cdp.detach();
 
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });

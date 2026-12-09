@@ -149,3 +149,27 @@ export const getCategoryHours = (page, id) =>
     const c = (s.categories || []).find((x) => x.id === cid);
     return c ? c.totalHours || 0 : null;
   }, id);
+
+// A real finger drag. Playwright's touchscreen only taps, so the touch
+// sequence goes through CDP: touchStart, `steps` touchMoves `stepMs` apart,
+// an optional still `holdMs` (no flick), then touchEnd. `during` runs before
+// the finger lifts. Each event carries its own timestamp, so the swipe's
+// speed (a flick vs a slow drag) is what we say, not what CDP's round trips
+// make it on a loaded machine.
+export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 0, during } = {}) {
+  const at = (x, y) => [{ x: Math.round(x), y: Math.round(y) }];
+  let t = Date.now() / 1000;
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t });
+  await send('touchStart', at(x0, y0));
+  for (let k = 1; k <= steps; k++) {
+    t += stepMs / 1000;
+    await send('touchMove', at(x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps));
+    await p.waitForTimeout(stepMs);
+  }
+  t += (holdMs || 16) / 1000;
+  if (holdMs) await p.waitForTimeout(holdMs);
+  const seen = during ? await during() : undefined;
+  await send('touchEnd', []);
+  await p.waitForTimeout(450); // the drawer's 0.3s slide
+  return seen;
+}

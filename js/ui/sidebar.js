@@ -18,6 +18,7 @@ import { formatHours, hexToRgb } from '../core/format.js';
 import { getGrowthStage, GROWTH_STAGES } from '../core/growth.js';
 import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
+import { initSidebarSwipe } from './swipe.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -103,6 +104,14 @@ export function initSidebar() {
   if (ctx.sidebarCloseBtn) {
     ctx.sidebarCloseBtn.addEventListener('click', () => setSidebarOpen(false, { persist: false }));
   }
+  // Phones: swipe right to open, left to close (js/ui/swipe.js).
+  initSidebarSwipe({
+    sidebar: ctx.lifeSidebar,
+    scrim: ctx.sidebarScrim,
+    isOpen: () => !sidebarCollapsed,
+    setOpen: open => setSidebarOpen(open, { persist: false }),
+    isMobileLayout,
+  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     // Modals own Escape while they're up.

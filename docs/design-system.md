@@ -146,6 +146,15 @@ stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § dens
 
 **Text fields are 16px on touch screens** (one `!important` rule in style.css § PHONE & TOUCH). iPhone Safari zooms the whole page into any field smaller than that the moment it's tapped.
 
+**Swipe for the sidebar drawer** (`js/ui/swipe.js`). Phones only: the ≤800px layout and `(hover: none)`. Swipe right to open, left to close.
+
+- **Where:** a swipe-open may start anywhere in the **left 40%** of the screen. Not edge-only: iPhone Safari takes a swipe from the very left edge for "back" and a page can't stop it, so an edge swipe would fight the browser. A swipe-close starts anywhere on the open drawer or the scrim.
+- **Direction is decided after 10px.** If it's vertical (|dy| > |dx|), or the wrong way, the whole gesture is ignored, so page and drawer scrolling are untouched. All listeners are passive; nothing can delay a scroll.
+- **It follows the finger:** the drawer tracks with `translateX` and the scrim fades in proportionally (`.sidebar-swiping` turns the transition off meanwhile). On release it settles open past **35%** of its width, or on a **flick** (over 0.5 px/ms, measured over the last 100ms, so a finger that stopped before lifting isn't a flick); otherwise it snaps back. A flick the other way cancels even past 35%.
+- **Never starts on:** range sliders (`.progress-slider`, any `input`), text fields, selects, contenteditable, drag handles, the drawer's draggable backlog rows, anything that scrolls sideways, anything in a `.modal-overlay` (the ⋯ sheet, focus mode), or while any modal is open.
+- **During the tour** it only opens, and only on the step that highlights `#sidebar-fab`; it never closes the drawer, so a stray swipe can't send the life-area steps back to "open it".
+- **Reduced motion:** no tracking; the swipe is judged on release and the drawer opens or closes.
+
 **A full-screen overlay with text fields must fit above the keyboard.** iOS doesn't shrink `position: fixed` elements when the keyboard opens, so their lower part hides behind it. Call `fitToVisibleViewport(overlay)` (`js/ui/keyboard-fit.js`): it sizes the overlay to `window.visualViewport` and scrolls the focused field into view. The overlay must be its own scroll area (`overflow-y: auto`; the base `.modal-overlay` is `overflow: hidden`), and anything pinned inside it with `position: fixed` breaks if an ancestor keeps a `transform`. Focus mode is the one user today.
 
 ## Modals

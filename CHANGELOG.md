@@ -11,6 +11,10 @@ major.minor.patch: minor for features, patch for fixes only. Earlier history: `g
 - "What's new": a card once per release for existing users, and the full list in Settings → About.
   `js/core/releases.js` is now the single source of the app version. New key `daybyday_last_seen_version`.
 - `npm run release:draft` and `npm run check:releases`.
+- Swipe to open/close the phone sidebar drawer (`js/ui/swipe.js`): starts anywhere in the left 40% (iPhone Safari owns
+  the edge swipe), follows the finger, settles past 35% or on a flick; ignores vertical moves, sliders, fields,
+  modals and the tour's other steps. The tour's sidebar step mentions it. The closed drawer now slides out on × and
+  scrim taps too (its `visibility: hidden` waits for the slide).
 
 ### Changed
 - One type scale: 43 font sizes down to four variables (`--fs-label/small/body/title`), on desktop too, guarded by

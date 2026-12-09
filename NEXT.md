@@ -12,14 +12,11 @@
 - **Releases are batched (maintainer, 2026-12-09):** features merge into `develop` one by one; `develop → main` only
   when the maintainer says. Live on main: the first-run tour (#28). On develop, not yet released: type scale + phone
   density (#30).
-- **`feature/whats-new` (uncommitted, 2026-12-09):** release notes for existing users. `js/core/releases.js` holds the
-  notes and is now the app's version source (0.10.0; package.json must match, `npm run check:releases`). An inline
-  card shows the newest notes once per release (new key `daybyday_last_seen_version`); Settings → What's new lists
-  all. New visitors never see it (the tour marks the notes seen). `npm run release:draft` drafts from feat/fix
-  commits; CHANGELOG.md is the developer record. Process: docs/dev-workflow.md § Releasing. New suite
-  `test-whats-new.mjs` (port 8320). `.gitignore` now ignores `.claude/settings.local.json` and `.claude/worktrees/`.
-- **Swipe to open the phone sidebar:** being built in parallel by an agent in a git worktree (2026-12-09); it hands
-  back a patch to apply on its own branch, `feature/swipe-sidebar`. When it merges, add a line to the 0.10.0 notes.
+- **What's new merged (#31, 2026-12-09):** release notes for existing users, in `js/core/releases.js` (also the app's
+  version source, 0.10.0). Every user-visible change adds its line there in the same change (CLAUDE.md rule).
+- **`feature/swipe-sidebar` (uncommitted, 2026-12-09):** swipe right to open the phone drawer, left to close
+  (`js/ui/swipe.js`). Built by an agent in a worktree, rebased onto develop after #31. Behaviour change: × and scrim
+  closes now slide out instead of vanishing.
 - Lessons: a test acting inside a short app timer must verify it did (#29); same for measuring an animating layout
   (focus tools check in test-backlog.mjs now waits for it to settle, 2026-12-09). Playwright's full-page screenshot drops
   touch emulation; use a tall phone viewport (test-results/density-audit.mjs, `VH=3100`).
@@ -29,8 +26,9 @@
 
 ## Next up (agreed plan)
 
-1. **What's new** → PR into develop. **Swipe gesture** → its own branch and PR.
-2. **Release 0.10.0 when the maintainer says:** finish the notes (date, swipe line), tag `v0.10.0` after the merge.
+1. **Swipe gesture** → PR into develop.
+2. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0` after
+   the merge.
 3. **Small follow-ups:** tour step for Backlog → Top 5; a suite case for the desktop tour with the sidebar starting
    collapsed; the undo-delete `_carryover` bug.
 4. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).

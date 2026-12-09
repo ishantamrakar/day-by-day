@@ -10,7 +10,7 @@
 //
 // Unlike every other suite, these pages are NOT marked onboarded
 // (harness.markOnboarded): a fresh browser is exactly the case under test.
-import { runSuite } from './harness.mjs';
+import { runSuite, swipe } from './harness.mjs';
 import { APP_VERSION } from '../js/core/releases.js';
 import { devices } from 'playwright';
 
@@ -137,17 +137,29 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await p.tap('.tour-next');
   await at('then 5 to Avoid', '5 to Avoid');
   check('…pre-filled with examples', await p.evaluate(() => document.querySelectorAll('#distractions-list > *').length >= 3), true);
-  for (const t of ['Today\'s journal', 'Your life areas']) {
-    await p.tap('.tour-next');
-    await at(`then ${t}`, t);
-  }
-  await p.tap('#sidebar-fab');
-  await at('opening the sidebar moves on, to what a life area is', 'What\'s a life area?');
+  // Swipes (js/ui/swipe.js) go through the tour's blockers: the listener is
+  // on the document, so only the step that asks for the sidebar may use one.
+  const cdp = await context.newCDPSession(p);
+  const drawerOpen = () => p.evaluate(() => !!document.querySelector('#main-content.sidebar-open'));
+  await p.tap('.tour-next');
+  await at('then Today\'s journal', 'Today\'s journal');
+  await swipe(cdp, p, [30, 300], [220, 305]);
+  check('a swipe on another step doesn\'t open the sidebar', { open: await drawerOpen(), step: await stepTitle() },
+    { open: false, step: 'Today\'s journal' });
+  await p.tap('.tour-next');
+  await at('then Your life areas', 'Your life areas');
+  check('…which mentions the swipe on a phone', await p.evaluate(() =>
+    document.querySelector('.tour-card-text')?.textContent.includes('swipe right')), true);
+  await swipe(cdp, p, [30, 300], [220, 305]); // over the blockers
+  await at('swiping the sidebar open moves on, to what a life area is', 'What\'s a life area?');
   const targetIs = (sel) => p.evaluate((q) => !!document.querySelector('.tour-target')?.matches(q), sel);
   await p.touchscreen.tap(380, 400); // the dimmed page to the right of the drawer
   await p.waitForTimeout(400);
-  check('…and a tap beside the sidebar doesn\'t close it', await p.evaluate(() =>
-    !!document.querySelector('#main-content.sidebar-open')), true);
+  check('…and a tap beside the sidebar doesn\'t close it', await drawerOpen(), true);
+  await swipe(cdp, p, [250, 400], [30, 405]);
+  check('…nor a swipe left: the tour stays on the step', { open: await drawerOpen(), step: await stepTitle() },
+    { open: true, step: 'What\'s a life area?' });
+  await cdp.detach();
   // Each part of a focus card, then the resting areas, then + New area,
   // each with its own Next and its own highlight.
   for (const [t, sel] of [

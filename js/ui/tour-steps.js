@@ -302,7 +302,7 @@ function steps(ctx) {
       target: () => firstVisible('#sidebar-fab', '#sidebar-expand-btn'),
       onEnter: () => { if (!touchUI()) ctx.closeSidebar(); },
       text: () => (touchUI()
-        ? 'Your life areas live in the sidebar. Tap this button to open it.'
+        ? 'Your life areas live in the sidebar. Tap this button, or swipe right, to open it.'
         : 'Your life areas live in the sidebar. Click this button to open it.'),
       advance: sidebarOpen,
     },

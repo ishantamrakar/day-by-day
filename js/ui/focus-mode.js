@@ -34,7 +34,8 @@ const storageRemove = (k) => _ctx.storageRemove(k);
 const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';
 
 
-const FOCUS_WISDOM = [
+// Exported for test-backlog.mjs, which checks the tools column fits with each.
+export const FOCUS_WISDOM = [
   "The anxiety of not starting is always worse than the discomfort of doing the work.",
   "Distraction isn't random — it's your mind flinching away from the discomfort of real work. Lean in.",
   "You don't need to feel ready. The leap is what creates the readiness.",
@@ -849,7 +850,9 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     rightTitle.textContent = 'Focus tools';
 
     const wisdomCard = document.createElement('div');
-    wisdomCard.className = 'focus-tool-card';
+    // Icon beside the quote, not above it: the whole tools column has to fit
+    // in 640px with the longest quote (three lines at 1400px wide).
+    wisdomCard.className = 'focus-tool-card focus-wisdom-card';
     const wisdomIcon = document.createElement('span');
     wisdomIcon.className = 'focus-tool-icon';
     wisdomIcon.textContent = '💡';
@@ -896,7 +899,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         }, 4000);
       }
     });
-    breatheTitle.prepend(breatheIcon); // icon beside the title: tiles are short
+    breatheTitle.prepend(breatheIcon); // icon beside the title, as on every tool card
     breatheCard.append(breatheTitle, breatheDesc, breatheBtn);
 
     const groundCard = document.createElement('div');
@@ -948,7 +951,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         parkResetTimer = setTimeout(() => { parkText.textContent = PARK_HINT; }, 5000);
       }, theme);
     });
-    parkCard.append(parkIcon, parkTitle, parkText, parkBtn);
+    parkTitle.prepend(parkIcon);
+    parkCard.append(parkTitle, parkText, parkBtn);
 
     // Working on more than this task? Pick the others now and the session's
     // time is split between them at the end (the exit screen asks how much).
@@ -982,7 +986,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       shareCard.insertBefore(shareChips, shareBtn);
       shareBtn.textContent = 'Done';
     });
-    shareCard.append(shareIcon, shareTitle, shareText, shareBtn);
+    shareTitle.prepend(shareIcon);
+    shareCard.append(shareTitle, shareText, shareBtn);
 
     rightCol.append(rightTitle, wisdomCard, tilePair, shareCard, parkCard);
 

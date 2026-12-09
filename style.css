@@ -3228,6 +3228,18 @@ footer {
     from { opacity: 0; }
     to   { opacity: 1; }
   }
+}
+
+/* Reduced motion: the drawer appears and goes at once, no slide or fade
+   (swipe.js already judges a swipe on release, without tracking). */
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
+  .life-sidebar,
+  .life-sidebar.collapsed,
+  .sidebar-scrim.sidebar-scrim-settle { transition: none; }
+  .sidebar-scrim:not([hidden]) { animation: none; }
+}
+
+@media (max-width: 800px) {
 
   /* The × inside the panel is the drawer's close affordance on mobile
      (hidden at desktop widths, where the rail hamburger does the job). */
@@ -5315,7 +5327,12 @@ footer {
   gap: 12px;
 }
 .focus-tool-card--tile { padding: 12px 14px; gap: 4px; }
-.focus-tool-card--tile .focus-tool-icon { font-size: var(--fs-body); margin-right: 6px; vertical-align: -1px; }
+/* Each tool's icon sits beside its title, and the quote's beside the quote,
+   never on a line of its own: the column must fit 640px with any of the
+   seven quotes (test-backlog.mjs checks it). */
+.focus-tool-label > .focus-tool-icon { font-size: var(--fs-body); margin-right: 6px; vertical-align: -1px; }
+.focus-wisdom-card { flex-direction: row; align-items: flex-start; gap: 10px; }
+.focus-wisdom-card > .focus-tool-icon { font-size: var(--fs-body); line-height: 1.55; }
 
 .focus-tool-icon {
   font-size: var(--fs-title);

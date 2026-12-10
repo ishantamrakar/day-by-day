@@ -316,6 +316,30 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
   check('a deleted task is not resurrected into the backlog',
     (await storedBacklog(page)).map((b) => b.name), ['Morning run', 'Stretch', 'Call mum']);
 
+  // Undo puts the leftover back too, in its place (2026-12-10; before, undo
+  // restored the goal but not its leftover). Not reachable by a user today:
+  // leftovers are pending only while the day modal is open, and the page
+  // ignores Cmd+Z then. So the modal is taken off the page here, with the
+  // leftovers still pending, to drive the real delete and undo.
+  console.log('  — undo a delete while carryover is pending');
+  await seed(page, { date: yesterday, goals: PREV_GOALS });
+  const pendingBefore = (await appState(page))._carryover.map((g) => g.name);
+  await page.evaluate(() => document.querySelectorAll('.day-modal-overlay').forEach((o) => o.remove()));
+  await page.evaluate(() => {
+    const input = document.getElementById('goal-input');
+    input.value = 'Write the report';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll('#goals-list .task-item')]
+      .find((r) => r.textContent.includes('Write the report'));
+    row.querySelector('.task-delete').click();
+  });
+  check('(delete scrubbed the leftover)', (await appState(page))._carryover.map((g) => g.name).includes('Write the report'), false);
+  await page.keyboard.press('Control+z');
+  check('undoing the delete puts its leftover back, in its place',
+    (await appState(page))._carryover.map((g) => g.name), pendingBefore);
+
   // One delete scrubs one leftover: two tasks that share a name are two
   // tasks, and deleting today's copy of one must not wipe the other.
   console.log('  — delete with two same-named leftovers');

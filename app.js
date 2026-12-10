@@ -537,15 +537,22 @@ if (tab.active) (function () {
     // on earlier days and stay); undo re-adds exactly what was taken.
     const catId = (goal && goal.category) || 'general';
     const hoursDelta = goal ? accumulateCategoryHours(catId, -(goal.hours || 0)) : 0;
-    undoStack.push({ type: 'goal', item: goal, index, catId, hoursDelta });
+    const entry = { type: 'goal', item: goal, index, catId, hoursDelta };
+    undoStack.push(entry);
     state.goals.splice(index, 1);
-    // Also remove from _carryover (built at day-rollover, not updated on subsequent deletes)
+    // Also remove from _carryover (built at day-rollover, not updated on
+    // subsequent deletes). What's taken is kept on the undo entry, so undo
+    // brings the leftover back too (it once didn't: roadmap.md, 2026-11).
     if (state._carryover && goal) {
-      state._carryover = CoreCarryover.withoutOneGoalNamed(state._carryover, goal.name);
+      const r = CoreCarryover.takeOneGoalNamed(state._carryover, goal.name);
+      state._carryover = r.list;
+      entry.carryoverTaken = r.taken;
     }
     // Also remove from _prevDayForModal so the summary modal doesn't show it
     if (_prevDayForModal && _prevDayForModal.goals && goal) {
-      _prevDayForModal.goals = CoreCarryover.withoutOneGoalNamed(_prevDayForModal.goals, goal.name);
+      const r = CoreCarryover.takeOneGoalNamed(_prevDayForModal.goals, goal.name);
+      _prevDayForModal.goals = r.list;
+      entry.prevDayTaken = r.taken;
     }
     saveState();
     render();
@@ -946,11 +953,17 @@ if (tab.active) (function () {
   function undoLast() {
     if (!undoStack.length) return;
     dismissUndoToast();
-    const { type, item, index, catId, hoursDelta, backlogItem, returns } = undoStack.pop();
+    const { type, item, index, catId, hoursDelta, backlogItem, returns, carryoverTaken, prevDayTaken } = undoStack.pop();
     // Deletes that took hours out of an area total record what they took.
     if (hoursDelta) accumulateCategoryHours(catId, -hoursDelta);
     if (type === 'goal') {
       state.goals.splice(Math.min(index, state.goals.length), 0, item);
+      // Its leftover too, but only while the day modal is still unanswered:
+      // once answered, _carryover is gone and there's nothing to restore into.
+      if (carryoverTaken && state._carryover) state._carryover = CoreCarryover.putBack(state._carryover, carryoverTaken);
+      if (prevDayTaken && _prevDayForModal && _prevDayForModal.goals) {
+        _prevDayForModal.goals = CoreCarryover.putBack(_prevDayForModal.goals, prevDayTaken);
+      }
       saveState(); render();
     } else if (type === 'distraction') {
       state.distractions.splice(Math.min(index, state.distractions.length), 0, item);

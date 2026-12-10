@@ -14,8 +14,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - Distraction hours count toward the life area's `totalHours`. **Decision:** intended; documented in features.md § Life Areas.
 
 *UX*
-- **Escape doesn't close the time-ring modal** (a task's Focus / Add time). It closes with its ✕ or a click outside; the other modals close on Escape. Nothing is lost (staged time is discarded either way), but keyboard users expect it. Found 2026-12-09 by test-hours.mjs, whose "dismiss" check pressed Escape and passed with the modal still open; it now uses the ✕.
-- **Undoing a goal delete doesn't restore its `_carryover` entry.** The delete scrubs one same-named leftover; Cmd+Z brings the goal back but not the leftover. Harmless today (the restored goal is in Top 5, and rescue skips names already there), but the two are no longer symmetric. Found 2026-11.
 
 *Code consistency (not bugs)*
 - `makeEditable` reaches modules two ways: `js/ui/tasks.js` and `js/ui/done-today.js` import it directly, while Backlog and Journal get it through `configure()`. Pick one.
@@ -34,6 +32,12 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 **Fixed (2026-11, defensive):** if Top 5 were full by the time the add-goal modal was confirmed, the task was silently dropped. Not reachable today (the add row hides at five goals and the page behind a modal is inert), but the guard now follows the quick-add modal's rule: the task goes to the backlog, and the Top 5 card gives the same shake as a drop onto a full Top 5. Guarded in `scripts/test-backlog.mjs`.
 
 **Fixed (2026-11):** demoting a goal to the backlog couldn't be undone. Cmd+Z now puts it back in its old Top 5 position, for both the row's Backlog button and a drag onto the backlog card. Also drops a redundant `renderSidebar()` after `render()` on both paths. Guarded in `scripts/test-backlog.mjs`.
+
+**Fixed (2026-12-10):** Escape now closes the time-ring modal (a task's Focus / Add time), as it does every other modal. Found by test-hours.mjs, whose Escape "dismiss" check had passed with the modal still open. Fixing it showed the hours box in that modal ignored Escape and stayed open after Enter: the shared editor (`makeInlineHoursEditor`, js/ui/time-ring.js) now ends an edit exactly once and removes the box itself. Guarded in `scripts/test-hours.mjs`.
+
+**Fixed (2026-12-10):** typing could jump fields in a new window. Each one focused its first field on a short timer, which on a busy device could fire after you'd tapped another field and take focus back: a quick win's hours landed in its name. `focusFirstField` (js/ui/modals.js) only focuses if focus isn't already inside the window. Found as a test-hours.mjs flake seen once on CI and once locally; reproduced by firing the timer mid-typing.
+
+**Fixed (2026-12-10):** undoing a goal delete restores the `_carryover` entry the delete scrubbed, in its place (`takeOneGoalNamed` / `putBack` in js/core/carryover.js). Not reachable by a user yet (leftovers are pending only while the day modal is open, and the page ignores Cmd+Z then), but delete and undo are exact opposites again. Guarded in `scripts/test-day-logic.mjs`.
 
 **Removed (2026-11):** the legacy carryover banner. It wasn't unreachable after all: with the tab open past midnight the new day (and its `_carryover`) is saved at once, and a reload before answering the modal showed the banner instead. Simply deleting it would have left leftovers pending unseen, to be dropped at the next rollover. Per the maintainer's decision, boot now reopens the day-transition modal in that case (`settlePendingCarryover()`), so the modal is the only carryover flow. Guarded in `scripts/test-day-logic.mjs`.
 
@@ -68,8 +72,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
   recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
   by default; (4) a screenshot check of every screen in both modes.
 
-- **Tour: promoting from the backlog.** Show how to bring a backlog task into Top 5 when there's room (deferred by the
-  maintainer, 2026-12-07). The engine supports it; it needs a free Top 5 slot at that point in the tour.
 - **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first
   focus session or first backlog promote.
 

@@ -16,11 +16,18 @@
 - **Deterministic tests: done** (#35–#41, 2026-12-10). No fixed waits; `check:test-waits` keeps them out. A full run:
   ~45s locally, ~105s in the CI image. One unexplained flake seen once in the hours suite (two hour checks read 0);
   if it shows on CI, its full output says which check. Escape not closing the time-ring modal: roadmap.md.
-- **`feature/tour-backlog-promote` (2026-12-10, uncommitted):** the tour fills Top 5 one short of full, then "Bring one
-  up" promotes "Plan the weekend" from the backlog (phone: ⋯ → Move to Top 5; desktop: Promote, card beside the row so
-  the name shows) and "Full again" explains the limit. Timed examples moved first so the sidebar's today bars still
-  have time. Commit convention written down (dev-workflow.md § Commit messages, CLAUDE.md) and checked in CI
-  (`scripts/check-commits.mjs`, on the PR's own commits).
+- **Merged: `feature/tour-backlog-promote` (#42):** the tour's "Bring one up" and "Full again" steps; the commit
+  convention (dev-workflow.md § Commit messages) checked in CI.
+- **Maintainer's call (2026-12-10): hold 0.10.0 and add four features first**, one branch each, in order: small fixes →
+  later tour hints → dark mode step 1 (colours into variables, no visible change) → weekly view. User-visible lines
+  go into 0.10.0's notes, already at 6 lines: merge, don't add.
+- **`fix/small-fixes` (2026-12-10, uncommitted):** Escape closes the time-ring modal (not from a text field). That
+  exposed the modal's hours box ignoring Escape and staying open after Enter; the shared `makeInlineHoursEditor`
+  now ends an edit once and removes the box itself (rows, modal, Done Today). Undoing a goal delete restores its
+  `_carryover` entry (not user-reachable yet). Both guarded and mutation-checked; roadmap.md updated.
+  Also solved the hours flake (seen on CI and locally): a window's delayed first-field focus fired late under
+  load and stole focus mid-typing, so a quick win's hours went into its name. `focusFirstField` (modals.js) now
+  focuses only if focus isn't already in the window. Reproduced on demand by firing it mid-typing.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -37,9 +44,13 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/tour-backlog-promote`, PR into develop.** Its CI run is the first with the commit check.
-2. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
-3. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Commit `fix/small-fixes`, PR into develop.**
+2. **Later tour hints:** single-step `runSteps()` tips on first use (first focus session, first backlog promote).
+3. **Dark mode step 1:** every colour into named variables, no visible change (screenshot-compared), plus a guard
+   against new raw colours (roadmap.md § Backlog).
+4. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
+5. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

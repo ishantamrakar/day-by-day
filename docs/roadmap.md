@@ -14,6 +14,7 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - Distraction hours count toward the life area's `totalHours`. **Decision:** intended; documented in features.md § Life Areas.
 
 *UX*
+- **Escape doesn't close the time-ring modal** (a task's Focus / Add time). It closes with its ✕ or a click outside; the other modals close on Escape. Nothing is lost (staged time is discarded either way), but keyboard users expect it. Found 2026-12-09 by test-hours.mjs, whose "dismiss" check pressed Escape and passed with the modal still open; it now uses the ✕.
 - **Undoing a goal delete doesn't restore its `_carryover` entry.** The delete scrubs one same-named leftover; Cmd+Z brings the goal back but not the leftover. Harmless today (the restored goal is in Top 5, and rescue skips names already there), but the two are no longer symmetric. Found 2026-11.
 
 *Code consistency (not bugs)*

@@ -67,7 +67,8 @@ export function isMobileLayout() {
 }
 
 // Single path for every way the sidebar opens or closes, so the drawer's
-// scrim, the FAB's state, and the growth toast can never drift apart.
+// scrim, the dock's Areas button (phones), and the growth toast can never
+// drift apart.
 // `persist: false` for mobile drawer toggles — a drawer opened on a phone
 // shouldn't decide how the sidebar sits next time on a desktop.
 export function setSidebarOpen(open, { persist = true } = {}) {
@@ -75,7 +76,7 @@ export function setSidebarOpen(open, { persist = true } = {}) {
   ctx.lifeSidebar.classList.toggle('collapsed', sidebarCollapsed);
   document.getElementById('main-content').classList.toggle('sidebar-open', open);
   if (ctx.sidebarScrim) ctx.sidebarScrim.hidden = !(open && isMobileLayout());
-  if (ctx.sidebarFab) ctx.sidebarFab.setAttribute('aria-expanded', String(open));
+  if (ctx.dockAreasBtn) ctx.dockAreasBtn.setAttribute('aria-expanded', String(open));
   if (persist) ctx.storageSet(SIDEBAR_KEY, open ? 'open' : 'collapsed');
   // Opening is what surfaces a pending growth toast; closing must clear it.
   renderSidebar();
@@ -95,8 +96,8 @@ export function initSidebar() {
   }
 
   // ── Mobile drawer ──
-  if (ctx.sidebarFab) {
-    ctx.sidebarFab.addEventListener('click', () => setSidebarOpen(true, { persist: false }));
+  if (ctx.dockAreasBtn) {
+    ctx.dockAreasBtn.addEventListener('click', () => setSidebarOpen(true, { persist: false }));
   }
   if (ctx.sidebarScrim) {
     ctx.sidebarScrim.addEventListener('click', () => setSidebarOpen(false, { persist: false }));

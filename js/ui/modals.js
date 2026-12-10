@@ -866,7 +866,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   const taskInput = document.createElement('input');
   taskInput.type = 'text';
   taskInput.className = 'quick-add-input';
-  taskInput.placeholder = 'What do you want to work on?';
+  taskInput.placeholder = initial.placeholder || 'What do you want to work on?';
   taskInput.maxLength = 100;
   taskInput.value = initial.name || '';
   inputRow.appendChild(taskInput);
@@ -903,7 +903,9 @@ export function openTaskDetailModal(initial, onConfirm) {
       closeModal();
       openNewCategoryModal(newId => {
         // Re-open this modal with the new category selected
-        openTaskDetailModal({ name: taskInput.value, category: newId, repeatable: toggleInput.checked, title: initial.title, theme }, onConfirm);
+        // Every option carried over (title, theme, placeholder…), so the
+        // window comes back as it was, only with the new area chosen.
+        openTaskDetailModal({ ...initial, name: taskInput.value, category: newId, repeatable: toggleInput.checked }, onConfirm);
       });
     });
     catGrid.appendChild(newChip);
@@ -938,7 +940,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   cancelBtn.addEventListener('click', closeModal);
   const addBtn = document.createElement('button');
   addBtn.className = 'btn btn-primary';
-  addBtn.textContent = 'Add Task';
+  addBtn.textContent = initial.confirmLabel || 'Add Task';
   addBtn.addEventListener('click', () => {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
@@ -952,7 +954,10 @@ export function openTaskDetailModal(initial, onConfirm) {
     if (e.key === 'Escape') closeModal();
   });
 
-  modal.append(header, inputRow, catSection, repeatRow, actions);
+  // `hideRepeatable`: for things that never carry forward (a distraction).
+  modal.append(header, inputRow, catSection);
+  if (!initial.hideRepeatable) modal.append(repeatRow);
+  modal.append(actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 

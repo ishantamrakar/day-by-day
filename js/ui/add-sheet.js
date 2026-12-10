@@ -1,0 +1,248 @@
+// UI: the dock's + (rail on desktop, bottom bar on phones). One button that
+// opens a small sheet: add a Task, a Done, a Distraction, a Backlog task, a
+// Win or a Lesson, from anywhere.
+//
+// DOM. Not portable.
+//
+// Each choice opens the flow its card already uses (maintainer, 2026-12-10:
+// reuse, don't rebuild): the task window for Top 5, Backlog and 5 to Avoid,
+// "Log completed task" for Done. Wins and lessons have no window of their
+// own (the card's field is the whole flow), so they get a one-field window
+// here, saved through the journal's own add functions.
+//
+// From History, a choice first switches to Today: everything here is added
+// to today, and the window then opens over the card it lands in, so you see
+// it arrive. Back returns to History. (History is read-only by design: it's
+// for looking back, not for adding.)
+//
+// The sheet and the journal window follow the modal rules
+// (docs/design-system.md § Modals): `modal-overlay` + their own class,
+// appended to body, closed by removal. Layout: style.css § Dock.
+
+let _ctx = null;
+const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
+
+// ctx: {
+//   openAddGoal(), openLogDone(), openAddDistraction(), openAddBacklog(),
+//   addWin(text), addLesson(text),
+//   isTop5Full(), isAvoidFull(),
+//   currentView(), showView(view),
+// }
+export function configure(c) {
+  _ctx = c;
+  document.querySelectorAll('[data-add-sheet]').forEach(btn => {
+    btn.addEventListener('click', () => openAddSheet(btn));
+  });
+}
+
+// Icons are the cards' own chips where there is one (🎯 ✅ 🚫 🗂️), so each
+// choice maps onto the card it lands in; tiles wear that card's tint (style.css
+// § DOCK). Hints stay one short line: two columns leave little room.
+const ITEMS = [
+  {
+    id: 'task', label: 'Task', icon: '🎯', card: '#goals-section',
+    hint: () => (ctx.isTop5Full() ? 'Top 5 is full: it goes to the backlog' : 'For today\'s Top 5'),
+    run: () => ctx.openAddGoal(),
+  },
+  {
+    id: 'done', label: 'Done', icon: '✅', card: '#done-section',
+    hint: () => 'Already finished today',
+    run: () => ctx.openLogDone(),
+  },
+  {
+    id: 'distraction', label: 'Distraction', icon: '🚫', card: '#distractions-section',
+    hint: () => (ctx.isAvoidFull() ? '5 to Avoid is full today' : 'To keep off your plate'),
+    disabled: () => ctx.isAvoidFull(),
+    run: () => ctx.openAddDistraction(),
+  },
+  {
+    id: 'backlog', label: 'Backlog', icon: '🗂️', card: '#backlog-section',
+    hint: () => 'For another day',
+    run: () => ctx.openAddBacklog(),
+  },
+  {
+    id: 'win', label: 'Win', icon: '✨', card: '#journal-section',
+    hint: () => 'What went well',
+    run: () => openJournalEntry('win'),
+  },
+  {
+    id: 'lesson', label: 'Lesson', icon: '💡', card: '#journal-section',
+    hint: () => 'What to do differently',
+    run: () => openJournalEntry('lesson'),
+  },
+];
+
+const CLOSE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+
+export function openAddSheet(anchor) {
+  document.querySelectorAll('.add-sheet-overlay').forEach(el => el.remove());
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay add-sheet-overlay';
+
+  const sheet = document.createElement('div');
+  sheet.className = 'add-sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-labelledby', 'add-sheet-title');
+
+  const header = document.createElement('div');
+  header.className = 'add-sheet-header';
+  const title = document.createElement('h2');
+  title.className = 'add-sheet-title';
+  title.id = 'add-sheet-title';
+  title.textContent = 'Add to today';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'cat-modal-close';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.innerHTML = CLOSE_ICON;
+  header.append(title, closeBtn);
+
+  let restoreFocus = true;
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey, true);
+    if (restoreFocus && anchor && anchor.isConnected) anchor.focus({ preventScroll: true });
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  closeBtn.addEventListener('click', close);
+
+  const grid = document.createElement('div');
+  grid.className = 'add-sheet-grid';
+  ITEMS.forEach(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `add-sheet-item add-sheet-item--${item.id}`;
+    b.dataset.add = item.id;
+    b.disabled = item.disabled ? item.disabled() : false;
+    const icon = document.createElement('span');
+    icon.className = 'add-sheet-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = item.icon;
+    const label = document.createElement('span');
+    label.className = 'add-sheet-label';
+    label.textContent = item.label;
+    const hint = document.createElement('span');
+    hint.className = 'add-sheet-hint';
+    hint.textContent = item.hint();
+    b.append(icon, label, hint);
+    b.addEventListener('click', () => {
+      // The chosen flow takes focus; don't pull it back to the +.
+      restoreFocus = false;
+      close();
+      // After the modal observer in app.js has seen the sheet go and let the
+      // page scroll again (its callback is a microtask queued by the
+      // removal, so it runs before this one). Scrolling while the page is
+      // still pinned does nothing, and the next window would pin it where
+      // it was.
+      queueMicrotask(() => {
+        if (ctx.currentView() !== 'today') ctx.showView('today');
+        revealCard(item.card);
+        item.run();
+      });
+    });
+    grid.appendChild(b);
+  });
+
+  sheet.append(header, grid);
+  overlay.appendChild(sheet);
+  // Tapping the dimmed page closes; taps inside the sheet don't.
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  document.body.appendChild(overlay);
+  placeBeside(sheet, anchor);
+  const first = grid.querySelector('button:not(:disabled)');
+  if (first) first.focus({ preventScroll: true });
+}
+
+// Desktop: the sheet floats beside the rail, level with the + that opened
+// it. Phones: CSS makes it a bottom sheet and ignores `top`.
+function placeBeside(sheet, anchor) {
+  if (!anchor) return;
+  const r = anchor.getBoundingClientRect();
+  const h = sheet.offsetHeight;
+  const top = Math.max(12, Math.min(r.top - 8, window.innerHeight - h - 12));
+  sheet.style.setProperty('--add-sheet-top', `${Math.round(top)}px`);
+}
+
+// Brings the card the new item lands in into view (without animation: the
+// page is about to be pinned behind the window that opens next, and a
+// smooth scroll would be cut off midway). A card already on screen stays put.
+function revealCard(sel) {
+  const card = document.querySelector(sel);
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const bar = document.getElementById('dock-bar');
+  const bottom = window.innerHeight - (bar && bar.getClientRects().length ? bar.offsetHeight : 0);
+  if (r.top >= 0 && r.top < bottom - 120) return;
+  window.scrollTo(0, Math.max(0, window.scrollY + r.top - 24));
+}
+
+// A one-field window for a win or a lesson, in the task window's look.
+function openJournalEntry(kind) {
+  const isWin = kind === 'win';
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay quick-add-modal-overlay journal-entry-overlay';
+  const modal = document.createElement('div');
+  modal.className = 'quick-add-modal journal-entry-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+
+  const header = document.createElement('div');
+  header.className = 'quick-add-header';
+  const title = document.createElement('div');
+  title.className = 'quick-add-title';
+  title.textContent = isWin ? 'A win from today' : 'A lesson from today';
+  modal.setAttribute('aria-label', title.textContent);
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'cat-modal-close';
+  closeBtn.style.marginLeft = 'auto';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.innerHTML = CLOSE_ICON;
+  header.append(title, closeBtn);
+
+  const inputRow = document.createElement('div');
+  inputRow.className = 'quick-add-input-row';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'quick-add-input';
+  // The card's own placeholders, so both ways in ask the same question.
+  input.placeholder = isWin ? 'What went well today?' : 'What would you do differently?';
+  input.maxLength = 200;
+  inputRow.appendChild(input);
+
+  const actions = document.createElement('div');
+  actions.className = 'cat-modal-actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn btn-ghost';
+  cancel.textContent = 'Cancel';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'btn btn-primary';
+  save.textContent = isWin ? 'Add win' : 'Add lesson';
+  actions.append(cancel, save);
+
+  const close = () => overlay.remove();
+  const confirm = () => {
+    const text = input.value.trim();
+    if (!text) { input.focus({ preventScroll: true }); return; }
+    close();
+    if (isWin) ctx.addWin(text); else ctx.addLesson(text);
+  };
+  closeBtn.addEventListener('click', close);
+  cancel.addEventListener('click', close);
+  save.addEventListener('click', confirm);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); confirm(); }
+    if (e.key === 'Escape') close();
+  });
+  overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
+
+  modal.append(header, inputRow, actions);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+  input.focus({ preventScroll: true });
+}

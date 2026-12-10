@@ -22,6 +22,16 @@
     <!-- Life Areas Sidebar -->
     <aside id="life-sidebar" class="life-sidebar">
       <div class="sidebar-rail">
+        <!-- The dock (desktop): where you are, and + to add anything.
+             Phones get the same items in #dock-bar below. -->
+        <div class="dock-group" id="dock-rail-group">
+          <nav class="dock-rail" aria-label="Dock">
+            <button type="button" class="dock-btn" data-view-link="today" title="Today" aria-label="Today"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg></button>
+            <button type="button" class="dock-btn" data-view-link="history" title="History" aria-label="History"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.6" y="5" width="16.8" height="15.4" rx="3"/><path d="M3.6 10h16.8M8.2 3v4M15.8 3v4"/></svg></button>
+          </nav>
+          <button type="button" class="dock-btn dock-add-btn" data-add-sheet title="Add" aria-label="Add" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <span class="dock-divider" aria-hidden="true"></span>
         <button id="sidebar-expand-btn" class="sidebar-expand-btn" title="Expand Life Areas">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg>
         </button>
@@ -48,12 +58,16 @@
       </div>
     </aside>
 
-    <!-- Mobile-only: scrim behind the sidebar drawer, and the button that
-         opens it. Both are display:none above the mobile breakpoint. -->
+    <!-- Mobile-only: scrim behind the sidebar drawer, and the dock bar along
+         the bottom (Today, History, +, Areas). Both are display:none above
+         the mobile breakpoint, where the rail is the dock. -->
     <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
-    <button id="sidebar-fab" class="sidebar-fab" aria-label="Open life areas" aria-expanded="false" aria-controls="life-sidebar">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg>
-    </button>
+    <nav id="dock-bar" class="dock-bar" aria-label="Dock bar">
+      <button type="button" class="dock-bar-btn" data-view-link="today"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg><span class="dock-bar-label">Today</span></button>
+      <button type="button" class="dock-bar-btn" data-view-link="history"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.6" y="5" width="16.8" height="15.4" rx="3"/><path d="M3.6 10h16.8M8.2 3v4M15.8 3v4"/></svg><span class="dock-bar-label">History</span></button>
+      <button type="button" class="dock-bar-btn dock-bar-add" data-add-sheet aria-haspopup="dialog"><span class="dock-bar-add-disc"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="dock-bar-label">Add</span></button>
+      <button type="button" id="dock-areas-btn" class="dock-bar-btn" aria-label="Life areas" aria-expanded="false" aria-controls="life-sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8.5"/><path d="M12 12.5c0-4.4 3-7.5 8-7.5 0 4.4-3 7.5-8 7.5z"/><path d="M12 15c0-3.3-2.4-5.8-7-5.8 0 3.3 2.4 5.8 7 5.8z"/></svg><span class="dock-bar-label">Areas</span></button>
+    </nav>
 
     <!-- Main content area (beside sidebar) -->
     <div id="main-content">
@@ -78,14 +92,18 @@
     </header>
 
     <!-- Motivational banner — stays until dismissed -->
-    <div id="nudge-banner" class="nudge-banner hidden">
+    <div id="nudge-banner" class="nudge-banner today-only hidden">
       <span id="nudge-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M235.32,96a96,96,0,1,0-139.4,85.81L32,224H96a96.11,96.11,0,0,0,96-96C192,73.53,235.32,96,235.32,96ZM198.48,60.69C190.47,73.32,176,86.6,152.31,90.43c-12.26,2-22.82-.64-34.43-3.48C104.75,83.67,90,80,71.42,83.57A80.08,80.08,0,0,1,198.48,60.69ZM96,208H55.54l46.28-46.28A79.66,79.66,0,0,0,96,208Zm32-16a80,80,0,0,1-17.23-1.88L152,149.86V136a8,8,0,0,0-16,0v8H120a8,8,0,0,0,0,16h7.27L100.1,187.17A80,80,0,0,1,67.93,97.22c21.36-4.67,37.44-1.06,51.64,2.25,12.23,2.95,24.82,6,40.43,3.44C181.29,99,197.35,87,206.4,74.41A80.08,80.08,0,0,1,128,192Z"/></svg></span>
       <span id="nudge-text"></span>
       <button id="nudge-dismiss" class="nudge-dismiss" title="Dismiss">&times;</button>
     </div>
 
-    <!-- Two-column main -->
-    <main class="two-col">
+    <!-- History (js/ui/views.js shows it for #history; js/ui/history/
+         builds what's inside on first visit). -->
+    <section id="history-view" class="history-view" aria-labelledby="history-title"></section>
+
+    <!-- Two-column main: Today -->
+    <main class="two-col today-only" id="today-view">
 
       <!-- LEFT COLUMN -->
       <div class="col" id="col-left">
@@ -117,7 +135,7 @@
           </div>
           <div id="done-list" class="done-list"></div>
           <div class="add-task-row" id="add-quick-row">
-            <input type="text" id="quick-input" placeholder="Quick win… (Enter to log, + for details)" maxlength="100">
+            <input type="text" id="quick-input" placeholder="Something you finished today…" maxlength="100">
             <div class="add-quick-btn-wrap">
               <button id="add-quick-btn" class="btn btn-primary" aria-label="Log completed task"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
               <div class="add-quick-tooltip">Log something you already finished — add category &amp; hours</div>

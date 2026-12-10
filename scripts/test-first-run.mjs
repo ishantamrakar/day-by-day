@@ -189,6 +189,10 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   check('a swipe on another step doesn\'t open the sidebar', { open: await drawerOpen(), step: await stepTitle() },
     { open: false, step: 'Today\'s journal' });
   await tap('.tour-next');
+  await at('then the dock', 'Getting around');
+  check('…highlighting the bar along the bottom', await p.evaluate(() =>
+    !!document.querySelector('.tour-target')?.matches('#dock-bar')), true);
+  await tap('.tour-next');
   await at('then Your life areas', 'Your life areas');
   check('…which mentions the swipe on a phone', await p.evaluate(() =>
     document.querySelector('.tour-card-text')?.textContent.includes('swipe right')), true);
@@ -263,6 +267,9 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await tour.reach('Your Top 5');
   await p.fill('#goal-input', 'Typed in the tour');
   await p.press('#goal-input', 'Enter');
+  // Enter opens the task window; its Add is pressed in the page, because the
+  // tour's blockers take every tap outside the step's target.
+  await p.evaluate(() => document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click());
   await p.waitForFunction(() => window.DayByDayApp.getGoals().some((g) => g.name === 'Typed in the tour'));
 
   await p.reload();
@@ -397,6 +404,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
         facts.promoted = await d.evaluate(() => window.DayByDayApp.getGoals().filter((g) => (g.progress || 0) < 100).map((g) => g.name).includes('Plan the weekend'));
         await d.click('.tour-next');
       }
+      else if (t === 'Getting around') { facts.dock = await targetIs('#dock-rail-group'); await d.click('.tour-next'); }
       else if (t === 'Your life areas') {
         facts.foldedForUser = await d.evaluate(() => !document.querySelector('#main-content.sidebar-open'));
         await d.click('#sidebar-expand-btn');
@@ -415,6 +423,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
       { promoteBtn: facts.promoteBtn, nameShown: facts.nameShown, promoted: facts.promoted, full: seen.includes('Full again') },
       { promoteBtn: true, nameShown: true, promoted: true, full: true });
     check('desktop: hovering the slider is steady (no jitter)', facts.steadyHover, true);
+    check('desktop: the dock step highlights the top of the rail', facts.dock, true);
     check('desktop: the sidebar is folded so the user opens it', facts.foldedForUser, true);
     check('desktop: ends on Replay any time, at the rail gear', [seen[seen.length - 1], facts.gear], ['Replay any time', true]);
     check('desktop: the finish card mentions Settings', await d.evaluate(() =>
@@ -461,7 +470,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await q.click('.tour-next');
   await q.click('.day-modal-actions .btn-primary');
   await tourOn(q).reach('Your Top 5');
-  await q.evaluate(() => { const i = document.querySelector('#goal-input'); i.value = 'Replay task'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await q.evaluate(() => { const i = document.querySelector('#goal-input'); i.value = 'Replay task'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click(); });
   await q.waitForFunction(() => window.DayByDayApp.getGoals().some((g) => g.name === 'Replay task'));
   check('…where their real storage is untouched, even mid-tour', await q.evaluate(() =>
     JSON.stringify(Object.entries(localStorage).sort())), realBefore);

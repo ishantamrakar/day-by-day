@@ -304,6 +304,8 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     const input = document.getElementById('goal-input');
     input.value = 'Write the report';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // Enter opens the task window (2026-12-10); Add files it under General.
+    document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click();
   });
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
@@ -329,6 +331,8 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     const input = document.getElementById('goal-input');
     input.value = 'Write the report';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // Enter opens the task window (2026-12-10); Add files it under General.
+    document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click();
   });
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
@@ -351,6 +355,8 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     const input = document.getElementById('goal-input');
     input.value = 'Call the bank';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // Enter opens the task window (2026-12-10); Add files it under General.
+    document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click();
   });
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]

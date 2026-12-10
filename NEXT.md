@@ -34,15 +34,14 @@
   hours editable, past days locked; distraction hours count toward areas, consistently.
 - **Merged: `fix/midnight-session` (H1, #46):** a focus session counts on the day it began, all of it; the archive
   keeps every day and Done Today; sessions get `startedAt`.
-- **`feature/hours-record` (H2, 2026-12-10, uncommitted):** every hours change goes through one door (`logHours` in
-  app.js) and is appended to the hours record (`daybyday_ledger`, `js/core/ledger.js`; schema and invariants in
-  data-model.md § Hours record). First boot writes an opening balance. Every suite ends by reconciling (harness),
-  `check:hours` blocks a stray `.hours =`. Distraction time counts toward its area everywhere; re-filing an item
-  moves its hours; deleting a session hands back its distraction time too. New suite test-ledger.mjs (8324–8326).
-- **H3 `feature/dock` is built** (an agent's worktree, patch at
-  `/private/tmp/claude-501/s/648124434339/scratchpad/h3/h3-dock.patch`, based on 722b329); apply after H2 merges:
-  resolve overlaps in tasks.js / done-today.js / journal.js / modals.js / app.js, move test-dock off port 8325
-  (clashes with test-ledger), make the phone bar opaque, decide emoji vs icons in the + sheet.
+- **Merged: `feature/hours-record` (H2, #47):** every hours change goes through `logHours` (app.js) into the hours
+  record (`daybyday_ledger`, `js/core/ledger.js`; invariants in data-model.md § Hours record). Every suite ends by
+  reconciling; `check:hours` blocks a stray `.hours =`.
+- **`feature/dock` (H3, 2026-12-10, uncommitted):** Today / History views on the `#history` hash (`js/ui/views.js`),
+  a History page with Day / Week / Month placeholders (`js/ui/history/history-page.js`), the dock (top of the rail on
+  desktop, `#dock-bar` on phones in place of `#sidebar-fab`), a + sheet (`js/ui/add-sheet.js`), and Enter in a card's
+  add row opening the area picker (Wins and Lessons still add at once). Tour step "Getting around". New suite
+  test-dock.mjs (8327). Built by an agent, merged onto H2 here; the phone bar is solid, not glass.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -61,10 +60,11 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/hours-record`, PR into develop.**
-2. **H3 `feature/dock`:** branch off develop after H2 merges; apply the agent's patch (see above).
-3. **Release 0.10.0** when the maintainer says (notes are at 6 lines: merge, don't add).
-4. H4 day timeline → H5 week + overview card → H6 month → H7 power hours / streaks.
+1. **Commit `feature/dock`, PR into develop.**
+2. **Release 0.10.0** when the maintainer says (notes are at 6 lines: merge, don't add).
+3. **H4 `feature/history-day`:** fill History's Day tab from archived days and the hours record
+   (`js/ui/history/day.js`): timeline, needs-review items, tucked-away corrections.
+4. H5 week + overview card on Today → H6 month → H7 power hours / streaks.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
@@ -74,6 +74,9 @@
 - Phone screenshot scripts live in `test-results/` (gitignored).
 - Hours record open questions: should deleting a backlog item take its hours off its area (today it doesn't: the work
   was done)? The sidebar's "today" bar leaves out distraction hours. The live-midnight retire path has no test.
+- Dock open questions: the + sheet uses emoji icons (the design rules prefer drawn icons in chrome; maintainer to
+  decide). Choosing Task when Top 5 is full scrolls to Top 5 though it lands in the backlog. A swipe starting on the
+  bottom bar can open the drawer.
 - Settings has no Escape-to-close (its × works). Other modals close on Escape; worth matching (docs/design-system.md § Modals).
 - Dark mode step 2 (design the dark palette, mock-ups first) waits until after the weekly view and 0.10.0.
 - Lesson from test-touch: in emulated-phone tests, use `p.tap()` only where the tap itself is under test; it scrolls

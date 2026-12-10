@@ -13,12 +13,13 @@
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
 - **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
-- **Merged: batch 1 (#35), lighter CI (#36), batch 2 (#37).**
-- **`fix/deterministic-tests-4` (2026-12-10, uncommitted), batch 3:** test-hours.mjs and test-shared-time.mjs have no
-  fixed waits; shared-time uses `startFocusSession()`. Found a test that tested nothing: the time ring's "dismiss
-  adds nothing" pressed Escape, which this modal ignores, so it passed with the modal still open. It now closes
-  with the ✕ and waits for it to be gone (mutation-checked: a ✕ that commits now fails it). Escape not closing
-  that modal is in roadmap.md § Known Bugs.
+- **Merged: batch 1 (#35), lighter CI (#36), batch 2 (#37), batch 3 (#38).** Batch 3 found a test that tested
+  nothing (the time ring's Escape "dismiss"); Escape not closing that modal is in roadmap.md § Known Bugs.
+- **`fix/deterministic-tests-5` (2026-12-10, uncommitted), batch 4:** test-checkpoints.mjs and test-touch.mjs have no
+  fixed waits. Checkpoints: flowing clock to get in and out of a session (waiting on screens), paused inside it
+  (minutes move only by fastForward). Touch: waits on the ⋯ sheet, boot, overlays; the toolbar-resize check now
+  waits for the `resize` event itself (it fires on the next frame, after setViewportSize returns). Mutation-checked:
+  a checkpoint bridging an hour, no check on arrival, the drawer closing on every resize.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -35,10 +36,8 @@
 
 ## Next up (agreed plan)
 
-1. **Commit batch 3 (`fix/deterministic-tests-4`), PR into develop.**
-2. **Finish deterministic tests:** batch 4 touch (18) + checkpoints (16);
-   batch 5 day-logic (18), rollover-edges (5), growth (5), rollover (4), tabs (4), whats-new (2). checkpoints should
-   switch to `startFocusSession()`.
+1. **Commit batch 4 (`fix/deterministic-tests-5`), PR into develop.**
+2. **Finish deterministic tests:** batch 5 day-logic (18), rollover-edges (5), growth (5), rollover (4), tabs (4), whats-new (2).
    Then a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
    Check each batch in the CI image (dev-workflow.md) before handing over.
 3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"

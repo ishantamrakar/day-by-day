@@ -18,7 +18,7 @@
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite, markOnboarded, swipe, newContext } from './harness.mjs';
+import { runSuite, markOnboarded, swipe, newContext, booted, settled } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -35,7 +35,7 @@ async function seed(p, day, backlog = []) {
     localStorage.setItem('daybyday_backlog', JSON.stringify(b));
   }, { d: day, b: backlog });
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(500);
+  await booted(p);
 }
 
 const goalNames = (p) => p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
@@ -44,16 +44,18 @@ const storedBacklog = (p) => p.evaluate(() => {
   return (s.backlogIds || []).map((id) => s.entities[id]).filter(Boolean).map((e) => e.name);
 });
 
+// The ⋯ sheet opens and closes inside its tap handlers (js/ui/row-menu.js),
+// and each action runs in its own: wait for the sheet, not for time.
 async function menu(p, rowSelector, action) {
   await p.tap(`${rowSelector} .row-menu-btn`);
-  await p.waitForTimeout(250);
+  await p.waitForSelector('.row-menu-sheet');
   const state = await p.evaluate((label) => {
     const b = [...document.querySelectorAll('.row-menu-action')].find((x) => x.textContent === label);
     return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing';
   }, action);
   if (state === 'enabled') await p.tap(`.row-menu-action:text-is("${action}")`);
   else await p.tap('.row-menu-cancel');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.row-menu-overlay', { state: 'detached' });
   return state;
 }
 
@@ -129,7 +131,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Alpha'), 'Move up');
   check('"Move up" puts it back', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(400);
+  await booted(p);
   check('the order survives a reload', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
 
   await menu(p, goalRow('Beta'), 'Move to backlog');
@@ -147,8 +149,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Report'), 'Delete');
   check('deleting shows "Task deleted · Undo"', await p.evaluate(() =>
     document.querySelector('.undo-toast-text')?.textContent), 'Task deleted');
-  await p.tap('.undo-toast-btn');
-  await p.waitForTimeout(300);
+  await p.tap('.undo-toast-btn'); // undoes and removes the toast in its handler
   // Undo runs the same code as Cmd+Z; the hours bookkeeping of delete and
   // undo is covered with real logged hours in test-hours.mjs.
   check('Undo puts the task back in its place, with its hours and progress', {
@@ -159,7 +160,6 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('"Move to backlog" offers undo too', await p.evaluate(() =>
     document.querySelector('.undo-toast-text')?.textContent), 'Moved to backlog');
   await p.tap('.undo-toast-btn');
-  await p.waitForTimeout(300);
   check('…and Undo brings it back from the backlog', { goals: await goalNames(p), backlog: await storedBacklog(p) },
     { goals: ['Keep', 'Report'], backlog: [] });
 
@@ -175,7 +175,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // fonts render a little taller (CI). Measure wherever we actually are.
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
   await p.evaluate(() => window.scrollBy(0, -150)); // clear of anything pinned at the top
-  await p.waitForTimeout(200);
+  await settled(p);
   const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
   check('the page is scrolled before opening the menu', scrolledTo > 0, true);
   // Measured on the header: a tap gives the row and its card a 1px hover lift.
@@ -279,7 +279,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   // The first goal's slider, touched in the left part of the screen.
   await p.evaluate(() => document.querySelector('#goals-list .progress-slider').scrollIntoView({ block: 'center' }));
-  await p.waitForTimeout(200);
+  await settled(p);
   const sl = await p.evaluate(() => {
     const r = document.querySelector('#goals-list .progress-slider').getBoundingClientRect();
     return { x: Math.round(r.left + r.width * 0.2), y: Math.round(r.top + r.height / 2) };
@@ -305,15 +305,14 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
   await menu(p, goalRow('Report'), 'Focus / Add time');
   await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
-  await p.waitForTimeout(700);
+  await p.waitForSelector('.focus-skip-btn:text-is("Skip intention")');
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
   check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
     [...document.querySelectorAll('textarea, input:not([type=range]):not([type=file]):not([type=checkbox])')]
       .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.className)), []);
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
-  await p.waitForTimeout(700);
-  await p.tap('.focus-entry-tag');
-  await p.waitForTimeout(400);
+  await p.tap('.focus-entry-tag'); // waits for the check-in screen
+  await settled(p); // the text box it opens, and focus mode's scroll
   // The tag opens a text box below the fold: focus mode must scroll itself
   // (the page behind is pinned), and closing must stay in reach.
   const fs = await p.evaluate(() => {
@@ -334,7 +333,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('focus mode is sized to the visible screen', await p.evaluate(() =>
     document.querySelector('.focus-fullscreen-overlay').style.height), `${await p.evaluate(() => Math.round(visualViewport.height))}px`);
   await p.tap('.focus-fullscreen-close');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.focus-fullscreen-overlay', { state: 'detached' });
 
   console.log('  — the running session on a phone');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
@@ -424,20 +423,25 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — The drawer while scrolling');
   await p.tap('#sidebar-fab');
-  await p.waitForTimeout(400);
+  await p.waitForSelector('#main-content.sidebar-open');
   // Scrolling on an iPhone shows/hides Safari's toolbar, which resizes the
   // window by its height. That used to close the drawer mid-scroll.
+  // The browser fires `resize` on its next frame, not when setViewportSize
+  // returns: wait for the event itself, or the check runs before the handler.
+  const resized = async (s) => {
+    await p.evaluate(() => { window.__resized = new Promise((r) => addEventListener('resize', r, { once: true })); });
+    await p.setViewportSize(s);
+    await p.evaluate(() => window.__resized);
+  };
   const size = p.viewportSize();
-  await p.setViewportSize({ width: size.width, height: size.height - 80 });
-  await p.waitForTimeout(150);
-  await p.setViewportSize(size);
-  await p.waitForTimeout(150);
+  await resized({ width: size.width, height: size.height - 80 });
+  await resized(size);
   check('the drawer stays open when the toolbar resizes the window', await p.evaluate(() =>
     !!document.querySelector('#main-content.sidebar-open')), true);
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-settings-btn');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.modal-overlay button:text-is("Export backup")');
   check('Settings (and export) reachable on a phone', await p.evaluate(() =>
     [...document.querySelectorAll('.modal-overlay button')].some((b) => b.textContent === 'Export backup')), true);
 
@@ -456,10 +460,8 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   // A computer keeps Cmd+Z and gets no toast.
   await page.hover('#goals-list .task-item');
-  await page.click('#goals-list .task-item .task-delete');
-  await page.waitForTimeout(300);
+  await page.click('#goals-list .task-item .task-delete'); // a toast would show in this handler
   check('desktop: a delete shows no toast', !!(await page.$('.undo-toast')), false);
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-  await page.waitForTimeout(300);
   check('desktop: Cmd/Ctrl+Z still undoes it', (await page.evaluate(() => window.DayByDayApp.getGoals().length)), 1);
 });

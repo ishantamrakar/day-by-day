@@ -15,7 +15,10 @@
 // Where an assertion records a known gap rather than a design choice, it says
 // so. Those are pinned on purpose: changing them is a behaviour change and
 // belongs in its own commit, not in a refactor.
-import { runSuite } from './harness.mjs';
+// The day modal, its buttons, the time ring, Enter, delete, promote and
+// demote all finish inside their handlers; a fastForward fires the minute
+// check synchronously. So no step waits for time: only reloads wait for boot.
+import { runSuite, booted } from './harness.mjs';
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -53,7 +56,7 @@ async function seed(page, day, { history = [], backlog = [] } = {}) {
     localStorage.setItem('daybyday_sidebar', 'collapsed');
   }, { d: day, h: history, b: backlog, cats: CATEGORIES });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(600);
+  await booted(page);
 }
 
 const appState = (page) => page.evaluate(() => {
@@ -103,7 +106,6 @@ async function selectFocus(page, ids) {
     document.querySelectorAll('.day-modal-cat-btn.selected').forEach((b) => b.click());
     want.forEach((id) => document.querySelector(`.day-modal-cat-btn[data-cat-id="${id}"]`).click());
   }, ids);
-  await page.waitForTimeout(150);
 }
 
 const intentionInputs = (page) => page.evaluate(() =>
@@ -122,7 +124,6 @@ async function clickModalButton(page, label) {
   await page.evaluate((l) => {
     [...document.querySelectorAll('.day-modal button')].find((b) => b.textContent.includes(l)).click();
   }, label);
-  await page.waitForTimeout(500);
 }
 
 // Log time on a Top 5 goal through the staged time ring, the way a user does.
@@ -132,15 +133,12 @@ async function logHours(page, goalName, chips) {
       .find((r) => r.textContent.includes(n));
     row.querySelector('.task-focus-btn').click();
   }, goalName);
-  await page.waitForTimeout(450);
   for (const label of chips) {
     await page.evaluate((l) => {
       [...document.querySelectorAll('.time-ring-chip')].find((c) => c.textContent.trim() === l).click();
     }, label);
-    await page.waitForTimeout(150);
   }
   await page.click('.focus-add-time-btn');
-  await page.waitForTimeout(500);
 }
 
 // ── Fixtures ───────────────────────────────────────────────────────────
@@ -241,7 +239,7 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     { name: 'Write the report', hours: 1, progress: 60, repeatable: false, prevHours: 3.5, category: 'career' });
 
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   check('same-day reload shows no transition modal', await modalOpen(page), false);
   check('same-day reload keeps the intention', (await appState(page)).focusIntentions, { career: 2 });
   check('same-day reload keeps totals', (await categoryTotals(page)).career, 11);
@@ -307,13 +305,11 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     input.value = 'Write the report';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
-  await page.waitForTimeout(250);
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes('Write the report'));
     row.querySelector('.task-delete').click();
   });
-  await page.waitForTimeout(250);
   check('deleted goal removed from _carryover by name',
     (await appState(page))._carryover.map((g) => g.name), ['Morning run', 'Stretch', 'Call mum']);
   await clickModalButton(page, 'Start fresh');
@@ -332,13 +328,11 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
     input.value = 'Call the bank';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
-  await page.waitForTimeout(250);
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes('Call the bank'));
     row.querySelector('.task-delete').click();
   });
-  await page.waitForTimeout(250);
   check('deleting one goal scrubs only one same-named leftover',
     (await appState(page))._carryover.map((g) => [g.name, g.progress]), [['Call the bank', 50]]);
   await clickModalButton(page, 'Start fresh');
@@ -368,7 +362,6 @@ await runSuite('Day boundary: live rollover with the tab open', 8306, async ({ p
 
   console.log('  — clock forward 1 day');
   await page.clock.fastForward(24 * 3600 * 1000);
-  await page.waitForTimeout(600);
   const day1 = await pageDate(page, 0);
   let s = await appState(page);
   check('live: state rolled to the new date', s.date, day1);
@@ -393,7 +386,6 @@ await runSuite('Day boundary: live rollover with the tab open', 8306, async ({ p
 
   console.log('  — clock forward 3 more days');
   await page.clock.fastForward(72 * 3600 * 1000);
-  await page.waitForTimeout(600);
   const day4 = await pageDate(page, 0);
   s = await appState(page);
   check('live multi-day: state rolled to the new date', s.date, day4);
@@ -420,7 +412,6 @@ await runSuite('Day boundary: live rollover with the tab open', 8306, async ({ p
       .find((r) => r.textContent.includes('Write the report'));
     row.querySelector('.btn-promote').click();
   });
-  await page.waitForTimeout(300);
   check('promoted from backlog: prevHours back on the goal',
     (await goalsView(page)).find((g) => g.name === 'Write the report').prevHours, 3.5);
   await page.evaluate(() => {
@@ -428,9 +419,8 @@ await runSuite('Day boundary: live rollover with the tab open', 8306, async ({ p
       .find((r) => r.textContent.includes('Write the report'));
     row.querySelector('.btn-demote').click();
   });
-  await page.waitForTimeout(300);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   check('demoted again: prevHours stored on the backlog item',
     (await storedBacklog(page)).find((b) => b.name === 'Write the report').prevHours, 3.5);
 
@@ -445,10 +435,9 @@ await runSuite('Day boundary: live rollover with the tab open', 8306, async ({ p
     { name: 'Half-done essay', hours: 1, progress: 40, category: 'career' },
   ] });
   await page.clock.fastForward(24 * 3600 * 1000);
-  await page.waitForTimeout(600);
   check('modal opened at midnight', await modalOpen(page), true);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(600);
+  await booted(page);
   check('after a reload the modal is back', await modalOpen(page), true);
   check('the leftover is still pending', (await appState(page))._carryover.map((g) => g.name), ['Half-done essay']);
   await clickModalButton(page, 'Start fresh');

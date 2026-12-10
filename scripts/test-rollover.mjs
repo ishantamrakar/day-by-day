@@ -3,7 +3,7 @@
 // architecture.md calls rescueCarryoverToBacklog() "the only place _carryover
 // may be cleared" — every exit path routes through it so leftover work always
 // lands in Top 5 or the backlog. This test holds that line on both exits.
-import { runSuite, getGoals, getBacklog } from './harness.mjs';
+import { runSuite, getGoals, getBacklog, booted } from './harness.mjs';
 
 // Seed a previous day with unfinished work, then reload to trigger the
 // transition modal the same way a real overnight gap does.
@@ -18,7 +18,7 @@ async function seedPreviousDay(page, goals) {
     localStorage.removeItem('daybyday_backlog');
   }, goals);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
+  await booted(page);
 }
 
 const LEFTOVERS = [
@@ -37,7 +37,6 @@ await runSuite('Day rollover safety', 8302, async ({ page, check }) => {
     [...document.querySelectorAll('.day-modal button')]
       .find((b) => b.textContent.includes('Start fresh')).click();
   });
-  await page.waitForTimeout(600);
 
   const rescued = (await getBacklog(page)).map((b) => b.name).sort();
   check('"Start fresh" rescues every unfinished task to the backlog',
@@ -49,14 +48,13 @@ await runSuite('Day rollover safety', 8302, async ({ page, check }) => {
   // ── "Start my day" must also leave nothing behind ──
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(300);
+  await booted(page);
   await seedPreviousDay(page, LEFTOVERS);
 
   await page.evaluate(() => {
     [...document.querySelectorAll('.day-modal button')]
       .find((b) => b.textContent.includes('Start my day')).click();
   });
-  await page.waitForTimeout(700);
 
   const inGoals = (await getGoals(page)).map((g) => g.name);
   const inBacklog = (await getBacklog(page)).map((b) => b.name);

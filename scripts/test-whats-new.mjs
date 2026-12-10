@@ -10,7 +10,7 @@
 // These pages are NOT marked onboarded by the harness (markOnboarded would
 // record the notes as seen on every load, hiding the card under test), so
 // each context sets up its own storage.
-import { runSuite, newContext } from './harness.mjs';
+import { runSuite, newContext, booted } from './harness.mjs';
 import { devices } from 'playwright';
 import { RELEASES, APP_VERSION, compareVersions, unseenReleases } from '../js/core/releases.js';
 
@@ -36,7 +36,7 @@ async function existingUser(p, { lastSeen = null, date = today() } = {}) {
     }));
   }, { lastSeen, date });
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(500);
+  await booted(p);
 }
 const card = (p) => p.$('#whats-new-card');
 const lastSeen = (p) => p.evaluate(() => localStorage.getItem('daybyday_last_seen_version'));
@@ -78,7 +78,7 @@ await runSuite("What's new: notes after an update", 8320, async ({ page, check }
   check('"Got it" closes it and records this version as seen', { card: !!(await card(p)), seen: await lastSeen(p) }, { card: false, seen: APP_VERSION });
   check('…and leaves their data byte-for-byte as it was', await p.evaluate(() => localStorage.getItem('daybyday_store')), storeBefore);
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(400);
+  await booted(p);
   check('it doesn\'t come back on the next visit', !!(await card(p)), false);
 
   await existingUser(p, { lastSeen: '0.0.1' });

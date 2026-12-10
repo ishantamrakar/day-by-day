@@ -35,7 +35,7 @@ export const RELEASES = [
       { kind: 'new', text: 'Phones: swipe right to open your life areas, and left to close them. With Reduce Motion on, the sidebar and the tour no longer slide.' },
       { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar. Prefer a plain background? Settings → Appearance.' },
       { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits.' },
-      { kind: 'fixed', text: 'Phones: the sidebar stays open while you scroll, and the page no longer zooms by accident. Focus mode: the tools always fit, whatever the quote.' },
+      { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, and typing never jumps fields. Focus mode\'s tools always fit; Escape closes the time window.' },
     ],
   },
 ];

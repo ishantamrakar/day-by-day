@@ -239,6 +239,20 @@ export function openFocusModal(goal, index) {
   overlay.addEventListener('pointerdown', e => {
     if (e.target === overlay) { overlay.remove(); activeFocusOverlay = null; }
   });
+
+  // Escape closes it like the ✕, as it does every other modal (it once didn't:
+  // roadmap.md, 2026-12-09). Not from a text field: Escape in the time ring's
+  // custom-time box cancels that edit (js/ui/time-ring.js), and a second press
+  // then closes. Self-removing: every other way out removes the overlay.
+  const onKey = e => {
+    if (!overlay.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    if (e.key !== 'Escape' || (e.target && e.target.matches && e.target.matches('input, textarea'))) return;
+    e.preventDefault();
+    overlay.remove();
+    activeFocusOverlay = null;
+    document.removeEventListener('keydown', onKey);
+  };
+  document.addEventListener('keydown', onKey);
 }
 
 // `resume` (optional): a crash-recovery snapshot from FOCUS_SNAPSHOT_KEY —

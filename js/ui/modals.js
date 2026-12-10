@@ -113,6 +113,19 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
+
+// Focuses a new window's first field a moment after it opens. Only if focus
+// isn't already inside the window: on a busy device the timer can fire late,
+// after you've tapped another field, and taking focus back then sent your
+// typing to the wrong field (a quick win's hours landed in its name; found as
+// a flaky test-hours.mjs check, 2026-12-10).
+function focusFirstField(overlay, input, delay, after) {
+  setTimeout(() => {
+    if (!overlay.isConnected || overlay.contains(document.activeElement)) return;
+    input.focus({ preventScroll: true });
+    if (after) after();
+  }, delay);
+}
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
 // =========================================================
@@ -407,7 +420,7 @@ export function openQuickAddModal(cat) {
   document.body.appendChild(overlay);
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });
-  setTimeout(() => taskInput.focus({ preventScroll: true }), 60);
+  focusFirstField(overlay, taskInput, 60);
 }
 
 // =========================================================
@@ -634,7 +647,7 @@ export function openNewCategoryModal(onSelect) {
     if (e.target === overlay) { emojiInput.remove(); closeModal(); }
   });
 
-  setTimeout(() => nameInput.focus({ preventScroll: true }), 80);
+  focusFirstField(overlay, nameInput, 80);
 }
 
 // Build the category pill — emoji only, opens context popover (category + repeatable)
@@ -944,7 +957,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   document.body.appendChild(overlay);
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeModal(); });
-  setTimeout(() => { taskInput.focus({ preventScroll: true }); taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length); }, 60);
+  focusFirstField(overlay, taskInput, 60, () => taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length));
 }
 
 export function openLogDoneModal() {
@@ -1049,5 +1062,5 @@ export function openLogDoneModal() {
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });
-  setTimeout(() => taskInput.focus({ preventScroll: true }), 60);
+  focusFirstField(overlay, taskInput, 60);
 }

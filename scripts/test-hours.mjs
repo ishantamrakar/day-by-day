@@ -46,12 +46,52 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
   check('nothing committed to the task yet',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
 
-  // Dismissing must discard. With the ✕, as a user does: this modal has no
-  // Escape handler, and pressing Escape here once "passed" with the modal
-  // still open and the time still staged. So: closed first, then checked.
+  // Dismissing must discard, both ways out: the ✕ and Escape. Each waits for
+  // the modal to be gone first: an Escape check once "passed" while the modal
+  // ignored Escape and stayed open with the time still staged (2026-12-09).
   await page.click('.focus-modal-close');
   await page.waitForSelector('.focus-modal', { state: 'detached' });
-  check('dismissing the modal adds nothing',
+  check('dismissing with ✕ adds nothing',
+    (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
+  await openRing(page, 'Write the report');
+  await tapChip(page, '1h');
+  await page.keyboard.press('Escape');
+  check('Escape closes the modal, like every other modal', !!(await page.$('.focus-modal')), false);
+  // …except from the logged-hours box, where Escape cancels the edit (as the
+  // same box on a task row does); the next Escape closes.
+  await openRing(page, 'Write the report');
+  await page.click('.focus-modal-hours-pill');
+  await page.waitForSelector('.focus-modal-hours-pill input');
+  await page.keyboard.press('Escape');
+  check('Escape in the hours box only cancels the edit', {
+    modal: !!(await page.$('.focus-modal')), editing: !!(await page.$('.focus-modal-hours-pill input')),
+  }, { modal: true, editing: false });
+  await page.keyboard.press('Escape');
+  check('…and the next Escape closes', !!(await page.$('.focus-modal')), false);
+
+  // The hours box itself (js/ui/time-ring.js makeInlineHoursEditor): Escape
+  // throws a typed value away, Enter keeps it, and either way the box goes.
+  // In the modal the box once stayed open after Enter, and ignored Escape.
+  const hoursNow = async () => (await getGoals(page)).find((g) => g.name === 'Write the report').hours;
+  const rowPill = '#goals-list .task-item:has-text("Write the report") .goal-hours-pill';
+  await page.click(rowPill);
+  await page.fill(`${rowPill} input`, '5');
+  await page.keyboard.press('Escape');
+  check('task row: Escape discards a typed value, and the box goes', [await hoursNow(), !!(await page.$(`${rowPill} input`))], [0, false]);
+  await openRing(page, 'Write the report');
+  await page.click('.focus-modal-hours-pill');
+  await page.fill('.focus-modal-hours-pill input', '5');
+  await page.keyboard.press('Escape');
+  check('modal: Escape discards a typed value, and the box goes', [await hoursNow(), !!(await page.$('.focus-modal-hours-pill input'))], [0, false]);
+  await page.click('.focus-modal-hours-pill');
+  await page.fill('.focus-modal-hours-pill input', '0.5');
+  await page.keyboard.press('Enter');
+  check('modal: Enter keeps it, and the box goes', [await hoursNow(), !!(await page.$('.focus-modal-hours-pill input'))], [0.5, false]);
+  await page.click('.focus-modal-hours-pill');
+  await page.fill('.focus-modal-hours-pill input', '0');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  check('dismissing with Escape adds nothing',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
   check('dismissing does not touch category totals', await getCategoryHours(page, cat), before);
 
@@ -107,6 +147,10 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   await page.fill('.quick-add-input', 'Fixed the sink');
   await page.fill('.quick-add-hours-input', '2');
   await page.click('.quick-add-actions .btn-primary');
+  // Exactly that name: a late focus timer once sent the "2" into the name
+  // field ("Fixed the sink2", no hours). See focusFirstField in js/ui/modals.js.
+  check('the quick win keeps the name typed for it', await page.evaluate(() =>
+    window.DayByDayApp.getState().quickDone.map((q) => q.name)), ['Fixed the sink']);
   check('logging a quick win adds its hours', round(await getCategoryHours(page, 'general') - qBefore), 2);
 
   await deleteIn('#done-list .done-item-quick', 'Fixed the sink');

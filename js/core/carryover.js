@@ -53,6 +53,21 @@ export function rescueItems(carryover, goals, backlog) {
 // two leftovers that share a name are two tasks, and one delete must not wipe
 // both.
 export function withoutOneGoalNamed(list, name) {
+  return takeOneGoalNamed(list, name).list;
+}
+
+// The same, also saying what was taken and from where, so an undo can put it
+// back in its place: { list, taken: { item, index } | null }.
+export function takeOneGoalNamed(list, name) {
   const i = list.findIndex(g => g.name === name);
-  return i === -1 ? list : [...list.slice(0, i), ...list.slice(i + 1)];
+  if (i === -1) return { list, taken: null };
+  return { list: [...list.slice(0, i), ...list.slice(i + 1)], taken: { item: list[i], index: i } };
+}
+
+// Undoes takeOneGoalNamed: `taken` goes back where it was.
+export function putBack(list, taken) {
+  if (!taken) return list;
+  const out = list.slice();
+  out.splice(Math.min(taken.index, out.length), 0, taken.item);
+  return out;
 }

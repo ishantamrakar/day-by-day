@@ -32,8 +32,8 @@ export const RELEASES = [
     items: [
       { kind: 'new', text: 'A guided tour of the app, from your first task to bringing one up from the backlog, and tips the first time you focus. Replay it any time from Settings.' },
       { kind: 'new', text: 'Update notes like these, also in Settings → What\'s new. Phones: swipe right or left to open and close your life areas.' },
-      { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar. Prefer a plain background? Settings → Appearance.' },
-      { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits, and focus mode\'s tools always fit on screen.' },
+      { kind: 'new', text: 'A dock to get around: Today, History (coming soon) and one + to add anything. Pressing Enter in a card now asks which life area it belongs to.' },
+      { kind: 'better', text: 'Easier to read: consistent text sizes, larger sidebar labels. Phones: tasks take half the space. Prefer a plain background? Settings → Appearance.' },
       { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, typing never jumps fields. Escape closes the time window; Reduce Motion stops sliding.' },
       { kind: 'fixed', text: 'Every hour is kept on record, for good. A focus session past midnight counts on the day it began; a task moved to another life area takes its hours.' },
     ],

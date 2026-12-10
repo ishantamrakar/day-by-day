@@ -5,9 +5,10 @@
 //
 // Phone and desktop (2026-12): where the UI differs, there's one step per
 // device, each skipping itself on the other (`touchOnly` / `pointerOnly`).
-// A phone has the ⋯ menu and the sidebar button bottom right; a desktop has
-// hover buttons on each task (the round one is Focus / Add time) and the
-// sidebar toggle top left. Step text says "tap" and becomes "click" on a
+// A phone has the ⋯ menu and the dock bar along the bottom (its Areas
+// opens the sidebar); a desktop has hover buttons on each task (the round
+// one is Focus / Add time) and the dock on the left rail, with the sidebar
+// toggle under it. Step text says "tap" and becomes "click" on a
 // desktop (see `forDevice`).
 //
 // ctx: {
@@ -340,17 +341,27 @@ function steps(ctx) {
       next: 'Next',
     },
 
+    // ── The dock (2026-12-10) ────────────────────────────
+    {
+      title: 'Getting around',
+      // Phone: the bar along the bottom. Desktop: the top of the left rail.
+      target: () => firstVisible('#dock-bar', '#dock-rail-group'),
+      text: 'Today is this page. History is where your past days will live. And + adds anything from anywhere: a task, a win, a distraction.',
+      tapToContinue: true,
+      next: 'Next',
+    },
+
     // ── The sidebar ──────────────────────────────────────
     {
       id: 'sidebar',
       title: 'Your life areas',
-      // Phone: the round button bottom right. Desktop: the rail, top left;
-      // the desktop sidebar starts open, so it's folded away first and the
-      // user opens it themselves.
-      target: () => firstVisible('#sidebar-fab', '#sidebar-expand-btn'),
+      // Phone: Areas on the dock bar. Desktop: the rail's toggle, under the
+      // dock; the desktop sidebar starts open, so it's folded away first and
+      // the user opens it themselves.
+      target: () => firstVisible('#dock-areas-btn', '#sidebar-expand-btn'),
       onEnter: () => { if (!touchUI()) ctx.closeSidebar(); },
       text: () => (touchUI()
-        ? 'Your life areas live in the sidebar. Tap this button, or swipe right, to open it.'
+        ? 'Your life areas live in the sidebar. Tap Areas, or swipe right, to open it.'
         : 'Your life areas live in the sidebar. Click this button to open it.'),
       advance: sidebarOpen,
     },

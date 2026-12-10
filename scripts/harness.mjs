@@ -173,20 +173,27 @@ export async function runSuite(name, port, fn) {
 // directly) is what makes these tests meaningful: they exercise the same
 // code paths a user does.
 
-// Enter adds the task, saves and renders inside the keydown handler
-// (js/ui/tasks.js, js/ui/backlog.js), so it's done when press() returns:
-// nothing to wait for.
+// Enter in a card's add row opens the task window, pre-filled with the
+// name (2026-12-10: it used to file the task under General without asking).
+// The window opens inside the keydown handler and Add saves and renders
+// inside the click handler (js/ui/tasks.js, js/ui/backlog.js), so each step
+// is done when its call returns: nothing to wait for. The area stays
+// General, the window's default.
 export async function addGoal(page, name) {
   await page.fill('#goal-input', name);
   await page.press('#goal-input', 'Enter');
-  // A category picker may open on add — confirm it.
-  const confirm = await page.$('.modal button.btn-primary');
-  if (confirm) await confirm.click();
+  await confirmTaskWindow(page);
 }
 
 export async function addBacklogItem(page, name) {
   await page.fill('#backlog-input', name);
   await page.press('#backlog-input', 'Enter');
+  await confirmTaskWindow(page);
+}
+
+// Presses the open task window's Add (or Log completed task's "Mark as done").
+export async function confirmTaskWindow(page) {
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary, .quick-add-modal .quick-add-actions .btn-primary');
 }
 
 export const getGoals = (page) =>

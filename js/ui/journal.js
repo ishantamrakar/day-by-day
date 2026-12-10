@@ -214,11 +214,15 @@ function createJournalEntry(text, index, type) {
   return row;
 }
 
-function addSuccess() {
-  const t = ctx.successInputEl.value.trim(); if (!t) return;
-  ctx.state.successes.push(t); ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
+// From the card's own field, or with `text` from the dock's + (js/ui/add-sheet.js).
+// A click listener passes an Event, hence the typeof check.
+export function addSuccess(text) {
+  const fromField = typeof text !== 'string';
+  const t = (fromField ? ctx.successInputEl.value : text).trim(); if (!t) return;
+  ctx.state.successes.push(t); if (fromField) ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
 }
-function addFailure() {
-  const t = ctx.failureInputEl.value.trim(); if (!t) return;
-  ctx.state.failures.push(t); ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
+export function addFailure(text) {
+  const fromField = typeof text !== 'string';
+  const t = (fromField ? ctx.failureInputEl.value : text).trim(); if (!t) return;
+  ctx.state.failures.push(t); if (fromField) ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
 }

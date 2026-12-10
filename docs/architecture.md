@@ -60,6 +60,10 @@ that section header and is headed for the named file.
 | Day transition (morning review) modal | ✅ `js/ui/day-transition.js` |
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
+| Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
+| The History page: title, Day / Week / Month tabs (placeholders for now) | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`, built on first visit). Each tab's content goes in its own module in `js/ui/history/` |
+| The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
+| The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
 | Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |
 | Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |

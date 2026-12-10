@@ -121,6 +121,9 @@
   --sidebar-w: 372px;
   --sidebar-rail-w: 52px;
   --sidebar-panel-w: calc(var(--sidebar-w) - var(--sidebar-rail-w));
+  /* The phone dock bar's height above the home indicator (style.css § Dock);
+     the page's bottom padding is worked out from it. */
+  --dock-bar-h: 64px;
 
   /* Shape */
   --radius: 16px;
@@ -1823,9 +1826,9 @@ footer {
   /* Subtle shadow only when expanded */
 }
 
-/* Mobile drawer chrome — the FAB and its scrim exist only below 800px
-   (see the mobile block); above it the rail is the way in. */
-.sidebar-fab,
+/* Mobile drawer chrome — the dock bar and the scrim exist only below 800px
+   (see the mobile block); above it the rail is the dock. */
+.dock-bar,
 .sidebar-scrim {
   display: none;
 }
@@ -1920,6 +1923,79 @@ footer {
   transform: rotate(20deg);
 }
 
+/* ── Dock: the rail's top (desktop; js/ui/views.js, js/ui/add-sheet.js) ──
+   Today and History, then +, then a hairline before the life areas. Same
+   36px as the area emoji below, so the rail reads as one column. */
+.dock-group,
+.dock-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all var(--transition);
+}
+
+.dock-btn:hover {
+  color: var(--primary);
+  background: rgba(var(--glass-rgb), 0.65);
+  box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.08), inset 0 1px 0 rgba(var(--glass-rgb), 0.9);
+}
+
+/* Where you are: a quiet glass tile, not a loud fill. */
+.dock-btn[aria-current="page"] {
+  color: var(--primary);
+  background: rgba(var(--glass-rgb), 0.85);
+  border-color: rgba(var(--glass-rgb), 0.9);
+  border-bottom-color: rgba(var(--ink-rgb), 0.06);
+  box-shadow: 0 1px 4px rgba(var(--primary-rgb), 0.12), inset 0 1px 0 rgba(var(--glass-rgb), 1);
+}
+
+/* + is the one filled button on the rail: the liquid-glass primary. */
+.dock-add-btn,
+.dock-add-btn:hover {
+  margin-top: 4px;
+  color: var(--on-color);
+  background:
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
+    var(--action);
+  border-color: rgba(var(--glass-rgb), 0.28);
+  border-bottom-color: rgba(var(--ink-rgb), 0.16);
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12),
+              0 4px 12px rgba(var(--action-rgb), 0.28),
+              inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+}
+
+.dock-add-btn:hover {
+  background:
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.22) 0%, rgba(var(--glass-rgb), 0.06) 50%, rgba(var(--ink-rgb), 0.08) 100%),
+    var(--action-hover);
+  transform: translateY(-1px);
+}
+
+.dock-divider {
+  width: 22px;
+  height: 1px;
+  margin: 8px 0 6px;
+  background: rgba(var(--ink-rgb), 0.08);
+  box-shadow: 0 1px 0 rgba(var(--glass-rgb), 0.6);
+  flex-shrink: 0;
+}
+
 /* Emoji button in rail */
 .sidebar-emoji-btn {
   width: 36px;
@@ -1945,8 +2021,9 @@ footer {
   box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.1), 0 0 0 2px var(--cat-color, transparent);
 }
 
-/* Tooltip on emoji btn */
-.sidebar-emoji-btn::after {
+/* Tooltip on emoji btn (and the dock's buttons, § Dock) */
+.sidebar-emoji-btn::after,
+.dock-btn::after {
   content: attr(title);
   position: absolute;
   left: calc(100% + 10px);
@@ -1967,7 +2044,8 @@ footer {
   z-index: 9999;
 }
 
-.sidebar-emoji-btn:hover::after {
+.sidebar-emoji-btn:hover::after,
+.dock-btn:hover::after {
   opacity: 1;
 }
 
@@ -3219,7 +3297,7 @@ footer {
 @media (max-width: 800px) {
   /* The sidebar stops being furniture on mobile and becomes a drawer.
      The rail is hidden entirely and content gets the full width back;
-     the FAB opens the panel as an overlay above the page. */
+     the dock bar's Areas opens the panel as an overlay above the page. */
   #main-content,
   #main-content.sidebar-open {
     padding: 12px 14px;
@@ -3271,8 +3349,13 @@ footer {
   /* The panel is opacity:0 when .collapsed at desktop widths; on mobile the
      transform does the hiding, so keep it painted. As a drawer floating over
      the page it also needs a solid ground — the desktop glass gradient is
-     designed to sit on the app background and turns unreadable here. */
-  .life-sidebar .sidebar-panel {
+     designed to sit on the app background and turns unreadable here.
+     `.collapsed` is listed too (2026-12-10): the desktop's collapsed rule
+     outranks the plain one, so the closed drawer's panel was 0px wide and
+     grew to full width while the drawer slid in, its text rewrapping on
+     the way, with reduced motion too. */
+  .life-sidebar .sidebar-panel,
+  .life-sidebar.collapsed .sidebar-panel {
     opacity: 1;
     pointer-events: auto;
     width: 100%;
@@ -3332,32 +3415,94 @@ footer {
     border-radius: 8px;
   }
 
-  .sidebar-fab {
+  /* ── Dock bar (phones; style.css § Dock has the why) ──
+     Today, History, +, Areas along the bottom, above the home indicator.
+     Under the drawer's scrim (99) and the drawer (100), so an open drawer
+     covers it like the rest of the page. */
+  .dock-bar {
+    display: flex;
+    align-items: stretch;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 98;
+    height: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    /* Solid, not glass: through a translucent bar the card text below read as
+       a faint second line under the labels (2026-12-10). */
+    background: var(--surface-solid);
+    border-top: 1px solid rgba(var(--ink-rgb), 0.06);
+    box-shadow: 0 -1px 0 rgba(var(--ink-rgb), 0.05), 0 -8px 24px rgba(var(--shadow-rgb), 0.06);
+  }
+
+  .dock-bar-btn {
+    position: relative;
+    flex: 1;
+    min-width: 44px;
+    height: calc(var(--dock-bar-h) - 12px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: none;
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Every icon sits in a 28px box, the + disc's height, so the four
+     labels line up. */
+  .dock-bar-btn > svg { position: relative; margin: 4px 0; }
+
+  /* Where you are: a soft pill behind the icon, the label in green. */
+  .dock-bar-btn[aria-current="page"] { color: var(--primary); }
+  .dock-bar-btn[aria-current="page"]::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    width: 52px;
+    height: 28px;
+    margin-left: -26px;
+    border-radius: 14px;
+    background: rgba(var(--primary-rgb), 0.1);
+  }
+
+  .dock-bar-btn:active { background: rgba(var(--primary-rgb), 0.06); }
+
+  .dock-bar-add { color: var(--primary); }
+
+  .dock-bar-add-disc {
     display: flex;
     align-items: center;
     justify-content: center;
-    position: fixed;
-    right: 18px;
-    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-    z-index: 98;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    border: 1px solid rgba(var(--glass-rgb), 0.5);
-    background: var(--primary);
+    width: 44px;
+    height: 28px;
+    border-radius: 14px;
     color: var(--on-color);
-    box-shadow: 0 6px 20px rgba(var(--primary-rgb), 0.34), 0 2px 6px rgba(var(--shadow-rgb), 0.14);
-    cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s;
+    background:
+      linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
+      var(--action);
+    box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12),
+                0 3px 10px rgba(var(--action-rgb), 0.3),
+                inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
   }
 
-  .sidebar-fab:active { transform: scale(0.94); }
+  .dock-bar-add:active { background: none; }
+  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.95); }
 
-  /* Out of the way while the drawer is open — the scrim and × take over. */
-  .sidebar-fab[aria-expanded="true"] {
-    opacity: 0;
-    pointer-events: none;
-    transform: scale(0.85);
+  /* The last card ends above the bar, never under it. */
+  #main-content,
+  #main-content.sidebar-open {
+    padding-bottom: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px) + 20px);
   }
 
   /* Stacked columns: the gap between them matches the gap between cards,
@@ -6912,7 +7057,7 @@ footer {
 }
 
 /* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
-   Sits above the page and the drawer button (z 98), below every modal.
+   Sits above the page and the dock bar (z 98; its `bottom` must stay above `--dock-bar-h`), below every modal.
    Calm: dark pill, short label, one Undo, fades by itself. */
 .undo-toast {
   position: fixed;
@@ -7200,4 +7345,262 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   .tour-fade { animation: none; }
+}
+
+/* ============================================================
+   VIEWS — Today and History (js/ui/views.js)
+   ============================================================
+   <html data-view> says which; nothing is rebuilt on a switch. */
+html[data-view="history"] .today-only { display: none !important; }
+html:not([data-view="history"]) #history-view { display: none; }
+
+/* ── History page (js/ui/history/history-page.js) ──
+   A shell until its tabs are filled: title, three tabs, one calm card. */
+/* Left-aligned with the header above it, at a reading width. */
+.history-view {
+  max-width: 760px;
+  margin: 8px 0 40px;
+}
+
+.history-head { margin-bottom: 20px; }
+
+.history-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--text);
+}
+
+.history-subtitle {
+  margin-top: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* A segmented control on a glass track. */
+.history-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: rgba(var(--glass-rgb), 0.5);
+  border: 1px solid rgba(var(--glass-rgb), 0.7);
+  border-bottom-color: rgba(var(--ink-rgb), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--glass-rgb), 0.9), 0 1px 4px rgba(var(--shadow-rgb), 0.05);
+}
+
+.history-tab {
+  min-width: 84px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+
+.history-tab:hover { color: var(--primary); }
+
+.history-tab[aria-selected="true"] {
+  color: var(--primary);
+  background: var(--surface-solid);
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.08), 0 4px 12px rgba(var(--primary-rgb), 0.08);
+}
+
+.history-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.history-panel {
+  padding: 48px 32px;
+}
+
+.history-placeholder {
+  max-width: 440px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.history-placeholder-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.history-placeholder-text {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+@media (max-width: 800px) {
+  .history-view { margin: 0 0 16px; }
+  .history-tabs { display: flex; }
+  .history-tab { flex: 1; min-width: 0; min-height: 40px; }
+  .history-panel { padding: 36px 20px; }
+}
+
+/* ============================================================
+   DOCK — the + sheet (js/ui/add-sheet.js)
+   ============================================================
+   Desktop: a panel floating beside the rail, level with the + that opened
+   it (--add-sheet-top, set from JS). Phones: a bottom sheet over the bar. */
+.add-sheet-overlay {
+  background: rgba(var(--scrim-rgb), 0.22);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 2100;
+}
+
+.add-sheet {
+  position: fixed;
+  left: calc(var(--sidebar-rail-w) + 12px);
+  top: var(--add-sheet-top, 80px);
+  width: 420px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 18px 18px 20px;
+  border-radius: 20px;
+  background: var(--bg);
+  border: 1px solid rgba(var(--glass-rgb), 0.8);
+  box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.06),
+              0 16px 40px rgba(var(--shadow-rgb), 0.16),
+              inset 0 1px 0 rgba(var(--glass-rgb), 0.9);
+  animation: add-sheet-in 0.18s cubic-bezier(0.4,0,0.2,1);
+}
+
+@keyframes add-sheet-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.add-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-left: 2px;
+}
+
+.add-sheet-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.add-sheet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.add-sheet-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: center;
+  min-height: 72px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--glass-rgb), 0.9);
+  border-bottom-color: rgba(var(--ink-rgb), 0.05);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(var(--glass-rgb), 1);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.add-sheet-item:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.06), 0 8px 18px rgba(var(--primary-rgb), 0.1);
+}
+
+.add-sheet-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.add-sheet-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Each tile wears its card's tint, so the choice maps onto the page. */
+.add-sheet-icon {
+  grid-row: 1 / 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-title);
+  background: var(--primary-light);
+}
+.add-sheet-item--done .add-sheet-icon { background: var(--accent-light); }
+.add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); }
+.add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); }
+.add-sheet-item--win .add-sheet-icon { background: var(--secondary-light); }
+.add-sheet-item--lesson .add-sheet-icon { background: var(--tile-lilac); }
+
+.add-sheet-label {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text);
+  align-self: end;
+}
+
+.add-sheet-hint {
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  color: var(--text-muted);
+  align-self: start;
+}
+
+@media (max-width: 800px) {
+  .add-sheet-overlay {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(var(--scrim-rgb), 0.42);
+  }
+  .add-sheet {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(480px, 100%);
+    max-height: 85vh;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    animation-name: add-sheet-up;
+    animation-duration: 0.22s;
+  }
+  .add-sheet-item { min-height: 76px; padding: 12px 10px; }
+}
+
+@keyframes add-sheet-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-sheet { animation: none; }
+  .add-sheet-item,
+  .dock-btn,
+  .history-tab { transition: none; }
+  .add-sheet-item:hover:not(:disabled),
+  .dock-add-btn:hover { transform: none; }
 }

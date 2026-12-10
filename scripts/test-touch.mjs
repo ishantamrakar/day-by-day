@@ -426,7 +426,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
   console.log('  — The drawer while scrolling');
-  await p.tap('#sidebar-fab');
+  await p.tap('#dock-areas-btn'); // the dock bar's Areas
   await p.waitForSelector('#main-content.sidebar-open');
   // Scrolling on an iPhone shows/hides Safari's toolbar, which resizes the
   // window by its height. That used to close the drawer mid-scroll.

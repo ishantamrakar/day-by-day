@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, getGoals, getBacklog, booted, settled, startFocusSession } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -69,6 +69,7 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // Reads treat null as General, but the stored data should be one shape.
   await page.fill('#goal-input', 'Book the dentist');
   await page.press('#goal-input', 'Enter');
+  await confirmTaskWindow(page); // Enter opens the task window; its area starts at General
   check('a goal added with Enter is stored under General', await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('daybyday_store') || '{}');
     const e = Object.values(s.entities || {}).find((x) => x.name === 'Book the dentist');
@@ -343,9 +344,19 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   check('…saved to the backlog', (await stored('Call the plumber')) !== null, true);
   check('…and the backlog input is cleared', await page.inputValue('#backlog-input'), '');
 
-  // ── 3. Enter in the backlog input is still the quick path ──
-  await addBacklogItem(page, 'Water the plants');
-  check('Enter still adds directly, no modal', [await modalTitle(), (await stored('Water the plants')) !== null], [null, true]);
+  // ── 3. Enter in the backlog input asks for the life area too ──
+  // Why (2026-12-10): Enter used to file the task under General without
+  // asking, and the time logged on it went to the wrong area.
+  await page.fill('#backlog-input', 'Water the plants');
+  await page.press('#backlog-input', 'Enter');
+  check('Enter opens the backlog window, pre-filled, nothing saved yet',
+    [await modalTitle(), await page.inputValue('.quick-add-input'), await stored('Water the plants')],
+    ['Add to Backlog', 'Water the plants', null]);
+  const enterChip = await pickSecondArea();
+  await confirmTaskWindow(page);
+  check('…and saves it with the area chosen there',
+    (await stored('Water the plants')).category, (await areaIds())[enterChip]);
+  check('…clearing the card\'s input', await page.inputValue('#backlog-input'), '');
 
   // ── 4. From focus mode, without leaving the session ──
   await addGoal(page, 'Deep work');

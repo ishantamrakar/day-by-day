@@ -7,9 +7,11 @@
 // is its position in state.goals, not in the active subset shown, because
 // completed goals sit in the Done Today card but stay in the same array.
 //
-// Typing a name and pressing Enter adds a goal straight away; the + button
-// opens the task detail modal (pre-filled with whatever was typed) so a
-// category and the repeatable flag can be set first. Both respect MAX_GOALS.
+// Enter and the + button both open the task window, pre-filled with
+// whatever was typed, so a new task gets its life area on the way in
+// (maintainer, 2026-12-10). Enter used to file it under General silently,
+// and an area nobody chose is time logged to the wrong place. The same goes
+// for 5 to Avoid. Both respect their limits (MAX_GOALS, MAX_DISTRACTIONS).
 
 import { formatHours } from '../core/format.js';
 import { pulseBlobEvent } from './blobs.js';
@@ -25,30 +27,20 @@ export function configure(c) {
   _ctx = c;
   const { addGoalBtn, goalInputEl, addDistractionBtn, distractionInputEl } = c;
 
-  addGoalBtn.addEventListener('click', () => {
-    const n = goalInputEl.value.trim();
-    if (n) {
-      // Name already typed — open splash with name pre-filled
-      ctx.openTaskDetailModal({ name: n, category: null, repeatable: false }, addFromModal);
-    } else {
-      // Nothing typed — open blank splash
-      ctx.openTaskDetailModal({ name: '', category: null, repeatable: false }, addFromModal);
-    }
-  });
+  addGoalBtn.addEventListener('click', () => openAddGoalModal(goalInputEl.value.trim()));
   goalInputEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const n = goalInputEl.value.trim();
-      if (!n || ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
-      // Filed under General, like the + button and backlog adds.
-      ctx.state.goals.push({ name: n, hours: 0, progress: 0, category: 'general' });
-      goalInputEl.value = '';
-      ctx.saveState(); ctx.render();
-      pulseBlobEvent('add');
-      if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
-    }
+    // isComposing: Enter that confirms an IME candidate isn't a submit.
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = goalInputEl.value.trim();
+    if (!n || ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
+    openAddGoalModal(n);
   });
-  addDistractionBtn.addEventListener('click', addDistraction);
-  distractionInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addDistraction(); });
+  addDistractionBtn.addEventListener('click', () => openAddDistractionModal(distractionInputEl.value.trim()));
+  distractionInputEl.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = distractionInputEl.value.trim();
+    if (n) openAddDistractionModal(n);
+  });
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -75,12 +67,25 @@ function addFromModal(result) {
   if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
 }
 
-export function addDistraction() {
-  const distractionInputEl = ctx.distractionInputEl;
-  const n = distractionInputEl.value.trim(); if (!n || ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
-  ctx.state.distractions.push({ name: n, hours: 0 }); distractionInputEl.value = '';
-  ctx.saveState(); ctx.render();
-  pulseBlobEvent('distraction');
+// The task window, adding to Top 5. Also the dock's + → Task.
+export function openAddGoalModal(name = '') {
+  ctx.openTaskDetailModal({ name, category: null, repeatable: false }, addFromModal);
+}
+
+// The same window, for 5 to Avoid: a name and the life area its time comes
+// out of. No repeatable toggle: a distraction never carries forward.
+export function openAddDistractionModal(name = '') {
+  if (ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
+  ctx.openTaskDetailModal({
+    name, category: null, title: 'Add to 5 to Avoid', placeholder: 'What should you avoid?',
+    confirmLabel: 'Add', hideRepeatable: true, theme: { accent: 'var(--distraction)' },
+  }, result => {
+    if (!result.name || ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
+    ctx.state.distractions.push({ name: result.name, hours: 0, category: result.category || 'general' });
+    ctx.distractionInputEl.value = '';
+    ctx.saveState(); ctx.render();
+    pulseBlobEvent('distraction');
+  });
 }
 
 export function renderGoals() {

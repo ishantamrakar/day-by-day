@@ -184,10 +184,37 @@ stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § dens
 - **Direction is decided after 10px.** If it's vertical (|dy| > |dx|), or the wrong way, the whole gesture is ignored, so page and drawer scrolling are untouched. All listeners are passive; nothing can delay a scroll.
 - **It follows the finger:** the drawer tracks with `translateX` and the scrim fades in proportionally (`.sidebar-swiping` turns the transition off meanwhile). On release it settles open past **35%** of its width, or on a **flick** (over 0.5 px/ms, measured over the last 100ms, so a finger that stopped before lifting isn't a flick); otherwise it snaps back. A flick the other way cancels even past 35%.
 - **Never starts on:** range sliders (`.progress-slider`, any `input`), text fields, selects, contenteditable, drag handles, the drawer's draggable backlog rows, anything that scrolls sideways, anything in a `.modal-overlay` (the ⋯ sheet, focus mode), or while any modal is open.
-- **During the tour** it only opens, and only on the step that highlights `#sidebar-fab`; it never closes the drawer, so a stray swipe can't send the life-area steps back to "open it".
+- **During the tour** it only opens, and only on the step that highlights `#dock-areas-btn` (the dock bar's Areas); it never closes the drawer, so a stray swipe can't send the life-area steps back to "open it".
 - **Reduced motion:** no tracking; the swipe is judged on release and the drawer opens or closes.
 
 **A full-screen overlay with text fields must fit above the keyboard.** iOS doesn't shrink `position: fixed` elements when the keyboard opens, so their lower part hides behind it. Call `fitToVisibleViewport(overlay)` (`js/ui/keyboard-fit.js`): it sizes the overlay to `window.visualViewport` and scrolls the focused field into view. The overlay must be its own scroll area (`overflow-y: auto`; the base `.modal-overlay` is `overflow: hidden`), and anything pinned inside it with `position: fixed` breaks if an ancestor keeps a `transform`. Focus mode is the one user today.
+
+## Dock (2026-12-10)
+
+The way around the app: Today, History, and + to add anything (`js/ui/views.js`, `js/ui/add-sheet.js`; features.md §
+Today, History and the dock).
+
+**Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History (36px
+`.dock-btn`, icon only, tooltip like the area emoji), **+** (the same size, the one filled button on the rail: the
+liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
+bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
+
+**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · Add ·
+Areas**, each a column of icon and `--fs-label` label, at least 44px each way. `--dock-bar-h` (64px) plus
+`env(safe-area-inset-bottom)` for the iPhone home indicator; frosted (`--glass-rgb` at 0.94 + blur) with a hairline on
+top. Icons sit in a 28px box, the height of the Add disc, so the labels line up; the current view gets a soft pill
+behind its icon. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
+area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
+scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast
+clears it (keep its `bottom` above `--dock-bar-h`).
+
+**The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
+(`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
+menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
+closes it and returns focus to the +.
+
+**Motion:** the sheet slides in (0.18–0.22s) and the hover lifts are off under `prefers-reduced-motion`; a view switch
+has no animation at all.
 
 ## Modals
 
@@ -228,7 +255,8 @@ so it stays body-level and stacks above the focus screen by z-index (9500 vs
 
 **One task modal, themed — not copied.** `openTaskDetailModal(initial, onConfirm)`
 serves Top 5's +, the backlog's + and focus mode. Callers vary it through
-`initial`: `title` (e.g. "Add to Backlog") and `theme: { accent, dark }`.
+`initial`: `title` (e.g. "Add to Backlog"), `theme: { accent, dark }`, and (2026-12-10, for 5 to Avoid)
+`placeholder`, `confirmLabel` and `hideRepeatable`.
 `accent` is any CSS colour and sets `--modal-accent` (primary button, toggle,
 focus ring); `dark` adds `.task-modal--dark`, the same modal recoloured for dark
 surroundings and tinted with the accent. Focus mode passes `dark` plus its live

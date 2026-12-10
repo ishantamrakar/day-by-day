@@ -16,7 +16,12 @@ let _ctx = null;
 export function configure(c) {
   _ctx = c;
   if (ctx.addQuickBtn) ctx.addQuickBtn.addEventListener('click', () => ctx.openLogDoneModal());
-  if (ctx.quickInputEl) ctx.quickInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addQuickDone(); });
+  // Enter opens the same window as +, pre-filled with what was typed, so the
+  // win gets its life area and hours (maintainer, 2026-12-10). It used to log
+  // straight away under General. isComposing: an IME's Enter isn't a submit.
+  if (ctx.quickInputEl) ctx.quickInputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && ctx.quickInputEl.value.trim()) ctx.openLogDoneModal();
+  });
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 

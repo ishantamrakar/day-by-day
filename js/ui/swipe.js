@@ -66,7 +66,7 @@ export function initSidebarSwipe({ sidebar, scrim, isOpen, setOpen, isMobileLayo
     const open = isOpen();
     // The tour: opening only on the step that asks for it, never closing.
     if (document.querySelector('.tour-layer')) {
-      if (open || !document.querySelector('#sidebar-fab.tour-target')) return null;
+      if (open || !document.querySelector('#dock-areas-btn.tour-target')) return null;
     }
     const x = e.touches[0].clientX;
     if (open) {

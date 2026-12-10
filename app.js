@@ -64,6 +64,9 @@ import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
 import { showUndoToast, dismissUndoToast } from './js/ui/undo-toast.js';
+import * as Views from './js/ui/views.js';
+import * as AddSheet from './js/ui/add-sheet.js';
+import { mountHistoryPage } from './js/ui/history/history-page.js';
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -533,7 +536,7 @@ if (tab.active) (function () {
   const sidebarCatDots = document.getElementById('sidebar-cat-dots');
   const addCategoryBtn = document.getElementById('add-category-btn');
   const sidebarScrim = document.getElementById('sidebar-scrim');
-  const sidebarFab = document.getElementById('sidebar-fab');
+  const dockAreasBtn = document.getElementById('dock-areas-btn');
 
   // =========================================================
   // CLOCK
@@ -578,7 +581,7 @@ if (tab.active) (function () {
     get setupSidebarBacklogDrag() { return setupSidebarBacklogDrag; },
     isModalOpen, isFocusFullscreenOpen, undoStack,
     storageGet, storageSet,
-    lifeSidebar, sidebarCategoriesEl, sidebarCatDots, sidebarScrim, sidebarFab,
+    lifeSidebar, sidebarCategoriesEl, sidebarCatDots, sidebarScrim, dockAreasBtn,
     sidebarExpandBtn, sidebarCloseBtn, addCategoryBtn,
   });
   const { isMobileLayout, initSidebar, renderSidebar } = Sidebar;
@@ -869,6 +872,28 @@ if (tab.active) (function () {
       CoreState.setState(state); // reassignment — core must not keep the archived day
       saveState(); render();
     }
+  });
+
+  // =========================================================
+  // DOCK — wiring only
+  // =========================================================
+  // Today / History (js/ui/views.js, the hash decides), the History page
+  // (js/ui/history/), and the + sheet (js/ui/add-sheet.js), whose choices
+  // open each card's own add flow. The rail and bottom bar are index.html.
+  AddSheet.configure({
+    openAddGoal: () => Tasks.openAddGoalModal(),
+    openAddDistraction: () => Tasks.openAddDistractionModal(),
+    openLogDone: () => openLogDoneModal(),
+    openAddBacklog: () => openAddToBacklogModal(''),
+    addWin: text => Journal.addSuccess(text),
+    addLesson: text => Journal.addFailure(text),
+    isTop5Full: () => getActiveGoals().length >= MAX_GOALS,
+    isAvoidFull: () => state.distractions.length >= MAX_DISTRACTIONS,
+    currentView: Views.currentView,
+    showView: Views.showView,
+  });
+  Views.initViews({
+    onShow: view => { if (view === 'history') mountHistoryPage(document.getElementById('history-view')); },
   });
 
   // =========================================================
@@ -1229,6 +1254,8 @@ if (tab.active) (function () {
 
   // First run: the tour, over the day modal the example yesterday just opened.
   if (firstRun) {
+    // The tour walks Today's cards, so it runs there even from a #history link.
+    Views.showView('today', { replace: true });
     startFirstRunTour({
       getGoals: () => state.goals,
       addExampleGoals: () => {

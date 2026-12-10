@@ -32,6 +32,7 @@ const SUITES = [
   'scripts/test-tabs.mjs',           //  12s
   'scripts/test-appearance.mjs',     //   9s
   'scripts/test-ledger.mjs',         //   9s (local, 2026-12-10)
+  'scripts/test-dock.mjs',           //   8s (6s on a Mac, 2026-12-10)
   'scripts/test-shared-time.mjs',    //   8s
   'scripts/test-rollover.mjs',       //   5s
   'scripts/test-growth.mjs',         //   5s

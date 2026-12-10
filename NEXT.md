@@ -13,13 +13,15 @@
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
 - **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
-- **Merged: batch 1 (#35), lighter CI (#36), batch 2 (#37), batch 3 (#38).** Batch 3 found a test that tested
-  nothing (the time ring's Escape "dismiss"); Escape not closing that modal is in roadmap.md § Known Bugs.
-- **`fix/deterministic-tests-5` (2026-12-10, uncommitted), batch 4:** test-checkpoints.mjs and test-touch.mjs have no
-  fixed waits. Checkpoints: flowing clock to get in and out of a session (waiting on screens), paused inside it
-  (minutes move only by fastForward). Touch: waits on the ⋯ sheet, boot, overlays; the toolbar-resize check now
-  waits for the `resize` event itself (it fires on the next frame, after setViewportSize returns). Mutation-checked:
-  a checkpoint bridging an hour, no check on arrival, the drawer closing on every resize.
+- **Merged: batches 1–4 (#35, #37, #38, #39) and lighter CI (#36).** Batch 3 found a test that tested nothing (the
+  time ring's Escape "dismiss"); Escape not closing that modal is in roadmap.md § Known Bugs.
+- **`fix/deterministic-tests-6` (2026-12-10, uncommitted), batch 5, the last:** day-logic, rollover-edges, growth,
+  rollover, tabs and whats-new have no fixed waits, so no `waitForTimeout` is left in any test file. Reloads wait for
+  boot; everything else the app does inside its handlers. Tabs: "the inactive tab never saves" ran on 1.5s of real
+  time, too short for the minute check; it now runs a fake clock 2 minutes ahead (mutation-checked: a minute timer
+  that writes the store fails it; the old wait couldn't see it).
+  Also found where the long suites spent their time: `clock.runFor()` over minutes plays every animation frame.
+  `fastForward` instead (tabs, rollover-edges, the phone suite's idle-close checks), mutation-checked each time.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -36,10 +38,9 @@
 
 ## Next up (agreed plan)
 
-1. **Commit batch 4 (`fix/deterministic-tests-5`), PR into develop.**
-2. **Finish deterministic tests:** batch 5 day-logic (18), rollover-edges (5), growth (5), rollover (4), tabs (4), whats-new (2).
-   Then a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
-   Check each batch in the CI image (dev-workflow.md) before handing over.
+1. **Commit batch 5 (`fix/deterministic-tests-6`), PR into develop.**
+2. **Batch 6, the guard:** a source check like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a
+   reason comment, so the fixed waits can't creep back. Then #33 is unblocked.
 3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
    step; plus the commit convention (Conventional Commits, CI check on PR subjects).
 4. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.

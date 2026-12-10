@@ -388,16 +388,20 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('Back returns to the resting screen', await view(), REST);
 
   await p.tap('.focus-col-right .focus-box-head');
-  await p.clock.runFor(30 * 1000);
+  // fastForward, not runFor: runFor plays every animation frame of these
+  // minutes, which was most of this suite's time. The idle check compares
+  // timestamps (js/ui/focus-boxes.js), so the one call a jump makes decides
+  // it exactly as the many calls of real time would.
+  await p.clock.fastForward(30 * 1000);
   check('half a minute idle: still open', (await view()).back, 1);
-  await p.clock.runFor(35 * 1000);
+  await p.clock.fastForward(35 * 1000);
   check('a minute idle: back to the resting screen', await view(), REST);
   await p.tap('.focus-bar-note');
-  await p.clock.runFor(65 * 1000);
+  await p.clock.fastForward(65 * 1000);
   check('a minute idle closes the note box too', await view(), REST);
   await p.tap('.focus-col-right .focus-box-head');
   await p.tap('.focus-breathe-card .focus-tool-btn');
-  await p.clock.runFor(70 * 1000);
+  await p.clock.fastForward(70 * 1000);
   check('box breathing running: idling doesn\'t close it', (await view()).back, 1);
   await p.tap('.focus-breathe-card .focus-tool-btn');
   await p.tap('.focus-box-back');

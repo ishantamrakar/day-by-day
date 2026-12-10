@@ -22,16 +22,21 @@ async function openTab(context, url, errors) {
   p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
   await p.goto(url, { waitUntil: 'networkidle' });
-  await p.waitForTimeout(500);
+  await ready(p);
   return p;
 }
+
+// A tab is settled once it has booted, or once it has shown the overlay
+// instead of booting (a session runs elsewhere).
+const ready = (p) => p.waitForFunction(() =>
+  !!window.DayByDayApp || !!document.querySelector('.tab-elsewhere-overlay'));
 
 async function useHere(p) {
   await Promise.all([
     p.waitForEvent('load'),
     p.click('.tab-elsewhere-overlay button'),
   ]);
-  await p.waitForTimeout(500);
+  await ready(p);
 }
 
 const ELSEWHERE = 'Day by Day is open in another tab';
@@ -43,6 +48,9 @@ await runSuite('One active tab', 8317, async ({ page, check }) => {
   const url = page.url();
   const context = await newContext(page.context().browser(), { viewport: { width: 1400, height: 1000 } });
   await markOnboarded(context);
+  // A fake clock, flowing as normal, so the inactive tab's timers can be run
+  // ahead below. One clock for the whole context: every tab shares it.
+  await context.clock.install();
   const errors = [];
   const a = await openTab(context, url, errors);
   await a.evaluate(() => localStorage.setItem('daybyday_sidebar', 'collapsed'));
@@ -62,8 +70,11 @@ await runSuite('One active tab', 8317, async ({ page, check }) => {
 
   await addGoal(b, 'From tab B');
   const storedAfterB = await b.evaluate(() => localStorage.getItem('daybyday_store'));
-  // The inactive tab's timers keep running; none of them may save.
-  await a.waitForTimeout(1500);
+  // The inactive tab's timers keep running; none of them may save. Jumping two
+  // minutes fires every timer due by then, the once-a-minute new-day check
+  // included. fastForward, not runFor: runFor plays every animation frame of
+  // those two minutes in every tab, and took the suite from 17s to over a minute.
+  await context.clock.fastForward(2 * 60 * 1000);
   check('the inactive tab never overwrites the store',
     await b.evaluate(() => localStorage.getItem('daybyday_store')) === storedAfterB, true);
 
@@ -88,7 +99,7 @@ await runSuite('One active tab', 8317, async ({ page, check }) => {
 
   console.log('  — reloading the active tab mid-session (crash recovery)');
   await a.reload({ waitUntil: 'networkidle' });
-  await a.waitForTimeout(500);
+  await ready(a);
   check('a reload of the active tab keeps it active', await overlay(a), null);
   check('and offers to pick the session up',
     await a.evaluate(() => !!document.querySelector('.focus-restore-overlay')), true);

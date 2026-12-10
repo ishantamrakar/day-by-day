@@ -75,10 +75,6 @@ const LESSON_SUGGESTIONS = {
 
 let activeFocusOverlay = null;
 
-// app.js tears the overlay down itself at a day rollover (it owns the
-// archive-then-replace sequence), so it needs a way to clear this module's
-// handle without reaching into the binding.
-export function clearActiveOverlay() { activeFocusOverlay = null; }
 
 // Attention: how often a running session re-checks its checkpoints (the
 // thresholds themselves live in js/core/checkpoints.js), and how long a new
@@ -88,6 +84,8 @@ const CHECKPOINT_PERSIST_MS = 10 * 1000;
 
 // "11:42 AM" — how checkpoints and session times are shown.
 const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// "Tuesday" for a YYYY-MM-DD date (noon, so no time zone edge flips the day).
+const weekdayName = date => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'long' });
 
 
 export function openFocusModal(goal, index) {
@@ -1058,6 +1056,12 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
 
     const label = makeLabel('How did it go?');
     const sub = makeLabel('No judgment — just honest.', 'focus-entry-sublabel');
+    // Past midnight, the session's day is still open (app.js checkForNewDay):
+    // say which day the time goes to, so it isn't a surprise tomorrow.
+    if (ctx.getTodayString() !== ctx.state.date) {
+      sub.textContent += ` It's past midnight, so this session counts on ${weekdayName(ctx.state.date)}, the day it began.`;
+      sub.classList.add('focus-day-note');
+    }
 
     // ── Focus % slider ───────────────────────────────────────
     const sliderSection = document.createElement('div');
@@ -1292,6 +1296,9 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       if (!ctx.state.focusSessions) ctx.state.focusSessions = [];
       const session = {
         timestamp: Date.now(),
+        // When it began, so History can place it on a timeline (2026-12-10;
+        // older records only have `timestamp`, the end).
+        startedAt: sessionStartTime || null,
         goalName: goal.name,
         goalIndex: index,
         // Store only the category id; emoji/color are resolved live at render
@@ -1372,22 +1379,13 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   }
 }
 
-// A session left running past midnight belongs to the day it started on,
-// not to the one you woke up in. Rather than discard it (hours genuinely
-// worked) or credit it to today (hours nobody worked), retire it onto its
-// own day in history, capped at the time from its start to end of that day.
-//
-// The cap matters: an untended session reads as 14h when the real work was
-// maybe two. We can't know the true figure, so we record a deliberately
-// conservative one — OVERNIGHT_CREDIT_HOURS — and mark the session
-// `unattended` so the journal can say the number is an estimate. Erring low
-// is the honest direction here: overstating hours is the one outcome that
-// would make the whole log untrustworthy.
 // Crash recovery: a snapshot in FOCUS_SNAPSHOT_KEY means the tab crashed
-// or reloaded mid-session (deliberate closes always clear it). Offer to
-// pick the session back up. Same-day only — a session from an earlier day
-// is retired onto that day (see retireStaleFocusSession) rather than
-// resumed, since its clock has been running unattended overnight.
+// or reloaded mid-session (deliberate closes always clear it). Offer to pick
+// the session back up, or wrap it up counted to its last activity. That holds
+// for a session from last night too: its day is kept open for it (js/core/
+// state.js loadState), since a session counts on the day it began. Only a
+// snapshot older than the open day (a leftover) is retired onto its own day
+// in history (retireStaleFocusSession), counted only as far as it's certain.
 export function checkForCrashedFocusSession() {
   const raw = storageGet(FOCUS_SNAPSHOT_KEY);
   if (!raw) return;
@@ -1398,7 +1396,7 @@ export function checkForCrashedFocusSession() {
     return;
   }
   if (snap.date !== ctx.state.date) {
-    // From an earlier day: retire it onto the day it was worked (js/core/
+    // Older than the open day: retire it onto the day it was worked (js/core/
     // sessions.js) rather than resuming a clock that has been running unwatched.
     const gain = Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory });
     // The hours go to the goal on its own day; the life area's all-time total
@@ -1425,14 +1423,17 @@ export function checkForCrashedFocusSession() {
 
   const title = document.createElement('p');
   title.className = 'focus-idle-title';
-  title.textContent = 'Pick up where you left off?';
+  // From before midnight: say so, and which day it counts on.
+  const fromEarlierDay = snap.date !== ctx.getTodayString();
+  title.textContent = fromEarlierDay ? 'Your session from last night is still open' : 'Pick up where you left off?';
 
   const info = document.createElement('p');
   info.className = 'focus-idle-away';
   // The last checkpoint (older snapshots: when last saved) is as far as the
   // session is certain; the time after it is unknown.
   const lastAt = snap.lastCheckpoint || snap.savedAt || snap.sessionStartTime;
-  info.textContent = `A focus session on “${snap.goalName}” has been running since ${clockTime(snap.sessionStartTime)}. Your last activity in it was at ${clockTime(lastAt)}.`;
+  info.textContent = `A focus session on “${snap.goalName}” has been running since ${clockTime(snap.sessionStartTime)}. Your last activity in it was at ${clockTime(lastAt)}.`
+    + (fromEarlierDay ? ` It counts on ${weekdayName(snap.date)}, the day it began.` : '');
   const confirmed = confirmedMinutes(snap.sessionStartTime, lastAt);
 
   function makeBtn(text, extraClass) {

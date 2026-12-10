@@ -31,11 +31,11 @@ export const RELEASES = [
     date: '2026-12-09',
     items: [
       { kind: 'new', text: 'A guided tour of the app, from your first task to bringing one up from the backlog, and tips the first time you focus. Replay it any time from Settings.' },
-      { kind: 'new', text: 'Update notes like these. Past ones are in Settings → What\'s new.' },
-      { kind: 'new', text: 'Phones: swipe right to open your life areas, and left to close them. With Reduce Motion on, the sidebar and the tour no longer slide.' },
+      { kind: 'new', text: 'Update notes like these, also in Settings → What\'s new. Phones: swipe right or left to open and close your life areas.' },
       { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar. Prefer a plain background? Settings → Appearance.' },
-      { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits.' },
-      { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, and typing never jumps fields. Focus mode\'s tools always fit; Escape closes the time window.' },
+      { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits, and focus mode\'s tools always fit on screen.' },
+      { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, typing never jumps fields. Escape closes the time window; Reduce Motion stops sliding.' },
+      { kind: 'fixed', text: 'A focus session that runs past midnight counts on the day it began, all of it, instead of closing on its own. Past days are now kept for good.' },
     ],
   },
 ];

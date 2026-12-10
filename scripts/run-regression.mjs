@@ -28,6 +28,7 @@ const SUITES = [
   'scripts/test-whats-new.mjs',      //  17s
   'scripts/test-day-logic.mjs',      //  16s
   'scripts/test-hints.mjs',          //  14s
+  'scripts/test-midnight-session.mjs', // 10s
   'scripts/test-tabs.mjs',           //  12s
   'scripts/test-appearance.mjs',     //   9s
   'scripts/test-shared-time.mjs',    //   8s

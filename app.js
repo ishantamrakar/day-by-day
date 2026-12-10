@@ -659,14 +659,13 @@ if (tab.active) (function () {
   });
   const { openFocusModal, checkForCrashedFocusSession } = FocusMode;
 
-  // Midnight passed with a session still on screen. Tear the overlay down and
-  // file the hours on the day they were worked — the record itself is built by
-  // js/core/sessions.js, shared with the reloaded-next-day path so the two
-  // can't drift into recording different shapes for the same situation.
+  // The day is rolling over with a focus-session snapshot but no session on
+  // screen (checkForNewDay waits while one is). File it on the day it was
+  // worked: the record is built by js/core/sessions.js, shared with the
+  // reloaded-next-day path so the two can't record different shapes.
   function closeFocusSessionForRollover(prevDay) {
-    const overlay = document.querySelector('body > .focus-fullscreen-overlay');
     const snap = CoreSessions.readSnapshot();
-    if (!overlay && !snap) return;
+    if (!snap) return;
 
     const gain = CoreSessions.retireSessionIntoDay(prevDay, snap);
     if (gain > 0) {
@@ -677,11 +676,6 @@ if (tab.active) (function () {
     }
 
     CoreSessions.clearSnapshot();
-    if (overlay) overlay.remove();
-    FocusMode.clearActiveOverlay();
-    // No further cleanup needed: the body MutationObserver drops the
-    // focus-fullscreen-open class and unpauses the blobs, and the ambient
-    // screen's intervals self-clear on their `isConnected` guard.
   }
 
   // =========================================================
@@ -892,6 +886,11 @@ if (tab.active) (function () {
   function isFocusFullscreenOpen() {
     return !!document.querySelector('body > .focus-fullscreen-overlay');
   }
+  // A focus session, or the prompt to pick a crashed one back up.
+  function focusSessionOnScreen() {
+    return !!document.querySelector('body > .focus-fullscreen-overlay, body > .focus-restore-overlay');
+  }
+  let sessionWasOnScreen = false;
   new MutationObserver(() => {
     // Class goes on <html>: overflow:hidden on body alone doesn't reliably
     // stop viewport wheel scrolling in Chromium.
@@ -907,6 +906,11 @@ if (tab.active) (function () {
     const focusOpen = isFocusFullscreenOpen();
     document.documentElement.classList.toggle('focus-fullscreen-open', focusOpen);
     DayByDayBlobs.setOccluded(focusOpen);
+    // A session that held its day open past midnight has just ended (saved,
+    // skipped or discarded): roll over now, not at the next minute's check.
+    const sessionOn = focusSessionOnScreen();
+    if (sessionWasOnScreen && !sessionOn) checkForNewDay();
+    sessionWasOnScreen = sessionOn;
   }).observe(document.body, { childList: true });
 
   // =========================================================
@@ -1026,14 +1030,20 @@ if (tab.active) (function () {
     // A tab another tab took over is frozen: no rollover, no modal under the
     // overlay (its writes are stopped anyway).
     if (!canWrite()) return;
+    // A focus session counts on the day it began (maintainer, 2026-12-10), so
+    // while one is on screen (or its crash prompt is) the day stays open. It
+    // rolls over the moment the session ends: the MutationObserver above calls
+    // this again when the overlay goes. Rolling over underneath it would point
+    // its exit save (`state.goals[index]`) at the new day, which has no tasks
+    // until the day-start modal is answered: the hours would be lost. Until
+    // 2026-12-10 the session was closed at midnight instead, silently, counting
+    // only up to 23:59:59.
+    if (focusSessionOnScreen()) return;
     // Forward only: a clock that went back keeps the current day (isNewDay).
     if (isNewDay(state.date, getTodayString())) {
       const prev = state;
-      // Close any focus session still running as the day turns. Its exit
-      // handler closes over `state.goals[index]`, so left open it would log
-      // last night's hours against a goal on the fresh day. Tear the overlay
-      // down BEFORE archiving, so the retired session lands in `prev` and is
-      // archived along with it.
+      // Safety net: a snapshot with nothing on screen (shouldn't happen; the
+      // crash prompt shows at boot) is filed on its own day before archiving.
       closeFocusSessionForRollover(prev);
       archiveDay(prev);
       // The same builder loadState uses on reopen, so both rollover paths

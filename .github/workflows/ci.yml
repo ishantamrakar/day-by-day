@@ -55,8 +55,13 @@ jobs:
         run: npm ci
 
       # The PR's own commits, against docs/dev-workflow.md § Commit messages.
+      # safe.directory: in a container the checkout belongs to another user,
+      # and git refuses to read it ("dubious ownership"); checkout's own
+      # setting doesn't carry over to later steps.
       - name: Commit messages
-        run: node scripts/check-commits.mjs "origin/${{ github.base_ref }}"
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          node scripts/check-commits.mjs "origin/${{ github.base_ref }}"
 
       - name: Lint (ESLint)
         run: npm run lint

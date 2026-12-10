@@ -36,8 +36,9 @@
   keeps every day and Done Today; sessions get `startedAt`.
 - **Merged: `feature/hours-record` (H2, #47)** (the hours record, `daybyday_ledger`) and **`feature/dock` (H3, #48)**
   (Today / History views, the dock, the + sheet, Enter opens the area picker).
-- **Releasing 0.10.0 (2026-12-10, `chore/release-0.10.0`):** notes dated, CHANGELOG brought up to date. Then
-  develop → main, tag `v0.10.0`. The next user-visible change starts a 0.11.0 entry (and bumps package.json).
+- **Releasing 0.10.0 (2026-12-10):** notes dated, CHANGELOG up to date (#49). The develop → main PR (#50) failed
+  the commit check on two commits from before the convention; `fix/commit-check-history` skips commits older than
+  the check (`CONVENTION_START`). Then merge #50, tag `v0.10.0`. The next user-visible change starts a 0.11.0 entry (and bumps package.json).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates

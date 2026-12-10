@@ -23,7 +23,7 @@ git push -u origin feature/my-thing      # open PR into develop
 
 ## Commit messages
 
-Conventional Commits (adopted 2026-12-10; the history already read this way). CI checks every commit a PR adds (`scripts/check-commits.mjs`; locally `npm run check:commits`):
+Conventional Commits (adopted 2026-12-10; the history already read this way). CI checks every commit a PR adds (`scripts/check-commits.mjs`; locally `npm run check:commits`), except commits older than the check itself (`CONVENTION_START`), which predate the convention:
 
 ```
 type(scope): summary in the imperative, lowercase, no period

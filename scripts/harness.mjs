@@ -208,6 +208,18 @@ export async function booted(p) {
   await p.waitForFunction(() => !!window.DayByDayApp);
 }
 
+// From the focus modal (a task's Focus button, already clicked) into a
+// running session, skipping the intention and the check-in. Each screen
+// stays clickable while the next one builds (transition() in
+// js/ui/focus-mode.js), and both have a .focus-skip-btn, so each is clicked by its
+// own text: Playwright waits for that screen's button and for it to be still.
+export async function startFocusSession(page) {
+  await page.click('.focus-enter-btn--secondary');
+  await page.click('.focus-skip-btn:text-is("Skip intention")');
+  await page.click('.focus-skip-btn:text-is("Skip")');
+  await page.waitForSelector('.focus-ambient-screen .focus-col-right');
+}
+
 // Runs `action`, which makes the page reload or navigate (the tour's finish
 // and skip, Settings → Replay), and waits for the new page to boot.
 export async function reloadedBy(p, action) {

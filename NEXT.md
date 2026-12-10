@@ -13,11 +13,12 @@
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
 - **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
-- **`fix/deterministic-tests-2` (2026-12-09, uncommitted), batch 1:** harness helpers wait on nothing (`addGoal`,
-  `addBacklogItem` are synchronous; `swipe()` has no real-time pauses, its events carry timestamps); test-touch's
-  vertical swipe ends held (a fling carried the slider away under load); test-backlog's completion-window suite runs
-  on a PAUSED fake clock (no more 3× retry; `install()` alone lets time flow) and its drags hover before measuring.
-  Green 2× locally and 2× in the CI image. Rules written in dev-workflow.md § Writing a deterministic test.
+- **Merged: batch 1 (#35) and lighter CI (#36).**
+- **`fix/deterministic-tests-3` (2026-12-09, uncommitted), batch 2:** test-backlog.mjs and test-appearance.mjs have no
+  fixed waits. New harness helper `startFocusSession()` clicks each focus screen's button by its text (the old screen
+  stays clickable 280ms). Modal Enter goes to `.quick-add-input` itself (it's focused on a 60ms timer). Appearance runs
+  on a paused fake clock (drift is rAF, swirls are timers). Mutation-checked: drift left running when off; Escape
+  saving. CI image: backlog 50s → 35s, appearance 13s → 8s.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -34,9 +35,10 @@
 
 ## Next up (agreed plan)
 
-1. **Commit batch 1 of `fix/deterministic-tests-2`** (or continue to batch 2 first, maintainer's call).
-2. **Finish deterministic tests (batch 2+):** about 130 `waitForTimeout` left: backlog 25, hours 22, day-logic 18,
-   touch 18, checkpoints 16, shared-time 12, appearance 6, growth 5, rollover-edges 5, rollover 4, tabs 4, whats-new 2.
+1. **Commit batch 2 (`fix/deterministic-tests-3`), PR into develop.**
+2. **Finish deterministic tests:** batch 3 hours (22) + shared-time (12); batch 4 touch (18) + checkpoints (16);
+   batch 5 day-logic (18), rollover-edges (5), growth (5), rollover (4), tabs (4), whats-new (2). checkpoints and
+   shared-time should switch to `startFocusSession()`.
    Then a static guard like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a reason comment.
    Check each batch in the CI image (dev-workflow.md) before handing over.
 3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"

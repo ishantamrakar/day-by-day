@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, getGoals, getBacklog, booted, settled } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, getGoals, getBacklog, booted, settled, startFocusSession } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -35,7 +35,6 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
     const tmp = rows.find((r) => r.textContent.includes('__tmp__'));
     if (tmp) tmp.querySelector('.task-delete').click();
   });
-  await page.waitForTimeout(300);
 
   // Demote via the real button.
   await page.evaluate(() => {
@@ -43,7 +42,6 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
       .find((r) => r.textContent.includes('Write the report'));
     row.querySelector('.btn-demote').click();
   });
-  await page.waitForTimeout(400);
 
   const shelved = (await getBacklog(page)).find((b) => b.name === 'Write the report');
   check('demote preserves hours + progress', shelved && { h: shelved.hours, p: shelved.progress },
@@ -51,7 +49,7 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
 
   // Reload — proves it persisted through the store, not just in memory.
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   const afterReload = (await getBacklog(page)).find((b) => b.name === 'Write the report');
   check('shelved values survive a reload', afterReload && { h: afterReload.hours, p: afterReload.progress },
     { h: 2.5, p: 60 });
@@ -62,7 +60,6 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
       .find((r) => r.textContent.includes('Write the report'));
     row.querySelector('.btn-promote').click();
   });
-  await page.waitForTimeout(400);
   const restored = (await getGoals(page)).find((g) => g.name === 'Write the report');
   check('promote restores hours + progress', restored && { h: restored.hours, p: restored.progress },
     { h: 2.5, p: 60 });
@@ -72,7 +69,6 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // Reads treat null as General, but the stored data should be one shape.
   await page.fill('#goal-input', 'Book the dentist');
   await page.press('#goal-input', 'Enter');
-  await page.waitForTimeout(300);
   check('a goal added with Enter is stored under General', await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('daybyday_store') || '{}');
     const e = Object.values(s.entities || {}).find((x) => x.name === 'Book the dentist');
@@ -82,7 +78,7 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // ── 4. Demoting a goal can be undone, by button or by drag ──
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(300);
+  await booted(page);
   for (const n of ['Alpha', 'Bravo', 'Charlie']) await addGoal(page, n);
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')].find((r) => r.textContent.includes('Bravo'));
@@ -92,13 +88,14 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   });
   const goalNames = async () => (await getGoals(page)).map((g) => g.name);
   const backlogNames = async () => (await getBacklog(page)).map((b) => b.name);
-  const undo = async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(300); };
+  // Every action here (demote, undo, delete, promote) saves and renders inside
+  // its own click or key handler (app.js, js/ui/*.js): done when it returns.
+  const undo = () => page.keyboard.press('Control+z');
 
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')].find((r) => r.textContent.includes('Bravo'));
     row.querySelector('.btn-demote').click();
   });
-  await page.waitForTimeout(300);
   check('demote button moves the goal to the backlog', [await goalNames(), await backlogNames()],
     [['Alpha', 'Charlie'], ['Bravo']]);
   await undo();
@@ -137,13 +134,14 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // can't fill Top 5 while the modal is open, so the test does it directly.
   await page.fill('#goal-input', 'Renew passport');
   await page.click('#add-goal-btn');
-  await page.waitForTimeout(300);
+  await page.waitForSelector('.quick-add-input');
   await page.evaluate(() => {
     const goals = window.DayByDayApp.getGoals();
     goals.push({ name: 'Filler 1', hours: 0, progress: 0 }, { name: 'Filler 2', hours: 0, progress: 0 });
   });
-  await page.keyboard.press('Enter'); // confirms the modal
-  await page.waitForTimeout(400);
+  // On the field itself: the modal focuses it on a short timer
+  // (js/ui/modals.js), so a bare keyboard Enter could land elsewhere.
+  await page.press('.quick-add-input', 'Enter'); // confirms the modal
   check('nothing beyond five goals in Top 5', (await getGoals(page)).filter((g) => g.progress < 100).length, 5);
   check('the task went to the backlog instead', (await backlogNames()).includes('Renew passport'), true);
   check('the add input is cleared', await page.inputValue('#goal-input'), '');
@@ -159,9 +157,10 @@ function visibleRows(page) {
 // done but still drawn, so anything that maps screen rows to goals must skip
 // it, and the delayed re-render must not tear down a drag or an edit.
 //
-// The window is an app timer (350ms), so it runs on Playwright's fake clock,
-// paused: it stays open until the test moves the clock on. A press is then inside it
-// every time, on any machine (it used to be raced in real time, with retries).
+// The window is an app timer (the completion delay in js/ui/tasks.js), so it
+// runs on Playwright's fake clock, paused: it stays open until the test moves
+// the clock on, and a press is inside it every time. Don't race it in real
+// time: on a slow CI runner the press missed it.
 await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check }) => {
   await page.clock.install();
   const reset = async () => {
@@ -253,7 +252,8 @@ await runSuite('Small UI rules', 8310, async ({ page, check }) => {
     s.value = '100';
     s.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await page.waitForTimeout(600);
+  // The line updates when Top 5 re-renders after the completion animation.
+  await page.waitForFunction(() => !document.querySelector('#goals-list .task-item'));
   const line = await page.textContent('#encouragement-text');
   check('one finished goal is not "All 1 goals"', /All 1 goals/.test(line), false);
   check('the backup summary says "1 task", not "1 tasks"', describeBackup({ keys: {
@@ -270,8 +270,7 @@ await runSuite('Small UI rules', 8310, async ({ page, check }) => {
         Storage.prototype.setItem = function (k, v) { window.__writes++; return window.__origSetItem.call(this, k, v); };
       }
     });
-    await fn();
-    await page.waitForTimeout(200);
+    await fn(); // saves happen inside the key handlers: nothing pending after
     return page.evaluate(() => window.__writes);
   };
   const openEditor = () => page.evaluate(() => {
@@ -317,14 +316,15 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   const areaIds = () => page.evaluate(() =>
     JSON.parse(localStorage.getItem('daybyday_store') || '{}').categories.filter((c) => !c.archived && !c.deleted).map((c) => c.id));
 
+  const modalOpen = () => page.waitForSelector('.quick-add-modal-overlay .quick-add-title');
+
   // ── 1. The backlog card's + opens the modal ──
   await page.click('#add-backlog-btn');
-  await page.waitForTimeout(300);
+  await modalOpen();
   check('+ with nothing typed opens the modal, titled for the backlog', await modalTitle(), 'Add to Backlog');
   await page.fill('.quick-add-input', 'Fix the bike light');
   const chipIndex = await pickSecondArea();
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
+  await page.press('.quick-add-input', 'Enter');
   check('the task lands in the backlog with the chosen area',
     (await stored('Fix the bike light')).category, (await areaIds())[chipIndex]);
   check('nothing was added to Top 5', (await getGoals(page)).length, 0);
@@ -332,10 +332,9 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   // ── 2. Typed text carries into the modal ──
   await page.fill('#backlog-input', 'Call the plumber');
   await page.click('#add-backlog-btn');
-  await page.waitForTimeout(300);
+  await modalOpen();
   check('typed text is pre-filled', await page.inputValue('.quick-add-input'), 'Call the plumber');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
+  await page.press('.quick-add-input', 'Enter');
   check('…saved to the backlog', (await stored('Call the plumber')) !== null, true);
   check('…and the backlog input is cleared', await page.inputValue('#backlog-input'), '');
 
@@ -346,13 +345,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   // ── 4. From focus mode, without leaving the session ──
   await addGoal(page, 'Deep work');
   await page.click('#goals-list .task-focus-btn');
-  await page.waitForTimeout(400);
-  await page.click('.focus-enter-btn--secondary');
-  await page.waitForTimeout(500);
-  await page.click('.focus-skip-btn'); // skip intention
-  await page.waitForTimeout(500);
-  await page.click('.focus-skip-btn'); // skip entry check-in
-  await page.waitForTimeout(600);
+  await startFocusSession(page);
   check('a backlog card sits under Focus tools',
     await page.evaluate(() => !!document.querySelector('.focus-col-right .focus-park-card')), true);
   // The cards animate in: wait until they have settled side by side (a
@@ -378,7 +371,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
       return { quotes: FOCUS_WISDOM.length, overflowing };
     }), { quotes: 7, overflowing: [] });
   await page.click('.focus-park-card .focus-tool-btn');
-  await page.waitForTimeout(300);
+  await modalOpen();
   check('it opens the same modal, titled for the backlog', await modalTitle(), 'Add to Backlog');
   check('…dressed for focus mode: dark, in the session colour', await page.evaluate(() => {
     const m = document.querySelector('.quick-add-modal');
@@ -389,8 +382,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
     return { dark: m.classList.contains('task-modal--dark') && (r + g + b) / 3 < 90, accent: accent === `rgb(${session})` };
   }), { dark: true, accent: true });
   await page.fill('.quick-add-input', 'Email Sam about the trip');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(400);
+  await page.press('.quick-add-input', 'Enter');
   check('the task is in the backlog', (await stored('Email Sam about the trip')) !== null, true);
   check('the session is still running',
     await page.evaluate(() => !!document.querySelector('body > .focus-fullscreen-overlay .focus-col-right')), true);
@@ -399,8 +391,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
 
   // ── 5. Session notes: write as much as you like ──
   const longNote = 'A thought that keeps unfolding as I write it down. '.repeat(40);
-  await page.fill('.focus-notes-input', longNote);
-  await page.waitForTimeout(100);
+  await page.fill('.focus-notes-input', longNote); // grows on its input event
   check('the note box has no length limit', await page.evaluate(() =>
     document.querySelector('.focus-notes-input').maxLength), -1);
   check('the note box grows with the text instead of hiding it', await page.evaluate(() => {
@@ -427,9 +418,8 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
 
   // ── 6. Outside focus mode the modal keeps its usual light look ──
   await page.click('.focus-ambient-close');
-  await page.waitForTimeout(600);
-  await page.click('#add-backlog-btn');
-  await page.waitForTimeout(300);
+  await page.click('#add-backlog-btn'); // waits until nothing covers it
+  await modalOpen();
   check('the backlog + modal is the plain light one', await page.evaluate(() =>
     document.querySelector('.quick-add-modal').classList.contains('task-modal--dark')), false);
   await page.keyboard.press('Escape');

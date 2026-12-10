@@ -5,33 +5,43 @@
 // and an animation loop that's hidden but still running costs battery. Off
 // must mean off: hidden, no drift loop, no swirls, and remembered. And the
 // switch must never touch the user's data.
-import { runSuite, addGoal } from './harness.mjs';
+//
+// The drift is a requestAnimationFrame loop and the swirls are timers, so the
+// suite runs on Playwright's fake clock, paused: the shapes move only when
+// the test runs the clock, and "moving or not" is exact, not a race.
+import { runSuite, addGoal, booted } from './harness.mjs';
 
 const layerShown = (p) => p.evaluate(() => getComputedStyle(document.querySelector('#blob-layer')).display !== 'none');
-// Two reads of a drift wrapper's transform, a second apart: moving or not.
-const drifting = (p) => p.evaluate(async () => {
-  const d = document.querySelector('#blob1-drift');
-  const a = d.style.transform;
-  await new Promise((r) => setTimeout(r, 1000));
-  return d.style.transform !== a;
-});
+// A drift wrapper's transform, before and after a second of (fake) time.
+const drifting = async (p) => {
+  const read = () => p.evaluate(() => document.querySelector('#blob1-drift').style.transform);
+  const a = await read();
+  await p.clock.runFor(1000);
+  return (await read()) !== a;
+};
+// install() alone lets time flow; paused, it moves only on runFor().
+const pause = async (p) => p.clock.pauseAt(await p.evaluate(() => Date.now()) + 1000);
 const openSettings = async (p) => {
   await p.click('#settings-btn');
-  await p.waitForTimeout(200);
+  await p.waitForSelector('#settings-shapes-toggle', { state: 'attached' });
 };
 const closeSettings = (p) => p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
 await runSuite('Appearance: background shapes', 8321, async ({ page, check }) => {
+  await page.clock.install();
+  await page.reload();
+  await booted(page);
+  await pause(page);
   await addGoal(page, 'My own task');
-  // Adding a task plays a 1.4s swirl, which pauses the drift; let it end.
-  await page.waitForTimeout(1700);
+  // Adding a task plays a swirl, which pauses the drift; run the clock past
+  // its end (the durations are in pulseBlobEvent, js/ui/blobs.js).
+  await page.clock.runFor(1700);
   check('shapes are on by default, and drifting', { shown: await layerShown(page), moving: await drifting(page) }, { shown: true, moving: true });
 
   await openSettings(page);
   check('Settings → Appearance shows the switch, on', await page.isChecked('#settings-shapes-toggle'), true);
   const storeBefore = await page.evaluate(() => localStorage.getItem('daybyday_store'));
   await page.click('label[for="settings-shapes-toggle"]');
-  await page.waitForTimeout(200);
   check('turning it off hides them at once, behind Settings', await layerShown(page), false);
   check('…remembers it', await page.evaluate(() => localStorage.getItem('daybyday_background')), 'plain');
   check('…and leaves their data byte-for-byte as it was', await page.evaluate(() => localStorage.getItem('daybyday_store')), storeBefore);
@@ -43,17 +53,17 @@ await runSuite('Appearance: background shapes', 8321, async ({ page, check }) =>
     const s = document.querySelector('#goals-list .progress-slider');
     s.value = '100'; s.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await page.waitForTimeout(100);
+  // The swirl would start inside the input handler (js/ui/tasks.js).
   check('no swirl when a task is finished', await page.evaluate(() => !!document.querySelector('.blob[data-swirl]')), false);
 
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(400);
+  await page.reload();
+  await booted(page);
+  await pause(page);
   check('still off after a reload', { shown: await layerShown(page), moving: await drifting(page) }, { shown: false, moving: false });
 
   await openSettings(page);
   check('the switch shows it off', await page.isChecked('#settings-shapes-toggle'), false);
   await page.click('label[for="settings-shapes-toggle"]');
-  await page.waitForTimeout(200);
   await closeSettings(page);
   check('turning it back on: shown and drifting again, the key gone', {
     shown: await layerShown(page), moving: await drifting(page),

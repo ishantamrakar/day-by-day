@@ -361,7 +361,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     ring.addEventListener('click', () => { if (step && step.tapToContinue) go(i + 1); });
     skip.addEventListener('click', () => finish('skip'));
     // Re-place on every scroll frame (any scroller: the page, a modal, the
-    // sidebar drawer), not just on the 150 ms tick.
+    // sidebar drawer), not just on the TICK_MS tick.
     let frame = 0;
     const onScroll = () => {
       if (frame) return;

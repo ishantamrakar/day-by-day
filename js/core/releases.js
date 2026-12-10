@@ -28,7 +28,7 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 export const RELEASES = [
   {
     version: '0.10.0',
-    date: '2026-12-09',
+    date: '2026-12-10',
     items: [
       { kind: 'new', text: 'A guided tour of the app, from your first task to bringing one up from the backlog, and tips the first time you focus. Replay it any time from Settings.' },
       { kind: 'new', text: 'Update notes like these, also in Settings → What\'s new. Phones: swipe right or left to open and close your life areas.' },

@@ -71,6 +71,11 @@ the maintainer made on the ambiguous ones are marked **Decision**.
   recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
   by default; (4) a screenshot check of every screen in both modes. Then, if wanted, a user's own palette: it
   only needs to set the five palette channels; the derived colours follow.
+- **Icon sprite** (maintainer, 2026-12-10). The ~56 inline SVG icons are pasted per use across 12 files, and the
+  dock's are hand-drawn rather than Phosphor (docs/design-system.md § Icons). Move every icon into one `icons.svg`
+  of named Phosphor `<symbol>`s, used as `<svg><use href="icons.svg#sun"/></svg>` (an `icon(name)` helper in
+  `js/ui/icons.js` for JS-built ones), plus a check that every icon comes from the sprite. Swap the + sheet's emoji
+  for Phosphor icons in the same change. A refactor branch, before/after screenshots.
 
 
 **Near-term**
@@ -84,10 +89,9 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - Merging tasks (idea, 2026-11): drag one Top 5 task onto another in the same life area to combine them ("A + B", hours added together, undoable). Needs a distinct drop-onto zone so reordering doesn't merge by accident. Deferred until shared session time has been used for a while.
 - Persistent cross-area task groups sharing one time entry (idea, 2026-11). Deliberately not built: it touches rendering, the 5-goal cap, drag, completion, Done Today and carryover, and shared session time already covers splitting time across areas.
 - Task snowball visualization — compounding progress shown as a growing metaphor (fire, sun)
-- Weekly/monthly views from archive history
+- Weekly/monthly views from archive history — under way as the History program (NEXT.md)
 - ~~Export data as JSON~~ — shipped 2026-07 (Settings → Data); CSV still open
 - Streak tracking per life area
-- Dark mode — will live in Settings → Appearance
 - Custom nudge frequency
 
 **Big swings (separate projects)**

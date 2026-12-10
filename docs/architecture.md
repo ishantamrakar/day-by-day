@@ -67,6 +67,7 @@ that section header and is headed for the named file.
 | Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
 | A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |
+| The hours record: entries, sums, reconcile, opening balance | ✅ `js/core/ledger.js`; the door (`logHours` and helpers) in `app.js` § Hours; the build check `scripts/check-hours.mjs` |
 | Checkpoints: when to ask "Still working?", when Ultra turns on, trimming, confirmed time | ✅ `js/core/checkpoints.js` |
 | Done Today card (completed Top 5, quick wins) | ✅ `js/ui/done-today.js` |
 | Done Today ordering, fold counts, quick-win record | ✅ `js/core/done-today.js` |
@@ -208,6 +209,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_hints_seen` | JSON array of the one-off tips already shown, e.g. `["focus-session"]` (2026-12-10; `HINT_IDS` in `js/core/onboarding.js`, shown by `js/ui/hints.js`). Written when a tip appears, not when it's dismissed, so a reload can't repeat it. Absent = none shown |
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
+| `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 
 ## Data model
@@ -245,7 +247,7 @@ day-rollover detection in `loadState()`.
 - 5 defaults: fitness, career, relationships, chores, general
 - `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.
 - Custom ids start with `custom_`
-- `totalHours` is a **running accumulator** — never recomputed from history, only `+= delta` via `accumulateCategoryHours()`. This is intentional for performance; preserve this when porting to a backend.
+- `totalHours` is a **running total** — never recomputed from history; changed only through the hours door (`logHours()` in `app.js`), which records every change in `daybyday_ledger`. The total always equals the sum of its entries there (checked by `reconcileHours()`), so it is rebuildable. See [data-model.md](data-model.md) § Hours record.
 
 ## app.js internals
 
@@ -253,12 +255,13 @@ day-rollover detection in `loadState()`.
 IIFE in `'use strict'`. What it does, top to bottom:
 
 **Wiring.**
-- Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
+- Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreLedger` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
 - Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array; `baselineGrowthStages()` runs once the categories are store-backed.
 - Calls each UI module's `configure(ctx)` in turn (Sidebar, Modals, Carryover, FocusMode, DoneToday, Backlog, Journal, Summary, Tasks, Drag, Settings, DayTransition, Intentions, blob colour source). `state` / `backlog` / `categories` are always passed as getters (§ The injected-context pattern).
 - Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `pendingGrowthMilestones`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
 - Persistence: `saveState()` (store sync + legacy `daybyday_data`), `saveBacklog()`, `saveCategories()` (legacy key + store).
-- Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General) and `accumulateCategoryHours(catId, delta)`, the **only place `totalHours` is mutated**.
+- Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General, taking their hours along via `moveHours`).
+- Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `setHours` (an edit, recorded as the difference), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.
 - `render()` is the orchestrator: it calls each card module's render function in turn. `getActiveGoals()` → `progress < 100`, `getCompletedGoals()` → `progress >= 100`; completed goals render in Done Today, not the goals list, which matters for drag index math (see [drag-drop.md](drag-drop.md)). `updateAddButtonVisibility()` hides the add rows at `MAX_GOALS` / `MAX_DISTRACTIONS`.
 - `permanentlyDeleteGoal(index)` takes today's hours back out of the area total, pushes to the undo stack, then scrubs the goal from `state.goals`, `_carryover` and `_prevDayForModal`. The two copies are matched by name and only **one** entry is removed from each (`withoutOneGoalNamed` in `js/core/carryover.js`), so a same-named second task survives.
 - The "Reset day" button, kept here because it reassigns `state` (`npm run check:state-sync`).

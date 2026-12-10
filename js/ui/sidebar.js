@@ -3,7 +3,7 @@
 // DOM. Not portable.
 //
 // TOAST STATE LIVES HERE, and it is subtle. Logging hours triggers several
-// renderSidebar() passes in one tick (accumulateCategoryHours renders, then
+// renderSidebar() passes in one tick (app.js logHours renders, then
 // the render() that follows). A toast acknowledged in the pass that built it
 // is therefore destroyed before it ever paints — that was a real bug. So a
 // live toast is held in _liveGrowthToast / _liveIntentionsToast and replayed
@@ -149,7 +149,7 @@ export function renderSidebar() {
   //
   // The toast is held in _liveGrowthToast rather than acknowledged on the
   // spot. Logging hours calls renderSidebar() twice — once from
-  // accumulateCategoryHours, once from the render() that follows — so
+  // app.js logHours, once from the render() that follows — so
   // acknowledging in the same pass that built the toast meant the second
   // pass found nothing pending and dropped it in the same tick. The
   // milestone stays live across re-renders until a timer retires it, which

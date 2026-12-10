@@ -62,6 +62,8 @@ export async function newContext(browser, options = {}) {
 
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
+  // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).
+  port += Number(process.env.TEST_PORT_OFFSET || 0);
   const url = `http://localhost:${port}/index.html`;
   const server = spawn('python3', ['-m', 'http.server', String(port)], {
     cwd: process.cwd(),
@@ -89,11 +91,35 @@ export async function withApp(port, fn) {
     await booted(page);
 
     await fn({ page, check: makeCheck(failures) });
+    await hoursAddUp(page, failures);
   } finally {
     if (browser) await browser.close();
     server.kill();
   }
   return failures;
+}
+
+// After every suite: the hours record still adds up (js/core/ledger.js
+// reconcile: area totals and every live item's hours equal the sum of their
+// entries). Whatever a suite did to the hours, through any path, an hours
+// change that skipped the door (app.js logHours) shows up here as a failure
+// of that suite (maintainer's rule, 2026-12-10: no tracked time is lost or
+// changed without a record). A page that is closed, or where the app didn't
+// boot (another tab holds the lock), has nothing to check.
+async function hoursAddUp(page, failures) {
+  if (page.isClosed()) return;
+  let mismatches;
+  try {
+    mismatches = await page.evaluate(() => (window.DayByDayApp && window.DayByDayApp.reconcileHours
+      ? window.DayByDayApp.reconcileHours() : null));
+  } catch (e) { return; } // mid-navigation at the end of a suite: no page to ask
+  if (!mismatches) return;
+  if (mismatches.length === 0) {
+    console.log('  ✓ the hours record adds up');
+    return;
+  }
+  console.log(`  ✗ the hours record does not add up:\n      ${mismatches.map((m) => JSON.stringify(m)).join('\n      ')}`);
+  failures.push(`hours record: ${mismatches.length} mismatch(es) — ${JSON.stringify(mismatches)}`);
 }
 
 async function waitForServer(url, timeoutMs = 8000) {

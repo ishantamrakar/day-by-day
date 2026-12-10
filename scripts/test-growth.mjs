@@ -23,6 +23,11 @@ const setHours = async (page, id, hours) => {
     const c = JSON.parse(localStorage.getItem('daybyday_categories') || '[]');
     c.find((x) => x.id === cid).totalHours = h;
     localStorage.setItem('daybyday_categories', JSON.stringify(c));
+    // Hours written straight into storage have no record: like data from
+    // before the hours record, they get an opening balance at the next boot
+    // (js/core/ledger.js). Otherwise the harness's after-suite check would
+    // rightly call them unrecorded.
+    localStorage.removeItem('daybyday_ledger');
   }, [id, hours]);
   await page.reload({ waitUntil: 'networkidle' });
   await booted(page);

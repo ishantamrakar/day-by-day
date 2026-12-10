@@ -67,7 +67,9 @@ function createBacklogElement(item, index) {
 
   // Category pill
   const catPill = ctx.createCategoryPill(item.category, newId => {
-    ctx.backlog[index].category = newId;
+    const b = ctx.backlog[index];
+    ctx.moveHours(b, 'task', b.category, newId); // a shelved task's hours go with it
+    b.category = newId;
     ctx.saveBacklog();
     ctx.renderSidebar();
     renderBacklog();

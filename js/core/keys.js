@@ -27,5 +27,10 @@ export const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';
 export const STORE_KEY = 'daybyday_store';
 export const STORE_VERSION = 2;
 
+// The hours record: every change to tracked hours, append-only (js/core/
+// ledger.js). Its own key, not part of the store (2026-12-10): it only grows,
+// and an absent key is how boot knows to write the opening balance.
+export const LEDGER_KEY = 'daybyday_ledger';
+
 // The prefix backup/restore sweeps. Kept here so it can't drift from the keys.
 export const KEY_PREFIX = 'daybyday_';

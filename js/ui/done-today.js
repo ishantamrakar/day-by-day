@@ -168,12 +168,7 @@ function createDoneQuickItem(item, index, isLatest) {
   const catPill = ctx.createCategoryPill(item.category, newId => {
     // Logged hours follow the item to its new category — otherwise they
     // stay counted under the old one and totals drift.
-    const prevCat = item.category || 'general';
-    const nextCat = newId || 'general';
-    if (prevCat !== nextCat && item.hours > 0) {
-      ctx.accumulateCategoryHours(prevCat, -item.hours);
-      ctx.accumulateCategoryHours(nextCat, item.hours);
-    }
+    ctx.moveHours(item, 'quick', item.category, newId);
     ctx.state.quickDone[index].category = newId;
     item.category = newId;
     ctx.saveState();
@@ -200,13 +195,11 @@ function createDoneQuickItem(item, index, isLatest) {
 
   makeInlineHoursEditor(hoursBadge, {
     getValue: () => item.hours,
-    onCommit: (v, prev, delta) => {
-      ctx.state.quickDone[index].hours = v;
-      item.hours = v;
+    onCommit: (v) => {
+      // `item` is the live array's object (newestFirst pairs them), so the
+      // door changes the one the state holds.
+      ctx.setHours(ctx.state.quickDone[index], 'quick', v);
       ctx.saveState();
-      // Keep category totals in sync with the edit (creation already
-      // accumulated the original hours).
-      ctx.accumulateCategoryHours(item.category || 'general', delta);
       ctx.renderSummary();
     },
     render: renderHoursBadge,
@@ -218,9 +211,8 @@ function createDoneQuickItem(item, index, isLatest) {
   del.addEventListener('click', () => {
     const state = ctx.state;
     const item = state.quickDone[index];
-    const catId = item.category || 'general';
-    const hoursDelta = ctx.accumulateCategoryHours(catId, -(item.hours || 0));
-    ctx.undoStack.push({ type: 'quickDone', item, index, catId, hoursDelta });
+    const hoursTaken = -ctx.logHours({ item, kind: 'quick', delta: -(item.hours || 0), source: 'delete' });
+    ctx.undoStack.push({ type: 'quickDone', item, index, kind: 'quick', hoursTaken });
     state.quickDone.splice(index, 1); ctx.saveState(); renderDone();
   });
 
@@ -232,7 +224,13 @@ export function addQuickDone(name, hours, catId) {
   const quickInputEl = ctx.quickInputEl;
   const n = name !== undefined ? name : (quickInputEl ? quickInputEl.value.trim() : '');
   if (!n) return;
-  ctx.state.quickDone.push(makeQuickDone(n, hours, catId));
+  // Created empty, then its hours go through the door: the quick win, its
+  // life area and the hours record take them together ('hand': typed in the
+  // log-completed modal). Until 2026-12-10 the modal added the area's share
+  // separately, after this.
+  const item = makeQuickDone(n, 0, catId);
+  ctx.state.quickDone.push(item);
+  if (hours > 0) ctx.addHours(item, 'quick', hours, 'hand');
   if (quickInputEl && name === undefined) quickInputEl.value = '';
   doneExpanded.quick = false;
   ctx.saveState(); renderDone();

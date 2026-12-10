@@ -28,6 +28,7 @@ One shape for all task-like things, discriminated by `type`:
   id, type: 'goal' | 'distraction' | 'quickDone' | 'backlog',
   name, category /* category id, resolved live */, hours,
   progress?, repeatable?, prevHours?, fromBacklog?,
+  ledgerId? /* since 2026-12-10: its entries in the hours record */,
   createdAt, updatedAt, completedAt?
 }
 ```
@@ -38,6 +39,7 @@ One shape for all task-like things, discriminated by `type`:
 ### Session
 ```js
 {
+  id? /* since 2026-12-10: ties it to its hours-record entries (sessionId) */,
   timestamp, goalName /* snapshot */, goalIndex, category /* id, resolved live */,
   totalMins, focusPct, focusMins, distractMins, isWin,
   goalHoursAdded? /* since 2026-11: what the goal actually gained */,
@@ -56,7 +58,47 @@ One shape for all task-like things, discriminated by `type`:
 ```js
 { id, name, emoji, color, totalHours, vision? }
 ```
-`totalHours` is a running accumulator (`+= delta`, never recomputed) today. **Planned change:** under sync it becomes the sum of hour-delta commands, cached here and rebuildable (see [sync.md](sync.md) § Conflict rules).
+`totalHours` is a running total, changed only through the hours door (below) and checked against the hours record: since 2026-12-10 it equals the sum of the record's entries for that area, so it is rebuildable from them. Under sync it stays a cached sum of hour-delta commands (see [sync.md](sync.md) § Conflict rules).
+
+## Hours record (`daybyday_ledger`)
+
+The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `setHours` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.
+
+An append-only array of entries, under its own key (not inside the store: it only grows, and an absent key is how boot knows to write the opening balance):
+
+```js
+{
+  id,               // genId()
+  at,               // ms, when it was written
+  day,              // YYYY-MM-DD the hours belong to (a retired session: the day it began)
+  kind,             // 'task' | 'quick' | 'distraction' | 'area' (an area's opening balance)
+  entity,           // the item's ledgerId (null for 'area')
+  name,             // snapshot of the item's name
+  category,         // the area id that took (or gave) the hours
+  delta100,         // whole hundredths of an hour; negative takes away. Integers, so sums never drift
+  source,           // see below
+  sessionId?,       // the focus session it came from (Session.id)
+  note?,
+  noArea?,          // true: changes the item only (an item's opening balance)
+  noItem?,          // true: changes the area only (an area's opening balance; hours following an item to another area)
+}
+```
+
+`source`: `timer` (focus-session wrap-up, incl. shared-time shares and the distraction share), `hand` (time ring / Add time, the log-completed modal's hours, typed distraction hours), `edit` (an hours pill set to a new value), `auto-closed` (a session retired on its own day, `js/core/sessions.js`), `delete` (task / quick win / distraction / focus session deleted), `undo`, `move` (an item filed under another area), `opening` (first run with the record), `example` (the tour's example tasks; sandbox only).
+
+**`ledgerId`.** Each item whose hours the record tracks carries a `ledgerId` (on the view and on its entity). Not its `_eid`: that changes every time a task crosses between Top 5 and the backlog (a new entity each way), while its hours travel with it. `goalToBacklogItem` / `backlogItemToGoal` (`js/core/backlog.js`) copy it, so shelving and promoting write nothing and still reconcile. Minted lazily by the door; an item that never had hours has none. Carried-over goals are new items (hours 0, no ledgerId); their earlier hours are in `prevHours` and already in the area totals.
+
+### Invariants (`reconcile()`, checked after every regression suite)
+
+- **(a) Areas.** Every category's `totalHours` == the sum of its entries without `noArea`, and is never negative. (The old clamp at zero is gone: it hid a total going negative.)
+- **(b) Live items.** Every live item — today's goals, quick wins and distractions, and every backlog item — has `hours` == the sum of its entries (by `ledgerId`) without `noItem`, over **all** days: a task shelved yesterday with 2h and promoted today still holds those 2h.
+- **(c) Identity.** An item with hours has a `ledgerId`, and no two live items share one.
+
+Archived days (`daybyday_history`) are not checked item by item: they're frozen, and their hours are already counted in (a). A session retired onto an archived day writes its entry with that `day` and that day's goal's `ledgerId`. Moving to and from the backlog, and the day's carryover (goal hours reset to 0, `prevHours +=`), create and destroy no hours, so they write nothing. "Reset day" and deleting a backlog item also write nothing: the area keeps the hours, as before.
+
+**Opening balance.** A boot with no `daybyday_ledger` (the first run of this version, or a restored backup from before it) writes one `opening` entry per area for its current total (`noItem`) and one per live item with hours (`noArea`, since the area totals already include them). From then on everything reconciles; what came before is taken as given.
+
+**Growth.** Entries are small (~200 bytes) and only appended: a heavy user writes a few thousand a year. Like history, if size ever matters, move old entries to bigger storage rather than trimming them.
 
 ## Store ⇄ view adapter (js/core/store.js)
 

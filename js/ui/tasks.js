@@ -196,10 +196,9 @@ function createGoalElement(goal, index, displayNumber) {
 
   makeInlineHoursEditor(hoursPill, {
     getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v, prev, delta) => {
-      ctx.state.goals[index].hours = v;
+    onCommit: (v) => {
+      ctx.setHours(ctx.state.goals[index], 'task', v);
       ctx.saveState();
-      ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
       ctx.renderSummary();
     },
     render: renderHoursPill,
@@ -247,7 +246,11 @@ function createGoalElement(goal, index, displayNumber) {
   // Category + repeatable pill — opens context popover with both controls
   const catPill = ctx.createCategoryPill(
     goal.category,
-    newId => { ctx.state.goals[index].category = newId; ctx.saveState(); ctx.renderSidebar(); },
+    newId => {
+      const g = ctx.state.goals[index];
+      ctx.moveHours(g, 'task', g.category, newId); // today's hours go with it
+      g.category = newId; ctx.saveState(); ctx.renderSidebar();
+    },
     () => ctx.state.goals[index].repeatable || false,
     newVal => {
       ctx.state.goals[index].repeatable = newVal;
@@ -301,7 +304,11 @@ function createDistractionElement(dist, index) {
   deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => {
-    ctx.undoStack.push({ type: 'distraction', item: ctx.state.distractions[index], index });
+    // Its hours leave its life area too, as a deleted task's do; undo puts
+    // them back. (Until 2026-12-10 a deleted distraction left them there.)
+    const d = ctx.state.distractions[index];
+    const hoursTaken = -ctx.logHours({ item: d, kind: 'distraction', delta: -(d.hours || 0), source: 'delete' });
+    ctx.undoStack.push({ type: 'distraction', item: d, index, kind: 'distraction', hoursTaken });
     ctx.state.distractions.splice(index, 1); ctx.saveState(); ctx.render();
   });
 
@@ -315,20 +322,20 @@ function createDistractionElement(dist, index) {
   hi.type = 'number'; hi.className = 'hours-input'; hi.min = '0'; hi.max = '24'; hi.step = '0.25';
   hi.value = dist.hours || 0;
   hi.addEventListener('change', () => {
-    const prev = ctx.state.distractions[index].hours || 0;
     let v = Math.max(0, Math.min(24, parseFloat(hi.value) || 0));
     hi.value = v;
-    const delta = v - prev;
-    ctx.state.distractions[index].hours = v;
+    // Typed by hand: recorded as 'hand' (the hours pills on tasks are 'edit').
+    ctx.setHours(ctx.state.distractions[index], 'distraction', v, 'hand');
     ctx.saveState();
-    ctx.accumulateCategoryHours(ctx.state.distractions[index].category || 'general', delta);
     ctx.renderSummary();
   });
   hg.append(hl, hi);
 
   // Category pill for distractions
   const catPill = ctx.createCategoryPill(dist.category, newId => {
-    ctx.state.distractions[index].category = newId;
+    const d = ctx.state.distractions[index];
+    ctx.moveHours(d, 'distraction', d.category, newId); // its hours go with it
+    d.category = newId;
     ctx.saveState();
     ctx.renderSidebar();
   });

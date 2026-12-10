@@ -1049,8 +1049,8 @@ export function openLogDoneModal() {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
     const hours = Math.max(0, parseFloat(hoursInput.value) || 0);
+    // Records the hours too (js/ui/done-today.js addQuickDone).
     ctx.addQuickDone(name, hours, selectedCatId !== 'general' ? selectedCatId : null);
-    ctx.accumulateCategoryHours(selectedCatId, hours);
     closeQuickAdd();
   }
 

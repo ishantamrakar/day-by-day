@@ -108,6 +108,11 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // layout changes under the pointer: hover the handle first (Playwright
   // waits until it's stable and hittable), let the page settle, THEN measure
   // where to press. Measuring first pressed the hours pill instead.
+  //
+  // And wait for the first nudge banner (js/ui/nudges.js shows it on a timer
+  // after boot; it then stays). It pushes the whole page down, and when it
+  // arrived mid-drag on a slow CI machine the press missed the handle (2026-12-10).
+  await page.waitForSelector('#nudge-banner:not(.hidden)');
   const handle = page.locator('#goals-list .task-item', { hasText: 'Charlie' }).locator('.task-drag-handle');
   await handle.hover();
   await settled(page);

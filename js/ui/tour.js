@@ -114,7 +114,9 @@ export function showWelcome(cards, { startLabel, skipLabel }) {
 
 // ── Steps ──────────────────────────────────────────────────
 // Resolves 'done' after the last step, or 'skip'.
-export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
+// `hint`: a one-off tip (js/ui/hints.js), not a tour: no "Skip tour" and no
+// progress bar; its one step ends on its own Next ("Got it").
+export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) {
   return new Promise(resolve => {
     const layer = el('div', 'tour-layer');
     const ring = el('div', 'tour-ring');
@@ -132,6 +134,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     skip.type = next.type = 'button';
     foot.append(count, skip, next);
     card.append(title, text, foot);
+    if (hint) { skip.hidden = true; count.hidden = true; card.classList.add('tour-card-hint'); }
     const blockers = [0, 1, 2, 3].map(() => el('div', 'tour-blocker'));
     const motion = el('div', 'tour-motion');
     layer.append(...blockers, motion, card);

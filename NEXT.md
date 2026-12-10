@@ -21,13 +21,12 @@
 - **Maintainer's call (2026-12-10): hold 0.10.0 and add four features first**, one branch each, in order: small fixes →
   later tour hints → dark mode step 1 (colours into variables, no visible change) → weekly view. User-visible lines
   go into 0.10.0's notes, already at 6 lines: merge, don't add.
-- **`fix/small-fixes` (2026-12-10, uncommitted):** Escape closes the time-ring modal (not from a text field). That
-  exposed the modal's hours box ignoring Escape and staying open after Enter; the shared `makeInlineHoursEditor`
-  now ends an edit once and removes the box itself (rows, modal, Done Today). Undoing a goal delete restores its
-  `_carryover` entry (not user-reachable yet). Both guarded and mutation-checked; roadmap.md updated.
-  Also solved the hours flake (seen on CI and locally): a window's delayed first-field focus fired late under
-  load and stole focus mid-typing, so a quick win's hours went into its name. `focusFirstField` (modals.js) now
-  focuses only if focus isn't already in the window. Reproduced on demand by firing it mid-typing.
+- **Merged: `fix/small-fixes` (#43):** Escape closes the time window; the shared hours editor ends an edit once;
+  undoing a goal delete restores its leftover; a late first-field focus no longer steals typing (the hours flake).
+- **`feature/tour-hints` (2026-12-10, uncommitted):** one-off tips (`js/ui/hints.js`) on the two screens the tour
+  can't open: a running focus session, and its wrap-up's focus slider. Once each (`daybyday_hints_seen`), never in
+  the tour's sandbox, never two at once, not on a crash-resumed session. `runSteps(…, { hint: true })` drops Skip tour
+  and the progress bar. New suite test-hints.mjs (port 8322); every other suite marks the tips seen (harness).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -44,13 +43,12 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `fix/small-fixes`, PR into develop.**
-2. **Later tour hints:** single-step `runSteps()` tips on first use (first focus session, first backlog promote).
-3. **Dark mode step 1:** every colour into named variables, no visible change (screenshot-compared), plus a guard
+1. **Commit `feature/tour-hints`, PR into develop.**
+2. **Dark mode step 1:** every colour into named variables, no visible change (screenshot-compared), plus a guard
    against new raw colours (roadmap.md § Backlog).
-4. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
-5. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+3. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
+4. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

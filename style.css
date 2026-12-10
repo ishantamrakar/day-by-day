@@ -7093,6 +7093,11 @@ footer {
   gap: 8px;
   margin-top: 12px;
 }
+/* A one-off tip (js/ui/hints.js): no Skip tour, no progress bar. */
+.tour-card-hint .tour-card-count,
+.tour-card-hint .tour-skip { display: none; }
+.tour-card-hint .tour-card-foot { justify-content: flex-end; } /* Got it on the right, as Next is */
+
 .tour-card-count {
   /* A slim progress bar, not "4 / 22": the length of the tour shouldn't
      feel like a chore. */

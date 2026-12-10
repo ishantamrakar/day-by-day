@@ -16,6 +16,23 @@ import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, KEY_PREFIX } from './keys.js'
 // tour again". A new, independent key; nothing existing changes shape.
 export const ONBOARDED_KEY = 'daybyday_onboarded';
 
+// One-off tips shown the first time a screen the tour can't open appears
+// (js/ui/hints.js). Their ids, once shown, are kept here in real storage: a
+// JSON array. A new, independent key (2026-12-10); nothing existing changes.
+export const HINTS_SEEN_KEY = 'daybyday_hints_seen';
+export const HINT_IDS = ['focus-session', 'focus-wrapup'];
+export function parseHintsSeen(raw) {
+  try {
+    const list = JSON.parse(raw || '[]');
+    return new Set(Array.isArray(list) ? list : []);
+  } catch (e) { return new Set(); }
+}
+export function withHintSeen(raw, id) {
+  const seen = parseHintsSeen(raw);
+  seen.add(id);
+  return JSON.stringify([...seen]);
+}
+
 // "Replay the tour" (Settings) reloads the page with this in the address.
 // That page boots on the sandbox like a new visitor's; finishing returns to
 // the plain address, where the user's real data is untouched.

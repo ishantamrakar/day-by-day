@@ -46,6 +46,9 @@ export function makeEntity(type, src) {
     createdAt: now,
     updatedAt: now,
   };
+  // The hours record's id for this item (js/core/ledger.js): it outlives the
+  // entity when the task moves between Top 5 and the backlog.
+  if (src.ledgerId) e.ledgerId = src.ledgerId;
   if (type === 'goal') {
     e.progress = src.progress || 0;
     e.repeatable = src.repeatable || false;
@@ -65,6 +68,7 @@ export function makeEntity(type, src) {
 // Project an entity into the plain view shape its array expects, carrying _eid.
 export function entityToView(e) {
   const v = { _eid: e.id, name: e.name, hours: e.hours || 0, category: e.category || null };
+  if (e.ledgerId) v.ledgerId = e.ledgerId;
   if (e.type === 'goal') {
     v.progress = e.progress || 0;
     v.repeatable = e.repeatable || false;
@@ -81,8 +85,9 @@ export function entityToView(e) {
 // Copy a view's fields onto its entity, in place.
 export function applyViewToEntity(e, v, type, now) {
   e.name = v.name;
-  e.hours = v.hours || 0;
+  e.hours = v.hours || 0; // check-hours: allow — mirrors the view the door already changed
   e.category = v.category || null;
+  if (v.ledgerId) e.ledgerId = v.ledgerId; else delete e.ledgerId;
   if (type === 'goal') {
     e.progress = v.progress || 0;
     e.repeatable = v.repeatable || false;

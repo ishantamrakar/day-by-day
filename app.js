@@ -55,6 +55,7 @@ import * as Tasks from './js/ui/tasks.js';
 import * as Editable from './js/ui/editable.js';
 import * as Summary from './js/ui/summary.js';
 import * as CoreSessions from './js/core/sessions.js';
+import * as CoreLedger from './js/core/ledger.js';
 import {
   isBacklogItemVisible as coreIsBacklogItemVisible,
   backlogVisibleSlotToIndex as coreBacklogVisibleSlotToIndex,
@@ -185,6 +186,7 @@ if (tab.active) (function () {
   CoreState.configureStorage({ get: storageGet, set: storageSet });
   CoreStore.configureStorage({ get: storageGet, set: storageSet });
   CoreSessions.configureStorage({ get: storageGet, set: storageSet, remove: storageRemove });
+  CoreLedger.configureStorage({ get: storageGet, set: storageSet });
   CoreBackup.configureStorage({
     get: storageGet, set: storageSet, remove: storageRemove,
     keysWithPrefix: storageKeysWithPrefix,
@@ -267,11 +269,16 @@ if (tab.active) (function () {
 
     let backlogTouched = false;
     backlog.forEach(b => {
-      if ((b.category || 'general') === id) { b.category = 'general'; backlogTouched = true; }
+      if ((b.category || 'general') === id) {
+        moveHours(b, 'task', id, 'general'); // its hours go with it, as on any change of area
+        b.category = 'general'; backlogTouched = true;
+      }
     });
     let stateTouched = false;
     (state.goals || []).forEach(g => {
       if ((g.category || 'general') === id && (g.progress || 0) < 100) {
+        // Today's hours follow the task, as on any change of area.
+        moveHours(g, 'task', id, 'general');
         g.category = 'general';
         stateTouched = true;
       }
@@ -330,18 +337,81 @@ if (tab.active) (function () {
 
   // Time-add ring, chip dials, inline hours editor: js/ui/time-ring.js
 
-  // Accumulate hours into category totals — called when hours change on a task.
-  // Returns the change actually applied: a negative delta is clamped at zero,
-  // and undo must re-add exactly what was taken, not the nominal amount.
-  function accumulateCategoryHours(catId, delta) {
-    if (!catId || !delta) return 0;
-    const cat = getCategoryById(catId);
-    if (!cat) return 0;
-    const before = cat.totalHours || 0;
-    cat.totalHours = Math.max(0, before + delta);
-    saveCategories();
-    renderSidebar();
-    return cat.totalHours - before;
+  // =========================================================
+  // HOURS — the one door every change to tracked hours goes through
+  // =========================================================
+  // The maintainer's rule (2026-12-10): no tracked time is ever lost or
+  // changed without a record. logHours changes the item's hours, its life
+  // area's all-time total and appends an entry to the hours record
+  // (js/core/ledger.js), in one call; reconcileHours() proves they agree.
+  // Callers still save their own state (saveState / the history write), as
+  // they did before. scripts/check-hours.mjs fails on an hours assignment
+  // anywhere else. Schema and invariants: docs/data-model.md § Hours record.
+  //
+  // No clamp at zero (there was one until 2026-12-10): it hid a total going
+  // negative, which now shows up as a reconcile mismatch instead.
+  //
+  //   item      the goal / quick win / distraction view object (null: area only)
+  //   kind      'task' | 'quick' | 'distraction'
+  //   delta     hours to add (negative to take away), or delta100 in hundredths
+  //   source    one of CoreLedger.SOURCES
+  //   day       the day the hours belong to (default: the open day)
+  //   category  the area (default: the item's own)
+  // Returns the hours actually applied.
+  function logHours({ item = null, kind, delta, delta100, source, day, category, sessionId, note, noArea, noItem }) {
+    const d = delta100 != null ? delta100 : CoreLedger.toHundredths(delta);
+    if (!d) return 0;
+    // getCategoryById falls back to General for an unknown id, so the entry
+    // names the area that really took the hours.
+    const cat = getCategoryById(category || (item && item.category) || 'general');
+    const entity = item ? (noItem ? (item.ledgerId || null) : CoreLedger.ensureLedgerId(item)) : null;
+    const entry = CoreLedger.makeEntry({
+      day: day || state.date, kind, entity, name: item ? item.name : '',
+      category: cat ? cat.id : 'general', delta100: d, source, sessionId, note, noArea, noItem,
+    });
+    CoreLedger.applyEntry(entry, { item, category: noArea ? null : cat });
+    ledger.push(entry);
+    CoreLedger.saveLedger(ledger);
+    if (!noArea) { saveCategories(); renderSidebar(); }
+    return d / 100;
+  }
+
+  // Add time, capped at 24h on the item (the cap everywhere hours are added).
+  // Returns the gain after the cap.
+  function addHours(item, kind, hours, source, opts = {}) {
+    if (!item || !(hours > 0)) return 0;
+    return logHours({ ...opts, item, kind, delta100: CoreLedger.cappedGain100(item.hours, hours), source });
+  }
+
+  // An hours pill set to a new value: recorded as the difference.
+  function setHours(item, kind, value, source = 'edit') {
+    if (!item) return 0;
+    return logHours({ item, kind, delta100: CoreLedger.toHundredths(value) - CoreLedger.toHundredths(item.hours), source });
+  }
+
+  // An item filed under another life area takes its hours with it: out of the
+  // old area, into the new; the item itself is unchanged (noItem). Before
+  // 2026-12-10 only quick wins did this; a task or distraction left its hours
+  // behind, and deleting it later took them from the wrong area.
+  function moveHours(item, kind, fromCat, toCat) {
+    const from = fromCat || 'general', to = toCat || 'general';
+    if (!item || from === to || !(item.hours > 0)) return;
+    logHours({ item, kind, delta: -item.hours, source: 'move', category: from, noItem: true });
+    logHours({ item, kind, delta: item.hours, source: 'move', category: to, noItem: true });
+  }
+
+  // Everything whose hours the record checks item by item (invariant (b)).
+  function liveHoursItems() {
+    return [
+      ...state.goals.map(item => ({ item, kind: 'task' })),
+      ...(state.quickDone || []).map(item => ({ item, kind: 'quick' })),
+      ...(state.distractions || []).map(item => ({ item, kind: 'distraction' })),
+      ...backlog.map(item => ({ item, kind: 'task' })),
+    ];
+  }
+
+  function reconcileHours() {
+    return CoreLedger.reconcile(ledger, { categories, items: liveHoursItems() });
   }
 
   // Sidebar + toast state: js/ui/sidebar.js
@@ -364,7 +434,7 @@ if (tab.active) (function () {
   });
 
   // Share one categories array between the store and the module so totalHours
-  // updates (via accumulateCategoryHours) stay reflected in the store.
+  // updates (via logHours, the hours door) stay reflected in the store.
   store.categories = categories;
 
   // Now that categories are the live, store-backed array, baseline the growth
@@ -390,6 +460,18 @@ if (tab.active) (function () {
   backlog = hydrateBacklogFromStore();
   CoreState.setBacklog(backlog);
   saveStore();
+
+  // --- Hours record (js/core/ledger.js) ---
+  // No record yet (the first boot with it, or a restored backup from before
+  // it): write the opening balance, so everything reconciles from now on.
+  // The saves persist the ledgerIds it gave today's items and the backlog.
+  let ledger = CoreLedger.loadLedger();
+  if (!ledger) {
+    ledger = CoreLedger.openingEntries({ categories, items: liveHoursItems(), day: state.date });
+    CoreLedger.saveLedger(ledger);
+    saveState();
+    saveBacklog();
+  }
 
   // --- Undo stack ---
   // Every undoable action pushes here; undoLast() (below) reverses the top.
@@ -513,7 +595,6 @@ if (tab.active) (function () {
     getCategoryById, activeCategories, getActiveGoals, MAX_GOALS,
     get addQuickDone() { return addQuickDone; },
     get quickInputEl() { return quickInputEl; },
-    get accumulateCategoryHours() { return accumulateCategoryHours; },
   });
   const {
     openCatInlineEdit, openQuickAddModal, closeModal,
@@ -533,11 +614,10 @@ if (tab.active) (function () {
   // it never resurfaces in the day transition modal or anywhere else.
   function permanentlyDeleteGoal(index) {
     const goal = state.goals[index];
-    // Take today's hours back out of the area total (prevHours were credited
-    // on earlier days and stay); undo re-adds exactly what was taken.
-    const catId = (goal && goal.category) || 'general';
-    const hoursDelta = goal ? accumulateCategoryHours(catId, -(goal.hours || 0)) : 0;
-    const entry = { type: 'goal', item: goal, index, catId, hoursDelta };
+    // Take today's hours back out of the task and its area (prevHours were
+    // credited on earlier days and stay); undo puts back exactly what was taken.
+    const hoursTaken = goal ? -logHours({ item: goal, kind: 'task', delta: -(goal.hours || 0), source: 'delete' }) : 0;
+    const entry = { type: 'goal', item: goal, index, kind: 'task', hoursTaken };
     undoStack.push(entry);
     state.goals.splice(index, 1);
     // Also remove from _carryover (built at day-rollover, not updated on
@@ -651,7 +731,7 @@ if (tab.active) (function () {
   FocusMode.configure({
     get state() { return state; },
     saveState, render, renderSummary, renderJournal, renderSidebar,
-    goalsListEl, getCategoryById, accumulateCategoryHours,
+    goalsListEl, getCategoryById, logHours, addHours, setHours, creditAutoClosed,
     makeTimeAddRing, makeInlineHoursEditor, MAX_DISTRACTIONS,
     markActivity,
     loadHistory, getTodayString, storageGet, storageSet, storageRemove,
@@ -663,17 +743,18 @@ if (tab.active) (function () {
   // screen (checkForNewDay waits while one is). File it on the day it was
   // worked: the record is built by js/core/sessions.js, shared with the
   // reloaded-next-day path so the two can't record different shapes.
+  // How a retired session's hours reach its goal (js/core/sessions.js calls
+  // it, for both retirement paths): through the door, recorded on the day the
+  // session began. Area totals are all-time, so they take the gain too.
+  function creditAutoClosed(goal, hours, { day, sessionId }) {
+    return addHours(goal, 'task', hours, 'auto-closed', { day, sessionId });
+  }
+
   function closeFocusSessionForRollover(prevDay) {
     const snap = CoreSessions.readSnapshot();
     if (!snap) return;
 
-    const gain = CoreSessions.retireSessionIntoDay(prevDay, snap);
-    if (gain > 0) {
-      // Category totals are all-time, not per-day, so they take the real gain —
-      // only the day the hours are filed under is changing.
-      const goal = (prevDay.goals || []).find(g => g && g.name === snap.goalName);
-      accumulateCategoryHours((goal && goal.category) || 'general', gain);
-    }
+    CoreSessions.retireSessionIntoDay(prevDay, snap, { credit: creditAutoClosed });
 
     CoreSessions.clearSnapshot();
   }
@@ -687,7 +768,7 @@ if (tab.active) (function () {
     doneListEl, doneSubtitle, quickInputEl, addQuickBtn, undoStack,
     saveState, render, renderSummary, renderSidebar,
     getCompletedGoals, getCategoryById, permanentlyDeleteGoal,
-    createCategoryPill, openLogDoneModal, accumulateCategoryHours, makeEditable,
+    createCategoryPill, openLogDoneModal, logHours, addHours, setHours, moveHours, makeEditable,
   });
   const { renderDone, addQuickDone } = DoneToday;
 
@@ -712,7 +793,7 @@ if (tab.active) (function () {
     get backlog() { return backlog; },
     backlogListEl, backlogInputEl, addBacklogBtn, undoStack,
     saveState, saveBacklog, render, renderSidebar, updateAddButtonVisibility,
-    getActiveGoals, MAX_GOALS, createCategoryPill, makeEditable, openTaskDetailModal,
+    getActiveGoals, MAX_GOALS, createCategoryPill, makeEditable, openTaskDetailModal, moveHours,
     // Getter: destructured from js/ui/drag.js further down (TDZ).
     get setupBacklogItemDrag() { return setupBacklogItemDrag; },
   });
@@ -732,7 +813,8 @@ if (tab.active) (function () {
     get state() { return state; },
     successesListEl, failuresListEl, successInputEl, failureInputEl,
     addSuccessBtn, addFailureBtn, undoStack,
-    saveState, getCategoryById, makeEditable, accumulateCategoryHours, render,
+    saveState, getCategoryById, makeEditable, logHours, render,
+    getLedger: () => ledger,
   });
   // A function declaration, not `const { renderJournal } = Journal`:
   // FocusMode.configure() above passes renderJournal by value, and a const
@@ -774,7 +856,7 @@ if (tab.active) (function () {
     goalsListEl, distractionsListEl, undoStack,
     saveState, saveBacklog, render, renderSidebar, renderSummary,
     getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal, openFocusModal,
-    accumulateCategoryHours, createCategoryPill,
+    logHours, setHours, moveHours, createCategoryPill,
     MAX_GOALS, MAX_DISTRACTIONS,
     // Getter: destructured from js/ui/drag.js further down (TDZ).
     get setupTaskDrag() { return setupTaskDrag; },
@@ -957,9 +1039,10 @@ if (tab.active) (function () {
   function undoLast() {
     if (!undoStack.length) return;
     dismissUndoToast();
-    const { type, item, index, catId, hoursDelta, backlogItem, returns, carryoverTaken, prevDayTaken } = undoStack.pop();
-    // Deletes that took hours out of an area total record what they took.
-    if (hoursDelta) accumulateCategoryHours(catId, -hoursDelta);
+    const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = undoStack.pop();
+    // Deletes that took hours away recorded what they took: exactly that goes
+    // back, on the item and its area, recorded as an 'undo'.
+    if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
     if (type === 'goal') {
       state.goals.splice(Math.min(index, state.goals.length), 0, item);
       // Its leftover too, but only while the day modal is still unanswered:
@@ -1000,8 +1083,11 @@ if (tab.active) (function () {
       // have moved since), and its life area the same.
       (returns || []).forEach(r => {
         const goal = state.goals.find(g => g.name === r.goalName);
-        if (goal) goal.hours = Math.round(Math.min(24, (goal.hours || 0) + r.goalHours) * 100) / 100;
-        if (r.hoursDelta) accumulateCategoryHours(r.catId, -r.hoursDelta);
+        if (goal) addHours(goal, 'task', r.goalHours, 'undo', { sessionId: item && item.id });
+      });
+      (distractionReturns || []).forEach(r => {
+        const d = (state.distractions || []).find(x => x.ledgerId === r.ledgerId);
+        if (d) logHours({ item: d, kind: 'distraction', delta: r.hours, source: 'undo', sessionId: item && item.id });
       });
       saveState(); render();
     }
@@ -1080,6 +1166,10 @@ if (tab.active) (function () {
     getGoals: () => state.goals,
     getDistractions: () => state.distractions,
     getStore: () => store,
+    // The hours record, and the proof it adds up: [] when it does (js/core/
+    // ledger.js reconcile). The regression harness checks it after every suite.
+    getLedger: () => ledger,
+    reconcileHours,
     storageGet, storageSet,
     // Attention tracking — for the notifications/intelligence systems (and tests).
     activity: {
@@ -1146,8 +1236,13 @@ if (tab.active) (function () {
         // backlog task into the free spot (js/ui/tour-steps.js).
         const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS - 1);
         state.goals.push(...examples);
-        // Their logged time counts toward the areas, as if logged for real.
-        examples.forEach(g => { if (g.hours) accumulateCategoryHours(g.category, g.hours); });
+        // Their logged time counts toward the areas, as if logged for real,
+        // and is recorded like any other (in the sandbox's own record).
+        examples.forEach(g => {
+          const h = g.hours || 0;
+          g.hours = 0; // check-hours: allow — a fresh example, before its time goes through the door
+          logHours({ item: g, kind: 'task', delta: h, source: 'example' });
+        });
         saveState(); render();
       },
       closeSidebar: () => Sidebar.setSidebarOpen(false, { persist: false }),

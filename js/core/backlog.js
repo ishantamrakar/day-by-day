@@ -29,7 +29,8 @@ export function backlogVisibleSlotToIndex(slot, backlog, focusCategoryIds) {
 // The shapes a task takes crossing between Top 5 and the backlog. Every
 // promote/demote path builds its copy here, so a field can't go missing on
 // one route: hours and progress let a shelved task resume where it left off,
-// and prevHours keeps its "Xh prev" history (earlier days' hours). prevHours
+// prevHours keeps its "Xh prev" history (earlier days' hours), and ledgerId
+// keeps the hours tied to their record. prevHours
 // is only written when there is some, so untouched items keep their shape.
 export function goalToBacklogItem(g) {
   const item = {
@@ -37,6 +38,8 @@ export function goalToBacklogItem(g) {
     hours: g.hours || 0, progress: g.progress || 0,
   };
   if (g.prevHours > 0) item.prevHours = g.prevHours;
+  // The hours travel, so their record does too (js/core/ledger.js).
+  if (g.ledgerId) item.ledgerId = g.ledgerId;
   return item;
 }
 
@@ -47,5 +50,6 @@ export function backlogItemToGoal(item) {
     fromBacklog: true,
   };
   if (item.prevHours > 0) goal.prevHours = item.prevHours;
+  if (item.ledgerId) goal.ledgerId = item.ledgerId;
   return goal;
 }

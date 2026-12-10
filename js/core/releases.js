@@ -35,7 +35,7 @@ export const RELEASES = [
       { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar. Prefer a plain background? Settings → Appearance.' },
       { kind: 'better', text: 'Phones: tasks take half the space, so more of your day fits, and focus mode\'s tools always fit on screen.' },
       { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, typing never jumps fields. Escape closes the time window; Reduce Motion stops sliding.' },
-      { kind: 'fixed', text: 'A focus session that runs past midnight counts on the day it began, all of it, instead of closing on its own. Past days are now kept for good.' },
+      { kind: 'fixed', text: 'Every hour is kept on record, for good. A focus session past midnight counts on the day it began; a task moved to another life area takes its hours.' },
     ],
   },
 ];

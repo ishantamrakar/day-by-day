@@ -25,6 +25,7 @@ import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
 import { hintWhenShown } from './hints.js';
+import { genId } from '../core/store.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -139,10 +140,9 @@ export function openFocusModal(goal, index) {
 
   ctx.makeInlineHoursEditor(hoursDisplay, {
     getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v, prev, delta) => {
-      ctx.state.goals[index].hours = v;
+    onCommit: (v) => {
+      ctx.setHours(ctx.state.goals[index], 'task', v);
       ctx.saveState();
-      ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
       ctx.renderSummary();
       // Sync card pill too
       const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
@@ -187,12 +187,8 @@ export function openFocusModal(goal, index) {
   function commitPendingTime() {
     const pending = ring.getHours();
     if (pending <= 0) return 0;
-    const prev = ctx.state.goals[index].hours || 0;
-    const next = Math.min(24, prev + pending);
-    const delta = next - prev;
-    ctx.state.goals[index].hours = Math.round(next * 100) / 100;
+    const delta = ctx.addHours(ctx.state.goals[index], 'task', pending, 'hand');
     ctx.saveState();
-    ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
     ctx.renderSummary();
     updateHoursDisplay();
     const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
@@ -1232,17 +1228,14 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       const focusHours = Math.round(focusMins / 60 * 100) / 100;
       const distractHours = Math.round(distractMins / 60 * 100) / 100;
 
-      // Add hours to a goal, capped at 24h/day, and accumulate what it
-      // actually gained (the cap may truncate it) into its own life area —
-      // same rule as the time-add chips. Returns the gain.
-      const credit = (g, h) => {
-        if (!g || h <= 0) return 0;
-        const prev = g.hours || 0;
-        g.hours = Math.round(Math.min(24, prev + h) * 100) / 100;
-        const gain = Math.round((g.hours - prev) * 100) / 100;
-        ctx.accumulateCategoryHours(g.category || 'general', g.hours - prev);
-        return gain;
-      };
+      // Every entry this wrap-up writes to the hours record carries the
+      // session's id, so the record says which session the time came from.
+      const sessionId = genId();
+
+      // Add hours to a goal, capped at 24h/day, through the hours door: the
+      // goal, its own life area and the record take what it actually gained
+      // (the cap may truncate it) — same rule as the time-add chips.
+      const credit = (g, h) => ctx.addHours(g, 'task', h, 'timer', { sessionId });
 
       // Shared with other tasks: each gets its share of the focused hours.
       // Tasks are found by name now (the list may have changed meanwhile);
@@ -1276,15 +1269,23 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       // lands in the day's distraction hours, exactly once:
       // a named distraction if one was typed, else the first existing
       // item, else a generic "Drifted time" entry.
+      // Recorded like any distraction time, so it counts toward the
+      // distraction's life area too (maintainer, 2026-12-10: distraction
+      // hours count consistently; before, this share skipped the area while
+      // typed distraction hours didn't). Not capped, as it never was.
       if (distractHours > 0) {
         const distText = distInput.value.trim();
+        let target;
         if (distText && ctx.state.distractions.length < ctx.MAX_DISTRACTIONS) {
-          ctx.state.distractions.push({ name: distText, hours: distractHours });
+          target = { name: distText, hours: 0 };
+          ctx.state.distractions.push(target);
         } else if (ctx.state.distractions.length > 0) {
-          ctx.state.distractions[0].hours = Math.round(((ctx.state.distractions[0].hours || 0) + distractHours) * 100) / 100;
+          target = ctx.state.distractions[0];
         } else {
-          ctx.state.distractions.push({ name: 'Drifted time', hours: distractHours });
+          target = { name: 'Drifted time', hours: 0 };
+          ctx.state.distractions.push(target);
         }
+        ctx.logHours({ item: target, kind: 'distraction', delta: distractHours, source: 'timer', sessionId });
       }
 
       // Build exit reflection text
@@ -1295,6 +1296,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       // Save focus session object
       if (!ctx.state.focusSessions) ctx.state.focusSessions = [];
       const session = {
+        id: sessionId,
         timestamp: Date.now(),
         // When it began, so History can place it on a timeline (2026-12-10;
         // older records only have `timestamp`, the end).
@@ -1398,10 +1400,9 @@ export function checkForCrashedFocusSession() {
   if (snap.date !== ctx.state.date) {
     // Older than the open day: retire it onto the day it was worked (js/core/
     // sessions.js) rather than resuming a clock that has been running unwatched.
-    const gain = Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory });
     // The hours go to the goal on its own day; the life area's all-time total
-    // takes them too, as the live midnight path does (app.js).
-    if (gain > 0) ctx.accumulateCategoryHours(snap.category || 'general', gain);
+    // takes them too, as the live midnight path does (app.js creditAutoClosed).
+    Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory, credit: ctx.creditAutoClosed });
     storageRemove(FOCUS_SNAPSHOT_KEY);
     return;
   }

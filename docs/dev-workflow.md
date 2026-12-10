@@ -8,11 +8,17 @@ How we branch, check, and ship. The **app** stays a no-build vanilla-JS project 
 
 | Branch | Role |
 |--------|------|
-| `main` | Production. Auto-deploys to GitHub Pages on every push. Protected — changes land via PR only. |
+| `main` | Production. Auto-deploys to GitHub Pages on every push. Changes land via PR only (by rule: GitHub doesn't enforce it, there's no branch protection). |
 | `develop` | Integration branch. PRs target this. |
 | `feature/*` | Short-lived, branched off `develop`. |
 
 Flow: `feature/x` → PR into `develop` → (after verify) `develop` → PR into `main` → auto-deploy.
+
+**Straight to `develop`, for small non-app changes** (maintainer, 2026-12-10): a change that touches only CI
+(`.github/`), `scripts/`, or docs may be committed directly to `develop`, skipping the feature branch and PR. App
+code (`index.html`, `style.css`, `app.js`, `js/`) always goes through a PR. Why it's safe: CI runs only on PRs, so a
+direct push isn't checked by itself, but the next `develop → main` PR runs full CI over everything before users get
+it. Still run `npm run check` before pushing, so a broken script doesn't surface only at release time.
 
 ```bash
 git checkout develop && git pull

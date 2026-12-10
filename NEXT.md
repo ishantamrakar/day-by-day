@@ -13,15 +13,14 @@
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
 - **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
-- **Merged: batches 1–4 (#35, #37, #38, #39) and lighter CI (#36).** Batch 3 found a test that tested nothing (the
-  time ring's Escape "dismiss"); Escape not closing that modal is in roadmap.md § Known Bugs.
-- **`fix/deterministic-tests-6` (2026-12-10, uncommitted), batch 5, the last:** day-logic, rollover-edges, growth,
-  rollover, tabs and whats-new have no fixed waits, so no `waitForTimeout` is left in any test file. Reloads wait for
-  boot; everything else the app does inside its handlers. Tabs: "the inactive tab never saves" ran on 1.5s of real
-  time, too short for the minute check; it now runs a fake clock 2 minutes ahead (mutation-checked: a minute timer
-  that writes the store fails it; the old wait couldn't see it).
-  Also found where the long suites spent their time: `clock.runFor()` over minutes plays every animation frame.
-  `fastForward` instead (tabs, rollover-edges, the phone suite's idle-close checks), mutation-checked each time.
+- **Merged: batches 1–5 (#35, #37–#40) and lighter CI (#36).** No test waits for a fixed time any more; long
+  `clock.runFor` stretches became `fastForward`. A full run: ~45s locally, ~105s in the CI image (was ~88s / ~152s).
+  Batch 3 found a test that tested nothing (the time ring's Escape "dismiss"); Escape not closing that modal is in
+  roadmap.md § Known Bugs.
+- **`fix/deterministic-tests-7` (2026-12-10, uncommitted), batch 6, the guard:** `npm run check:test-waits`
+  (scripts/check-test-waits.mjs, in `npm run check` and CI's static checks) fails on `waitForTimeout`, or
+  `clock.runFor` over 10s, in any test file unless a `fixed wait: <reason>` comment says why. That finishes the
+  deterministic-tests plan.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -38,13 +37,11 @@
 
 ## Next up (agreed plan)
 
-1. **Commit batch 5 (`fix/deterministic-tests-6`), PR into develop.**
-2. **Batch 6, the guard:** a source check like check-type-scale: no `waitForTimeout` in scripts/test-*.mjs without a
-   reason comment, so the fixed waits can't creep back. Then #33 is unblocked.
-3. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
+1. **Commit batch 6 (`fix/deterministic-tests-7`), PR into develop.**
+2. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
    step; plus the commit convention (Conventional Commits, CI check on PR subjects).
-4. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+3. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+4. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

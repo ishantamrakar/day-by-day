@@ -2,7 +2,7 @@
 
 > **For Claude:** Update this file and the relevant `docs/` file whenever you add a feature, fix a bug, or restructure code. Stale docs are worse than none.
 >
-> **Commits are manual.** The maintainer makes every git commit and push themselves. Never run `git commit`, `git push`, `git checkout -b`, or open PRs. When work reaches a commit point, output the exact commands (and commit message) for them to run by hand.
+> **Commits are manual.** The maintainer makes every git commit and push themselves. Never run `git commit`, `git push`, `git checkout -b`, or open PRs. When work reaches a commit point, output the exact commands (and commit message) for them to run by hand. Messages follow [docs/dev-workflow.md](docs/dev-workflow.md) § Commit messages: `type(scope): summary`, a blank line, body paragraphs each on one line, no attribution trailers; CI checks the subjects.
 >
 > **Workflow (required) — use the pipeline for ALL new work.** Never edit `main` or `develop` directly. For any feature or fix:
 > 1. Branch `feature/<name>` off `develop` (give the maintainer the `git checkout` commands to run).

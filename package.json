@@ -12,6 +12,7 @@
     "check:type-scale": "node scripts/check-type-scale.mjs",
     "check:releases": "node scripts/check-releases.mjs",
     "check:test-waits": "node scripts/check-test-waits.mjs",
+    "check:commits": "node scripts/check-commits.mjs",
     "release:draft": "node scripts/release-draft.mjs",
     "test:smoke": "node scripts/smoke-test.mjs",
     "check": "npm run lint && npm run check:state-sync && npm run check:configure-tdz && npm run check:releases && npm run check:type-scale && npm run check:test-waits && npm run validate:html && npm run test:smoke && npm run test:regression",

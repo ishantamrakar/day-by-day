@@ -13,17 +13,14 @@
   when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
   swipe (#32), deterministic tests (#34).
 - **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
-- **Merged: batches 1–5 (#35, #37–#40) and lighter CI (#36).** No test waits for a fixed time any more; long
-  `clock.runFor` stretches became `fastForward`. A full run: ~45s locally, ~105s in the CI image (was ~88s / ~152s).
-  Batch 3 found a test that tested nothing (the time ring's Escape "dismiss"); Escape not closing that modal is in
-  roadmap.md § Known Bugs.
-- **`fix/deterministic-tests-7` (2026-12-10, uncommitted), batch 6, the guard:** `npm run check:test-waits`
-  (scripts/check-test-waits.mjs, in `npm run check` and CI's static checks) fails on `waitForTimeout`, or
-  `clock.runFor` over 10s, in any test file unless a `fixed wait: <reason>` comment says why. That finishes the
-  deterministic-tests plan.
-  Its first CI run caught a flaky drag in test-backlog.mjs: the nudge banner appears on a timer after boot and
-  shifts the page; arriving mid-drag, the press missed the handle. Reproduced on demand (show the banner after
-  measuring), fixed by waiting for the banner first. Other position-measuring tests may share this; none seen yet.
+- **Deterministic tests: done** (#35–#41, 2026-12-10). No fixed waits; `check:test-waits` keeps them out. A full run:
+  ~45s locally, ~105s in the CI image. One unexplained flake seen once in the hours suite (two hour checks read 0);
+  if it shows on CI, its full output says which check. Escape not closing the time-ring modal: roadmap.md.
+- **`feature/tour-backlog-promote` (2026-12-10, uncommitted):** the tour fills Top 5 one short of full, then "Bring one
+  up" promotes "Plan the weekend" from the backlog (phone: ⋯ → Move to Top 5; desktop: Promote, card beside the row so
+  the name shows) and "Full again" explains the limit. Timed examples moved first so the sidebar's today bars still
+  have time. Commit convention written down (dev-workflow.md § Commit messages, CLAUDE.md) and checked in CI
+  (`scripts/check-commits.mjs`, on the PR's own commits).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -40,11 +37,9 @@
 
 ## Next up (agreed plan)
 
-1. **Commit batch 6 (`fix/deterministic-tests-7`), PR into develop.**
-2. **`feature/tour-backlog-promote`:** the tour adds 3 examples, then "Bring one up" from Backlog and a "Full again"
-   step; plus the commit convention (Conventional Commits, CI check on PR subjects).
-3. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
-4. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Commit `feature/tour-backlog-promote`, PR into develop.** Its CI run is the first with the commit check.
+2. **Release 0.10.0 when the maintainer says:** set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+3. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

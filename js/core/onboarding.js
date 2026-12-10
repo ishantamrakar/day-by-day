@@ -75,12 +75,15 @@ export function mockSeed(today = getTodayString()) {
 // Returns the goals to add: up to `max` active goals in all, skipping names
 // already there. Spread over areas so the list looks like a real day.
 const EXAMPLE_GOALS = [
-  { name: 'Reply to the important emails', category: 'career' },
-  { name: '20-minute workout', category: 'fitness' },
   // A little time already logged, so the sidebar's "today" bars (in the
-  // areas the day modal suggests) have something in them to explain.
+  // areas the day modal suggests) have something in them to explain. First:
+  // the list is cut to the room left (one Top 5 spot stays free for the
+  // tour's "Bring one up", and leftovers from yesterday take some), so these
+  // go in before the rest.
   { name: 'Tidy the kitchen', category: 'chores', hours: 0.5 },
   { name: 'Read for half an hour', category: 'general', hours: 0.25 },
+  { name: 'Reply to the important emails', category: 'career' },
+  { name: '20-minute workout', category: 'fitness' },
   { name: 'Text an old friend', category: 'relationships' },
 ];
 export function exampleGoals(goals, max) {

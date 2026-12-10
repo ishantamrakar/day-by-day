@@ -1119,7 +1119,9 @@ if (tab.active) (function () {
     startFirstRunTour({
       getGoals: () => state.goals,
       addExampleGoals: () => {
-        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS);
+        // One short of full: the tour's "Bring one up" step promotes a
+        // backlog task into the free spot (js/ui/tour-steps.js).
+        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS - 1);
         state.goals.push(...examples);
         // Their logged time counts toward the areas, as if logged for real.
         examples.forEach(g => { if (g.hours) accumulateCategoryHours(g.category, g.hours); });

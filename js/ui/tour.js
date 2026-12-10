@@ -50,6 +50,18 @@
 // aside so typing is never obstructed; the outline stays on the field.
 
 const TICK_MS = 150;
+
+// State, published on <html> for anything outside the engine that must know
+// where the tour is (the regression tests wait on it instead of on timers):
+//   data-tour-seq   — counts step changes (a step can come back: Back).
+//   data-tour-ready — set by a tick that found the step still current (its
+//                     advance/skip/back checked) and its target where the
+//                     previous tick left it: scrolled there, laid out, still.
+//                     Cleared on every step change and whenever it moves.
+// A test that clears data-tour-ready and waits for it again knows a full
+// tick has judged the step since (how "this tap did NOT move on" is checked).
+const root = document.documentElement;
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Above this width the coach card floats beside its target (see place()).
 // Matches the app's phone breakpoint (800px).
 const FLOAT_MIN_WIDTH = 800;
@@ -102,7 +114,9 @@ export function showWelcome(cards, { startLabel, skipLabel }) {
 
 // ── Steps ──────────────────────────────────────────────────
 // Resolves 'done' after the last step, or 'skip'.
-export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
+// `hint`: a one-off tip (js/ui/hints.js), not a tour: no "Skip tour" and no
+// progress bar; its one step ends on its own Next ("Got it").
+export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) {
   return new Promise(resolve => {
     const layer = el('div', 'tour-layer');
     const ring = el('div', 'tour-ring');
@@ -120,6 +134,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     skip.type = next.type = 'button';
     foot.append(count, skip, next);
     card.append(title, text, foot);
+    if (hint) { skip.hidden = true; count.hidden = true; card.classList.add('tour-card-hint'); }
     const blockers = [0, 1, 2, 3].map(() => el('div', 'tour-blocker'));
     const motion = el('div', 'tour-motion');
     layer.append(...blockers, motion, card);
@@ -131,6 +146,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     let scrolled = false;
     let timer = null;
     let onPage = false; // target scrolls with the page (vs. sits in a fixed window)
+    let lastRect = '';  // where the target was at the last place(), for data-tour-ready
 
     // Does `el` scroll with the page, or does it sit in something pinned to
     // the screen (a modal, the phone sidebar drawer, a pinned page)?
@@ -223,7 +239,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
           // Once per step. A re-render (the sidebar rebuilds its cards)
           // swaps in a new element; scrolling to it again each time made
           // the sidebar step jump around.
-          if (!scrolled) { scrolled = true; target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+          if (!scrolled) { scrolled = true; target.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
         }
       }
       const relaxed = typing();
@@ -287,6 +303,13 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
       title.textContent = textOf(step.title);
       title.hidden = !title.textContent;
       text.textContent = textOf(step.text);
+      // Moved since the last place() (mid-scroll, a re-render, a drawer
+      // sliding in)? Then not ready; tick() decides when it is.
+      const now = target ? JSON.stringify(unionRect(els)) : 'none';
+      const still = now === lastRect;
+      lastRect = now;
+      if (!still) delete root.dataset.tourReady;
+      return still;
     }
 
     function tick() {
@@ -296,7 +319,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
         if (to >= 0) { go(to); return; }
       }
       if ((step.skip && step.skip()) || (step.advance && step.advance())) { go(i + 1); return; }
-      place();
+      if (place()) root.dataset.tourReady = '1';
     }
 
     function go(n) {
@@ -307,6 +330,9 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
       step = steps[i];
       lastTarget = undefined;
       scrolled = false;
+      lastRect = '';
+      delete root.dataset.tourReady;
+      root.dataset.tourSeq = String(Number(root.dataset.tourSeq || 0) + 1);
       if (step.skip && step.skip()) { go(i + 1); return; }
       if (step.onEnter) step.onEnter();
       bar.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
@@ -329,6 +355,8 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
       if (window.visualViewport) window.visualViewport.removeEventListener('resize', tick);
       layer.remove();
       ring.remove();
+      delete root.dataset.tourReady;
+      delete root.dataset.tourSeq;
       resolve(how);
     }
 
@@ -336,7 +364,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour' } = {}) {
     ring.addEventListener('click', () => { if (step && step.tapToContinue) go(i + 1); });
     skip.addEventListener('click', () => finish('skip'));
     // Re-place on every scroll frame (any scroller: the page, a modal, the
-    // sidebar drawer), not just on the 150 ms tick.
+    // sidebar drawer), not just on the TICK_MS tick.
     let frame = 0;
     const onScroll = () => {
       if (frame) return;

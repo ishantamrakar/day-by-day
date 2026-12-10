@@ -15,13 +15,18 @@ let _ctx = null;
 export function configure(c) {
   _ctx = c;
   const { addBacklogBtn, backlogInputEl } = c;
-  // + opens the task modal (like Top 5's +); Enter in the input stays the
-  // quick path that adds straight away.
-  if (addBacklogBtn) addBacklogBtn.addEventListener('click', () => {
+  // + and Enter both open the task modal pre-filled with what was typed, so
+  // the task gets a life area on the way in (maintainer, 2026-12-10). Enter
+  // used to file it under General without asking.
+  const openFromInput = () => {
     const n = backlogInputEl ? backlogInputEl.value.trim() : '';
     openAddToBacklogModal(n, () => { if (backlogInputEl) backlogInputEl.value = ''; });
+  };
+  if (addBacklogBtn) addBacklogBtn.addEventListener('click', openFromInput);
+  if (backlogInputEl) backlogInputEl.addEventListener('keydown', e => {
+    // isComposing: Enter that confirms an IME candidate isn't a submit.
+    if (e.key === 'Enter' && !e.isComposing && backlogInputEl.value.trim()) openFromInput();
   });
-  if (backlogInputEl) backlogInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addBacklogItem(); });
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -67,7 +72,9 @@ function createBacklogElement(item, index) {
 
   // Category pill
   const catPill = ctx.createCategoryPill(item.category, newId => {
-    ctx.backlog[index].category = newId;
+    const b = ctx.backlog[index];
+    ctx.moveHours(b, 'task', b.category, newId); // a shelved task's hours go with it
+    b.category = newId;
     ctx.saveBacklog();
     ctx.renderSidebar();
     renderBacklog();
@@ -125,7 +132,8 @@ function createBacklogElement(item, index) {
 }
 
 // The task modal, saving to the backlog: name, life area (General unless
-// changed — the backlog's inbox) and repeatable. Used by the card's + and by
+// changed — the backlog's inbox) and repeatable. Used by the card's + and
+// Enter, the dock's + (js/ui/add-sheet.js) and
 // focus mode, so a task remembered mid-session can be parked without leaving
 // the session. `onAdded(item)` runs after it's saved; `theme` is passed
 // through to the modal (see openTaskDetailModal).
@@ -137,17 +145,4 @@ export function openAddToBacklogModal(name = '', onAdded, theme) {
     ctx.saveBacklog(); ctx.render();
     if (onAdded) onAdded(item);
   });
-}
-
-function addBacklogItem() {
-  const backlogInputEl = ctx.backlogInputEl;
-  if (!backlogInputEl) return;
-  const n = backlogInputEl.value.trim();
-  if (!n) return;
-  // Stamp 'general' explicitly: an undefined category defaults to General in
-  // isBacklogItemVisible, and General items are always shown, so a freshly
-  // typed task can never be filtered out of the card the instant it's added.
-  ctx.backlog.push({ name: n, category: 'general' });
-  backlogInputEl.value = '';
-  ctx.saveBacklog(); renderBacklog();
 }

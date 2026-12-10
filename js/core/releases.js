@@ -1,0 +1,64 @@
+// Core: release notes, the app's version, and who sees which notes.
+//
+// PORTABLE — no DOM, no browser APIs.
+//
+// RELEASES is the single source of the app's version: APP_VERSION is its
+// first entry. package.json's "version" must match (npm run
+// check:releases).
+//
+// EVERY change a user can notice adds its line here, in the same change
+// (rule in CLAUDE.md): to the newest entry while it's unreleased, else to a
+// new entry with the next version. Written for USERS, in plain words, never
+// a commit message; at most 6 lines per release. At release time the date
+// is set and `npm run release:draft` double-checks nothing was missed.
+// See docs/dev-workflow.md § Releasing.
+//
+// An existing user sees a "What's new" card once per release
+// (js/ui/whats-new.js); Settings → What's new lists them all.
+
+// The newest version this browser has shown notes for. A new, independent
+// key (2026-12); nothing existing changes shape.
+export const LAST_SEEN_KEY = 'daybyday_last_seen_version';
+
+// Kinds, in display order. Labels are what the user reads.
+export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
+
+// Newest first. `date` is the day it reached main (set at release time;
+// until then, the day the entry was started).
+export const RELEASES = [
+  {
+    version: '0.10.0',
+    date: '2026-12-10',
+    items: [
+      { kind: 'new', text: 'A guided tour of the app, from your first task to bringing one up from the backlog, and tips the first time you focus. Replay it any time from Settings.' },
+      { kind: 'new', text: 'Update notes like these, also in Settings → What\'s new. Phones: swipe right or left to open and close your life areas.' },
+      { kind: 'new', text: 'A dock to get around: Today, History (coming soon) and one + to add anything. Pressing Enter in a card now asks which life area it belongs to.' },
+      { kind: 'better', text: 'Easier to read: consistent text sizes, larger sidebar labels. Phones: tasks take half the space. Prefer a plain background? Settings → Appearance.' },
+      { kind: 'fixed', text: 'Phones: the sidebar stays open as you scroll, no accidental zoom, typing never jumps fields. Escape closes the time window; Reduce Motion stops sliding.' },
+      { kind: 'fixed', text: 'Every hour is kept on record, for good. A focus session past midnight counts on the day it began; a task moved to another life area takes its hours.' },
+    ],
+  },
+];
+
+export const APP_VERSION = RELEASES[0].version;
+
+// Compares "major.minor.patch" versions: negative if a < b, 0 if equal,
+// positive if a > b. Numeric per part, so 0.10.0 > 0.9.0.
+export function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// The releases to show someone whose last-seen version is `lastSeen`
+// (newest first). No record yet means an existing user from before notes
+// existed: show only the latest release, not the whole history. New
+// visitors never get here: the tour records the current version as seen.
+export function unseenReleases(lastSeen, releases = RELEASES) {
+  if (!lastSeen) return releases.slice(0, 1);
+  return releases.filter(r => compareVersions(r.version, lastSeen) > 0);
+}

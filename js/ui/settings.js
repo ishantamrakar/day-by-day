@@ -141,6 +141,36 @@ export function openSettingsModal() {
   dataRow.append(exportBtn, importBtn);
   dataSection.append(dataLabel, dataHint, dataRow, confirmArea, dataStatus, fileInput);
 
+  // ── Appearance ───────────────────────────────────────────
+  const lookSection = document.createElement('div');
+  lookSection.className = 'cat-modal-section';
+  const lookLabel = document.createElement('p');
+  lookLabel.className = 'cat-modal-label';
+  lookLabel.textContent = 'Appearance';
+  const shapesRow = document.createElement('label');
+  shapesRow.className = 'settings-toggle-row';
+  shapesRow.htmlFor = 'settings-shapes-toggle';
+  const shapesText = document.createElement('span');
+  shapesText.className = 'settings-toggle-text';
+  shapesText.textContent = 'Background shapes';
+  const shapesHint = document.createElement('span');
+  shapesHint.className = 'settings-hint';
+  shapesHint.textContent = 'The soft colours drifting behind the page, tinted by today\'s focus areas. Off for a plain background.';
+  shapesText.appendChild(shapesHint);
+  const shapesSwitch = document.createElement('span');
+  shapesSwitch.className = 'toggle-switch';
+  const shapesInput = document.createElement('input');
+  shapesInput.type = 'checkbox';
+  shapesInput.id = 'settings-shapes-toggle';
+  shapesInput.checked = ctx.blobsOn();
+  // Applies at once, behind the open Settings window: you see the result.
+  shapesInput.addEventListener('change', () => ctx.setBackgroundShapes(shapesInput.checked));
+  const shapesTrack = document.createElement('span');
+  shapesTrack.className = 'toggle-track';
+  shapesSwitch.append(shapesInput, shapesTrack);
+  shapesRow.append(shapesText, shapesSwitch);
+  lookSection.append(lookLabel, shapesRow);
+
   // ── About ────────────────────────────────────────────────
   const aboutSection = document.createElement('div');
   aboutSection.className = 'cat-modal-section';
@@ -162,9 +192,15 @@ export function openSettingsModal() {
   const tourHint = document.createElement('p');
   tourHint.className = 'settings-hint';
   tourHint.textContent = 'Walk through the app again with example tasks. Your own data stays exactly as it is.';
+  const newsBtn = document.createElement('button');
+  newsBtn.className = 'btn btn-ghost settings-whats-new';
+  newsBtn.textContent = "What's new";
+  // Opens on top of Settings; closing it comes back here.
+  newsBtn.addEventListener('click', () => ctx.openWhatsNew());
+  tourRow.appendChild(newsBtn);
   aboutSection.append(aboutLabel, aboutText, tourHint, tourRow);
 
-  modal.append(header, dataSection, aboutSection);
+  modal.append(header, dataSection, lookSection, aboutSection);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) overlay.remove(); });

@@ -9,7 +9,7 @@
 //
 // Both paths are driven: a reload (loadState at boot) and the tab staying open
 // (checkForNewDay), using Playwright's fake clock.
-import { runSuite, addGoal } from './harness.mjs';
+import { runSuite, addGoal, booted } from './harness.mjs';
 
 const HOUR = 3600 * 1000;
 
@@ -39,12 +39,12 @@ async function seed(page, day) {
     localStorage.setItem('daybyday_sidebar', 'collapsed');
   }, day);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(600);
+  await booted(page);
 }
 
 const reload = async (page) => {
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(600);
+  await booted(page);
 };
 
 const stateDate = (page) => page.evaluate(() => window.DayByDayApp.getState().date);
@@ -65,7 +65,6 @@ async function clickModalButton(page, label) {
     const b = [...document.querySelectorAll('.day-modal button')].find((x) => x.textContent.includes(l));
     if (b) b.click();
   }, label);
-  await page.waitForTimeout(500);
 }
 
 // ════ 1. Clock goes backwards, app reloaded ════
@@ -116,8 +115,9 @@ await runSuite('Rollover: the clock goes backwards (tab open)', 8315, async ({ p
   await seed(page, { date: day, goals: [{ name: 'Today work', hours: 0.5, progress: 40, category: 'career' }] });
 
   await page.clock.setSystemTime(await at(page, -1, 10));
-  await page.clock.runFor(2 * 60 * 1000); // let the once-a-minute check fire
-  await page.waitForTimeout(300);
+  // Jump two minutes, firing the once-a-minute check. fastForward, not runFor:
+  // runFor plays every animation frame of the two minutes (40s of this suite).
+  await page.clock.fastForward(2 * 60 * 1000);
   check('stays on the later day', await stateDate(page), day);
   check('goal is still there', await goalNames(page), ['Today work']);
   check('no day-transition modal', await modalOpen(page), false);
@@ -136,7 +136,6 @@ await runSuite('Rollover: waking from sleep across midnight', 8316, async ({ pag
     await seed(page, { date: day, goals: [{ name: 'Unfinished', hours: 1, progress: 30, category: 'career' }] });
     await page.clock.setSystemTime((await at(page, 0, 23, 50)) + 8 * HOUR);
     await page.evaluate(fire);
-    await page.waitForTimeout(300);
     check(`${label}: rolled over at once`, await stateDate(page), await pageDate(page, 0));
     check(`${label}: modal shows the night before`, await modalOpen(page), true);
     await clickModalButton(page, 'Start fresh');

@@ -13,6 +13,9 @@ export const LAYOUT_KEY = 'daybyday_layout';       // card column order
 export const BACKLOG_KEY = 'daybyday_backlog';     // legacy: backlog array
 export const CATEGORIES_KEY = 'daybyday_categories'; // legacy: categories + totalHours
 export const SIDEBAR_KEY = 'daybyday_sidebar';     // 'collapsed' | 'open'
+// 'plain' = no background shapes (Settings → Appearance). Absent = shapes on.
+// An independent key (2026-12), like the sidebar's: no format change.
+export const BACKGROUND_KEY = 'daybyday_background';
 
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.
@@ -23,6 +26,11 @@ export const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';
 // one-version backup so the migration stays reversible.
 export const STORE_KEY = 'daybyday_store';
 export const STORE_VERSION = 2;
+
+// The hours record: every change to tracked hours, append-only (js/core/
+// ledger.js). Its own key, not part of the store (2026-12-10): it only grows,
+// and an absent key is how boot knows to write the opening balance.
+export const LEDGER_KEY = 'daybyday_ledger';
 
 // The prefix backup/restore sweeps. Kept here so it can't drift from the keys.
 export const KEY_PREFIX = 'daybyday_';

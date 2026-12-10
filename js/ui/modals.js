@@ -14,7 +14,7 @@
 
 import { formatHours, hexToRgb } from '../core/format.js';
 import { makeTimeAddRing } from './time-ring.js';
-import { COLOR_SWATCHES, emojiToColor } from '../core/palette.js';
+import { COLOR_SWATCHES, NEW_AREA_COLOR, emojiToColor } from '../core/palette.js';
 
 // Appends a rainbow "custom color" button to a container.
 // Clicking opens a small positioned popover with a visible <input type="color">,
@@ -31,7 +31,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
     // Remove any existing custom picker popover
     document.querySelectorAll('.custom-color-pop').forEach(p => p.remove());
 
-    let pendingColor = currentColor || '#40916c';
+    let pendingColor = currentColor || NEW_AREA_COLOR;
 
     const pop = document.createElement('div');
     pop.className = 'custom-color-pop';
@@ -66,7 +66,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
     const cancelBtn = document.createElement('button');
     cancelBtn.className = 'btn btn-ghost';
-    cancelBtn.style.fontSize = '0.75rem';
+    cancelBtn.style.fontSize = 'var(--fs-label)';
     cancelBtn.style.padding = '5px 10px';
     cancelBtn.textContent = 'Cancel';
     cancelBtn.type = 'button';
@@ -74,7 +74,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
     const okBtn = document.createElement('button');
     okBtn.className = 'btn btn-primary';
-    okBtn.style.fontSize = '0.75rem';
+    okBtn.style.fontSize = 'var(--fs-label)';
     okBtn.style.padding = '5px 10px';
     okBtn.textContent = 'OK';
     okBtn.type = 'button';
@@ -113,6 +113,19 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
+
+// Focuses a new window's first field a moment after it opens. Only if focus
+// isn't already inside the window: on a busy device the timer can fire late,
+// after you've tapped another field, and taking focus back then sent your
+// typing to the wrong field (a quick win's hours landed in its name; found as
+// a flaky test-hours.mjs check, 2026-12-10).
+function focusFirstField(overlay, input, delay, after) {
+  setTimeout(() => {
+    if (!overlay.isConnected || overlay.contains(document.activeElement)) return;
+    input.focus({ preventScroll: true });
+    if (after) after();
+  }, delay);
+}
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
 // =========================================================
@@ -391,7 +404,7 @@ export function openQuickAddModal(cat) {
       if (dest === 'top5') {
         // Let user know it went to backlog
         subtitle.textContent = 'Top 5 is full — added to Backlog instead';
-        subtitle.style.color = '#c87d20';
+        subtitle.style.color = 'var(--secondary-deep)';
         setTimeout(closeQuickAdd, 1200);
         return;
       }
@@ -407,7 +420,7 @@ export function openQuickAddModal(cat) {
   document.body.appendChild(overlay);
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });
-  setTimeout(() => taskInput.focus({ preventScroll: true }), 60);
+  focusFirstField(overlay, taskInput, 60);
 }
 
 // =========================================================
@@ -611,7 +624,7 @@ export function openNewCategoryModal(onSelect) {
 
   function confirmCreate() {
     const name = nameInput.value.trim();
-    if (!name) { nameInput.focus({ preventScroll: true }); nameInput.style.borderColor = '#e63946'; return; }
+    if (!name) { nameInput.focus({ preventScroll: true }); nameInput.style.borderColor = 'var(--danger)'; return; }
     const id = 'custom_' + Date.now();
     const emoji = emojiDisplay.textContent.trim() || DEFAULT_EMOJI;
     const newCat = { id, name, emoji, color: selectedColor, totalHours: 0, vision: visionInput.value.trim() };
@@ -634,7 +647,7 @@ export function openNewCategoryModal(onSelect) {
     if (e.target === overlay) { emojiInput.remove(); closeModal(); }
   });
 
-  setTimeout(() => nameInput.focus({ preventScroll: true }), 80);
+  focusFirstField(overlay, nameInput, 80);
 }
 
 // Build the category pill — emoji only, opens context popover (category + repeatable)
@@ -853,7 +866,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   const taskInput = document.createElement('input');
   taskInput.type = 'text';
   taskInput.className = 'quick-add-input';
-  taskInput.placeholder = 'What do you want to work on?';
+  taskInput.placeholder = initial.placeholder || 'What do you want to work on?';
   taskInput.maxLength = 100;
   taskInput.value = initial.name || '';
   inputRow.appendChild(taskInput);
@@ -890,7 +903,9 @@ export function openTaskDetailModal(initial, onConfirm) {
       closeModal();
       openNewCategoryModal(newId => {
         // Re-open this modal with the new category selected
-        openTaskDetailModal({ name: taskInput.value, category: newId, repeatable: toggleInput.checked, title: initial.title, theme }, onConfirm);
+        // Every option carried over (title, theme, placeholder…), so the
+        // window comes back as it was, only with the new area chosen.
+        openTaskDetailModal({ ...initial, name: taskInput.value, category: newId, repeatable: toggleInput.checked }, onConfirm);
       });
     });
     catGrid.appendChild(newChip);
@@ -925,7 +940,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   cancelBtn.addEventListener('click', closeModal);
   const addBtn = document.createElement('button');
   addBtn.className = 'btn btn-primary';
-  addBtn.textContent = 'Add Task';
+  addBtn.textContent = initial.confirmLabel || 'Add Task';
   addBtn.addEventListener('click', () => {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
@@ -939,12 +954,15 @@ export function openTaskDetailModal(initial, onConfirm) {
     if (e.key === 'Escape') closeModal();
   });
 
-  modal.append(header, inputRow, catSection, repeatRow, actions);
+  // `hideRepeatable`: for things that never carry forward (a distraction).
+  modal.append(header, inputRow, catSection);
+  if (!initial.hideRepeatable) modal.append(repeatRow);
+  modal.append(actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeModal(); });
-  setTimeout(() => { taskInput.focus({ preventScroll: true }); taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length); }, 60);
+  focusFirstField(overlay, taskInput, 60, () => taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length));
 }
 
 export function openLogDoneModal() {
@@ -964,8 +982,8 @@ export function openLogDoneModal() {
   const badge = document.createElement('div');
   badge.className = 'quick-add-cat-badge';
   badge.textContent = '✅';
-  badge.style.background = 'rgba(64,145,108,0.15)';
-  badge.style.border = '1.5px solid rgba(64,145,108,0.35)';
+  badge.style.background = 'rgba(var(--accent-rgb),0.15)';
+  badge.style.border = '1.5px solid rgba(var(--accent-rgb),0.35)';
   const titleBlock = document.createElement('div');
   titleBlock.innerHTML = '<div class="quick-add-title">Log completed task</div><div class="quick-add-subtitle">Something you already finished today</div>';
   const closeBtn = document.createElement('button');
@@ -1036,8 +1054,8 @@ export function openLogDoneModal() {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
     const hours = Math.max(0, parseFloat(hoursInput.value) || 0);
+    // Records the hours too (js/ui/done-today.js addQuickDone).
     ctx.addQuickDone(name, hours, selectedCatId !== 'general' ? selectedCatId : null);
-    ctx.accumulateCategoryHours(selectedCatId, hours);
     closeQuickAdd();
   }
 
@@ -1049,5 +1067,5 @@ export function openLogDoneModal() {
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });
-  setTimeout(() => taskInput.focus({ preventScroll: true }), 60);
+  focusFirstField(overlay, taskInput, 60);
 }

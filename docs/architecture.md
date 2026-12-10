@@ -34,9 +34,10 @@ that section header and is headed for the named file.
 | Focus mode's running session on phones (task on top, two boxes, note bar, idle reset) | ✅ `js/ui/focus-boxes.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
-| Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints) |
+| Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints). Publishes its state on `<html>` for the tests: `data-tour-seq` (step changes), `data-tour-ready` (a tick judged the step and its target is still). Honours reduced motion (instant scroll) |
 | The first-run tour's content: welcome copy, each step's target, text and advance check | `js/ui/tour-steps.js`; started at the end of boot in `app.js` |
 | No pinch/double-tap zoom on phones | `js/ui/no-zoom.js` + viewport meta in `index.html` + style.css § PHONE & TOUCH |
+| Release notes, the app version, who sees which notes | `js/core/releases.js` (`RELEASES`, `APP_VERSION`, `unseenReleases`); the card and the Settings list in `js/ui/whats-new.js`; wired at the end of boot in `app.js`. Release steps: docs/dev-workflow.md § Releasing |
 | Replay the tour: the `?tour` flag, the Settings button | `isReplay`/`REPLAY_PARAM` in `js/core/onboarding.js`; `replayTour` wired in `app.js` (Settings.configure); button in `js/ui/settings.js` § About |
 | The tour's storage sandbox | `js/platform/storage.js` (`startSandbox`, `isSandboxed`, `realStorageSet`) |
 | Undo: the stack, `undoLast()`, Cmd+Z | `app.js` § Undo (`undoStack.push` is hooked to show the touch toast) |
@@ -59,11 +60,18 @@ that section header and is headed for the named file.
 | Day transition (morning review) modal | ✅ `js/ui/day-transition.js` |
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
+| Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
+| The History page: title, Day / Week / Month tabs (placeholders for now) | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`, built on first visit). Each tab's content goes in its own module in `js/ui/history/` |
+| The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
+| The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
 | Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |
+| Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
 | Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
+| A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |
+| The hours record: entries, sums, reconcile, opening balance | ✅ `js/core/ledger.js`; the door (`logHours` and helpers) in `app.js` § Hours; the build check `scripts/check-hours.mjs` |
 | Checkpoints: when to ask "Still working?", when Ultra turns on, trimming, confirmed time | ✅ `js/core/checkpoints.js` |
 | Done Today card (completed Top 5, quick wins) | ✅ `js/ui/done-today.js` |
 | Done Today ordering, fold counts, quick-win record | ✅ `js/core/done-today.js` |
@@ -195,13 +203,17 @@ The layering above exists so a native port is a port, not a rewrite:
 |-----|----------|
 | `daybyday_store` | **Unified store (source of truth, Phase 3).** See [data-model.md](data-model.md). |
 | `daybyday_data` | Today's state object — legacy, still written as a backup |
-| `daybyday_history` | Up to 30 archived day objects |
+| `daybyday_history` | Every archived day, kept for good: `{date, goals, quickDone, distractions, successes, failures, focusSessions}` (`archiveDay`, `js/core/state.js`). Until 2026-12-10 only the last 30 were kept and `quickDone` was left out |
 | `daybyday_layout` | Card column order (JSON) |
 | `daybyday_backlog` | Persistent backlog array |
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
+| `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
+| `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
+| `daybyday_hints_seen` | JSON array of the one-off tips already shown, e.g. `["focus-session"]` (2026-12-10; `HINT_IDS` in `js/core/onboarding.js`, shown by `js/ui/hints.js`). Written when a tip appears, not when it's dismissed, so a reload can't repeat it. Absent = none shown |
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
+| `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 
 ## Data model
@@ -239,7 +251,7 @@ day-rollover detection in `loadState()`.
 - 5 defaults: fitness, career, relationships, chores, general
 - `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.
 - Custom ids start with `custom_`
-- `totalHours` is a **running accumulator** — never recomputed from history, only `+= delta` via `accumulateCategoryHours()`. This is intentional for performance; preserve this when porting to a backend.
+- `totalHours` is a **running total** — never recomputed from history; changed only through the hours door (`logHours()` in `app.js`), which records every change in `daybyday_ledger`. The total always equals the sum of its entries there (checked by `reconcileHours()`), so it is rebuildable. See [data-model.md](data-model.md) § Hours record.
 
 ## app.js internals
 
@@ -247,12 +259,13 @@ day-rollover detection in `loadState()`.
 IIFE in `'use strict'`. What it does, top to bottom:
 
 **Wiring.**
-- Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
+- Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreLedger` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
 - Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array; `baselineGrowthStages()` runs once the categories are store-backed.
 - Calls each UI module's `configure(ctx)` in turn (Sidebar, Modals, Carryover, FocusMode, DoneToday, Backlog, Journal, Summary, Tasks, Drag, Settings, DayTransition, Intentions, blob colour source). `state` / `backlog` / `categories` are always passed as getters (§ The injected-context pattern).
 - Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `pendingGrowthMilestones`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
 - Persistence: `saveState()` (store sync + legacy `daybyday_data`), `saveBacklog()`, `saveCategories()` (legacy key + store).
-- Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General) and `accumulateCategoryHours(catId, delta)`, the **only place `totalHours` is mutated**.
+- Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General, taking their hours along via `moveHours`).
+- Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `setHours` (an edit, recorded as the difference), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.
 - `render()` is the orchestrator: it calls each card module's render function in turn. `getActiveGoals()` → `progress < 100`, `getCompletedGoals()` → `progress >= 100`; completed goals render in Done Today, not the goals list, which matters for drag index math (see [drag-drop.md](drag-drop.md)). `updateAddButtonVisibility()` hides the add rows at `MAX_GOALS` / `MAX_DISTRACTIONS`.
 - `permanentlyDeleteGoal(index)` takes today's hours back out of the area total, pushes to the undo stack, then scrubs the goal from `state.goals`, `_carryover` and `_prevDayForModal`. The two copies are matched by name and only **one** entry is removed from each (`withoutOneGoalNamed` in `js/core/carryover.js`), so a same-named second task survives.
 - The "Reset day" button, kept here because it reassigns `state` (`npm run check:state-sync`).
@@ -266,7 +279,7 @@ IIFE in `'use strict'`. What it does, top to bottom:
 
 **Activity monitor.** Document-level `pointerdown` / `keydown` / throttled `pointermove` listeners (capture phase) keep `lastActivityTime` fresh; `getIdleMs` / `getLastActivity` are exposed on `DayByDayApp.activity`, intended to feed notifications/intelligence later. Returning to the tab is deliberately not activity. **Focus mode doesn't use it** (it only calls `markActivity` when an idle question is answered): a running session tracks its own **checkpoints**, meaning `pointerdown` / `keydown` / `wheel` on the ambient screen only, with no mouse movement. `markCheckpoint()` in `buildAmbientScreen` advances `lastCheckpoint` unless an hour has passed (then it asks instead), and `checkAttention()` runs every 30s and once on arrival, applying `attentionCheck()` from `js/core/checkpoints.js` ('ask' → idle dialog, 'ultra' → `applyUltraFocus`).
 
-**New-day detection.** `checkForNewDay()` runs every 60s at the minute boundary, and also when the tab becomes visible, the window regains focus, or the page is restored from the back/forward cache (a laptop waking past midnight). It rolls over only when `isNewDay(state.date, today)` (`js/core/day.js`): the calendar date is *later* than the open day, never earlier. On a new day it closes any running focus session into the outgoing day (`closeFocusSessionForRollover`, *before* archiving), archives it, builds the fresh state with `_carryover` (via `nextDayState` in `js/core/state.js`, the same function the boot path uses), and opens the day-transition modal on the last day that had work (`findLastActiveDay`). The boot path does the same through `initState()`.
+**New-day detection.** `checkForNewDay()` runs every 60s at the minute boundary, and also when the tab becomes visible, the window regains focus, or the page is restored from the back/forward cache (a laptop waking past midnight). It rolls over only when `isNewDay(state.date, today)` (`js/core/day.js`): the calendar date is *later* than the open day, never earlier. While a focus session (or its crash prompt) is on screen it does nothing: a session counts on the day it began, so that day stays open until the session ends, and the body MutationObserver re-runs the check the moment the overlay goes (2026-12-10). On a new day it files any stray focus snapshot into the outgoing day (`closeFocusSessionForRollover`, *before* archiving), archives it, builds the fresh state with `_carryover` (via `nextDayState` in `js/core/state.js`, the same function the boot path uses), and opens the day-transition modal on the last day that had work (`findLastActiveDay`). The boot path does the same through `initState()`, except that `loadState` keeps the stored day open when a focus snapshot from that day exists (`focusSessionHoldsDay`): the crash prompt then resumes or wraps up the session, and the day rolls over after.
 
 **`window.DayByDayApp`.** `{ getState, getGoals, getDistractions, getStore, storageGet, storageSet, activity }`. Read by the smoke and regression scripts; no module in `js/` depends on it.
 
@@ -309,7 +322,7 @@ Notes on code that used to live in `app.js`, kept here because they explain *why
 - **Writing.** `_writeBlob(i)` writes `translate3d(px vw, py vh, 0)` to the zero-size wrapper. Never write `left`/`top` here: they trigger layout and force a full-screen blur re-raster.
 - **Loop.** `_driftTick` is a rAF loop that only steps physics every `DRIFT_INTERVAL` (`DRIFT_FPS = 24`). After a stall it catches up by at most 2 steps, so a blob can never teleport. Per-step constants are scaled by `_STEP_SCALE = 60 / DRIFT_FPS` so the motion matches the original 60fps feel; change `DRIFT_FPS` and the scaling follows.
 - **Ownership.** `_startDrift()` / `_stopDrift()` are the **only** owners of `_rafId`; the `_rafId !== null` guard in `_startDrift` makes a duplicated (uncancellable) rAF chain impossible. `_startDrift` resets `_lastStep`, so a resume takes exactly one step. Call these, never `_driftTick()` directly.
-- **Gates.** Three flags stop the loop: `_driftPaused` (a swirl is playing), `_driftHidden` (`document.hidden` or focus fullscreen open, recomputed by `_refreshDriftGate` on `visibilitychange` and on `DayByDayBlobs.setOccluded()`), and `_reduceMotion` (a live `prefers-reduced-motion` media query).
+- **Gates.** Three flags stop the loop: `_driftPaused` (a swirl is playing), `_driftHidden` (`document.hidden` or focus fullscreen open, recomputed by `_refreshDriftGate` on `visibilitychange` and on `DayByDayBlobs.setOccluded()`), `_reduceMotion` (a live `prefers-reduced-motion` media query), and `_off` (Settings → Appearance; `setBlobsOn(on)` also toggles `html.no-blobs` and folds into `_driftHidden`, so a hidden layer never animates). Pulses are skipped when `_off`.
 - **Swirls.** `pulseBlobEvent(type)` pauses the drift, sets `data-swirl` on the target blobs and clears it after the animation: `'add'` (all three, 1.4s; goal and quick-win adds), `'distraction'` (the `add` swirl on blob 3 only), `'complete'` (all three, 2.2s; a goal reaching 100%). Swirl keyframes end at `translate(0,0)` on the inner blob, so the wrapper's drift position is untouched and the loop simply resumes. A new pulse cancels a pending one; under reduced motion pulses are skipped.
 - **Occlusion.** `DayByDayBlobs.setOccluded(bool)` (exported from `js/ui/blobs.js`) is called from app.js's body `MutationObserver` when a `.focus-fullscreen-overlay` is added/removed, covering every `overlay.remove()` path without touching them.
 - **Colours.** `applyBlobColors()` asks the source app.js injects via `configureColorSource()` for `{ focusIds, categories, activeCats, getCategoryById, today }` and repaints `--blob1-color` … `--blob3-color` only when the key (sorted focus ids, or today's date when nothing is focused) changes. `getBlobColors()` in core takes today's focus areas first and pads with a date-seeded `dailyShuffle` of the other active areas (with nothing focused it leaves out grey General, as long as three other areas remain); alpha comes from `blobAlpha()`, which raises opacity for dark colours and lowers it for greys, clamped to 0.30–0.55.

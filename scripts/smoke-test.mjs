@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
-const PORT = 8123;
+const PORT = 8123 + Number(process.env.TEST_PORT_OFFSET || 0);
 const URL = `http://localhost:${PORT}/index.html`;
 
 function startServer() {

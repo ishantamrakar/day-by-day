@@ -16,6 +16,23 @@ import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, KEY_PREFIX } from './keys.js'
 // tour again". A new, independent key; nothing existing changes shape.
 export const ONBOARDED_KEY = 'daybyday_onboarded';
 
+// One-off tips shown the first time a screen the tour can't open appears
+// (js/ui/hints.js). Their ids, once shown, are kept here in real storage: a
+// JSON array. A new, independent key (2026-12-10); nothing existing changes.
+export const HINTS_SEEN_KEY = 'daybyday_hints_seen';
+export const HINT_IDS = ['focus-session', 'focus-wrapup'];
+export function parseHintsSeen(raw) {
+  try {
+    const list = JSON.parse(raw || '[]');
+    return new Set(Array.isArray(list) ? list : []);
+  } catch (e) { return new Set(); }
+}
+export function withHintSeen(raw, id) {
+  const seen = parseHintsSeen(raw);
+  seen.add(id);
+  return JSON.stringify([...seen]);
+}
+
 // "Replay the tour" (Settings) reloads the page with this in the address.
 // That page boots on the sandbox like a new visitor's; finishing returns to
 // the plain address, where the user's real data is untouched.
@@ -75,12 +92,15 @@ export function mockSeed(today = getTodayString()) {
 // Returns the goals to add: up to `max` active goals in all, skipping names
 // already there. Spread over areas so the list looks like a real day.
 const EXAMPLE_GOALS = [
-  { name: 'Reply to the important emails', category: 'career' },
-  { name: '20-minute workout', category: 'fitness' },
   // A little time already logged, so the sidebar's "today" bars (in the
-  // areas the day modal suggests) have something in them to explain.
+  // areas the day modal suggests) have something in them to explain. First:
+  // the list is cut to the room left (one Top 5 spot stays free for the
+  // tour's "Bring one up", and leftovers from yesterday take some), so these
+  // go in before the rest.
   { name: 'Tidy the kitchen', category: 'chores', hours: 0.5 },
   { name: 'Read for half an hour', category: 'general', hours: 0.25 },
+  { name: 'Reply to the important emails', category: 'career' },
+  { name: '20-minute workout', category: 'fitness' },
   { name: 'Text an old friend', category: 'relationships' },
 ];
 export function exampleGoals(goals, max) {

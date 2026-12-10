@@ -7,22 +7,63 @@
 // those breaks are visible and recoverable, and flaky UI tests get ignored.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { APP_VERSION, LAST_SEEN_KEY } from '../js/core/releases.js';
+import { HINTS_SEEN_KEY, HINT_IDS } from '../js/core/onboarding.js';
 
 // The regression suites test an EXISTING user. A browser with no Day by Day
 // data now gets the first-run tour, running on a sandbox (js/core/onboarding.js),
 // and every suite starts from a cleared localStorage. So each page is marked
 // onboarded before any of its scripts run, on every navigation, including
 // after a suite's own localStorage.clear(). Only test-first-run.mjs skips this.
+// It also records the current release notes as seen: the "What's new" card
+// (js/ui/whats-new.js) would otherwise shift the page under every suite's
+// taps. Only test-whats-new.mjs covers the card.
 export async function markOnboarded(pageOrContext) {
-  await pageOrContext.addInitScript(() => {
+  // The one-off tips too (js/ui/hints.js): seen, so none pops up over a
+  // test's focus session. Only if absent: test-hints.mjs sets it to [].
+  await pageOrContext.addInitScript(({ key, version, hintsKey, hints }) => {
     try {
       if (!localStorage.getItem('daybyday_onboarded')) localStorage.setItem('daybyday_onboarded', '1');
+      if (!localStorage.getItem(key)) localStorage.setItem(key, version);
+      if (!localStorage.getItem(hintsKey)) localStorage.setItem(hintsKey, JSON.stringify(hints));
     } catch (e) { /* storage unavailable: nothing to mark */ }
-  });
+  }, { key: LAST_SEEN_KEY, version: APP_VERSION, hintsKey: HINTS_SEEN_KEY, hints: HINT_IDS });
+}
+
+// Randomness is pinned in every test page: the app picks a random focus
+// quote, nudge and background-shape layout, and a test whose outcome depends
+// on which one it got is a test that fails one run in five and never locally
+// (2026-12: one of the seven quotes overflowed the focus tools). Math.random
+// becomes a seeded generator (mulberry32), restarted on every navigation, so
+// the same test always sees the same "random" choices. A suite that wants a
+// particular choice can reseed: window.__seedRandom(n).
+export async function pinRandom(pageOrContext, seed = 1) {
+  await pageOrContext.addInitScript((initial) => {
+    let a = initial >>> 0;
+    const next = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    Math.random = next;
+    window.__seedRandom = (n) => { a = n >>> 0; };
+  }, seed);
+}
+
+// Every browser context a suite opens goes through here, so none can forget
+// the pinned randomness. Options are Playwright's newContext options.
+export async function newContext(browser, options = {}) {
+  const context = await browser.newContext(options);
+  await pinRandom(context);
+  return context;
 }
 
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
+  // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).
+  port += Number(process.env.TEST_PORT_OFFSET || 0);
   const url = `http://localhost:${port}/index.html`;
   const server = spawn('python3', ['-m', 'http.server', String(port)], {
     cwd: process.cwd(),
@@ -34,7 +75,8 @@ export async function withApp(port, fn) {
   try {
     await waitForServer(url);
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const context = await newContext(browser, { viewport: { width: 1400, height: 1000 } });
+    const page = await context.newPage();
     await markOnboarded(page);
 
     // A page error during a data test invalidates whatever it claims to prove.
@@ -46,14 +88,38 @@ export async function withApp(port, fn) {
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(400);
+    await booted(page);
 
     await fn({ page, check: makeCheck(failures) });
+    await hoursAddUp(page, failures);
   } finally {
     if (browser) await browser.close();
     server.kill();
   }
   return failures;
+}
+
+// After every suite: the hours record still adds up (js/core/ledger.js
+// reconcile: area totals and every live item's hours equal the sum of their
+// entries). Whatever a suite did to the hours, through any path, an hours
+// change that skipped the door (app.js logHours) shows up here as a failure
+// of that suite (maintainer's rule, 2026-12-10: no tracked time is lost or
+// changed without a record). A page that is closed, or where the app didn't
+// boot (another tab holds the lock), has nothing to check.
+async function hoursAddUp(page, failures) {
+  if (page.isClosed()) return;
+  let mismatches;
+  try {
+    mismatches = await page.evaluate(() => (window.DayByDayApp && window.DayByDayApp.reconcileHours
+      ? window.DayByDayApp.reconcileHours() : null));
+  } catch (e) { return; } // mid-navigation at the end of a suite: no page to ask
+  if (!mismatches) return;
+  if (mismatches.length === 0) {
+    console.log('  ✓ the hours record adds up');
+    return;
+  }
+  console.log(`  ✗ the hours record does not add up:\n      ${mismatches.map((m) => JSON.stringify(m)).join('\n      ')}`);
+  failures.push(`hours record: ${mismatches.length} mismatch(es) — ${JSON.stringify(mismatches)}`);
 }
 
 async function waitForServer(url, timeoutMs = 8000) {
@@ -107,22 +173,27 @@ export async function runSuite(name, port, fn) {
 // directly) is what makes these tests meaningful: they exercise the same
 // code paths a user does.
 
+// Enter in a card's add row opens the task window, pre-filled with the
+// name (2026-12-10: it used to file the task under General without asking).
+// The window opens inside the keydown handler and Add saves and renders
+// inside the click handler (js/ui/tasks.js, js/ui/backlog.js), so each step
+// is done when its call returns: nothing to wait for. The area stays
+// General, the window's default.
 export async function addGoal(page, name) {
   await page.fill('#goal-input', name);
   await page.press('#goal-input', 'Enter');
-  await page.waitForTimeout(300);
-  // A category picker may open on add — confirm it.
-  const confirm = await page.$('.modal button.btn-primary');
-  if (confirm) {
-    await confirm.click();
-    await page.waitForTimeout(250);
-  }
+  await confirmTaskWindow(page);
 }
 
 export async function addBacklogItem(page, name) {
   await page.fill('#backlog-input', name);
   await page.press('#backlog-input', 'Enter');
-  await page.waitForTimeout(250);
+  await confirmTaskWindow(page);
+}
+
+// Presses the open task window's Add (or Log completed task's "Mark as done").
+export async function confirmTaskWindow(page) {
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary, .quick-add-modal .quick-add-actions .btn-primary');
 }
 
 export const getGoals = (page) =>
@@ -144,3 +215,64 @@ export const getCategoryHours = (page, id) =>
     const c = (s.categories || []).find((x) => x.id === cid);
     return c ? c.totalHours || 0 : null;
   }, id);
+
+// A real finger drag. Playwright's touchscreen only taps, so the touch
+// sequence goes through CDP: touchStart, `steps` touchMoves `stepMs` apart,
+// an optional still `holdMs` (no flick), then touchEnd. `during` runs before
+// the finger lifts. Each event carries its own timestamp, so the swipe's
+// speed (a flick vs a slow drag) is what we say, not what CDP's round trips
+// make it on a loaded machine; nothing here waits in real time.
+export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 0, during } = {}) {
+  const at = (x, y) => [{ x: Math.round(x), y: Math.round(y) }];
+  let t = Date.now() / 1000;
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t });
+  await send('touchStart', at(x0, y0));
+  for (let k = 1; k <= steps; k++) {
+    t += stepMs / 1000;
+    await send('touchMove', at(x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps));
+  }
+  t += (holdMs || 16) / 1000;
+  const seen = during ? await during() : undefined;
+  await send('touchEnd', []);
+  await settled(p); // the drawer's slide, if motion is on
+  return seen;
+}
+
+// The app has booted: window.DayByDayApp is set by the boot, which runs to
+// the end in one go once the tab lock is claimed (app.js), so from any later
+// task its existence means the first render, day modal and tour are up.
+export async function booted(p) {
+  await p.waitForFunction(() => !!window.DayByDayApp);
+}
+
+// From the focus modal (a task's Focus button, already clicked) into a
+// running session, skipping the intention and the check-in. Each screen
+// stays clickable while the next one builds (transition() in
+// js/ui/focus-mode.js), and both have a .focus-skip-btn, so each is clicked by its
+// own text: Playwright waits for that screen's button and for it to be still.
+export async function startFocusSession(page) {
+  await page.click('.focus-enter-btn--secondary');
+  await page.click('.focus-skip-btn:text-is("Skip intention")');
+  await page.click('.focus-skip-btn:text-is("Skip")');
+  await page.waitForSelector('.focus-ambient-screen .focus-col-right');
+}
+
+// Runs `action`, which makes the page reload or navigate (the tour's finish
+// and skip, Settings → Replay), and waits for the new page to boot.
+export async function reloadedBy(p, action) {
+  await Promise.all([p.waitForEvent('load'), action()]);
+  await booted(p);
+}
+
+// Waits until nothing on the page is moving: no CSS transition or finite
+// animation still running (infinite ones, like a looping hint, never end and
+// don't count), and the page not scrolling (a touch swipe flings it on with
+// momentum after the finger lifts): the same scroll position two frames
+// running. A state to wait for instead of a guessed duration.
+export async function settled(p) {
+  await p.waitForFunction(() => new Promise((resolve) => {
+    const y = window.scrollY;
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY === y
+      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))));
+  }));
+}

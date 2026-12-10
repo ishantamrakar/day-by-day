@@ -1,11 +1,10 @@
 name: CI
 
+# Pull requests only (2026-12). A PR run already tests the merge result, so
+# the push its merge makes would re-run the same code; and a push to main is
+# verified by deploy.yml's own gate before anything reaches production.
 on:
   pull_request:
-    branches: [develop, main]
-  # Also on push to main: a direct push or an admin merge must not reach
-  # production unverified.
-  push:
     branches: [develop, main]
 
 # A newer push to the same branch makes an in-flight run obsolete.
@@ -27,6 +26,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.61.0-noble
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so the commit check below can see the PR's base.
+          fetch-depth: 0
 
       - name: Container matches the lockfile's Playwright
         run: |
@@ -52,8 +54,22 @@ jobs:
       - name: Install dev tooling
         run: npm ci
 
+      # The PR's own commits, against docs/dev-workflow.md § Commit messages.
+      # safe.directory: in a container the checkout belongs to another user,
+      # and git refuses to read it ("dubious ownership"); checkout's own
+      # setting doesn't carry over to later steps.
+      - name: Commit messages
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          node scripts/check-commits.mjs "origin/${{ github.base_ref }}"
+
       - name: Lint (ESLint)
         run: npm run lint
+
+      # Quick source checks (no browser): state/config wiring and the type
+      # scale. These used to run only locally, via npm run check.
+      - name: Static checks
+        run: npm run check:state-sync && npm run check:configure-tdz && npm run check:type-scale && npm run check:colors && npm run check:hours && npm run check:releases && npm run check:test-waits
 
       - name: Validate HTML
         run: npm run validate:html

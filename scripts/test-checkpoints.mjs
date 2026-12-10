@@ -8,7 +8,7 @@
 // once an hour is confirmed, and a session left running (crash, overnight) is
 // counted up to its last checkpoint. The rules live in js/core and are checked
 // directly; the behaviour is driven through the real UI on a fake clock.
-import { runSuite, addGoal, getCategoryHours } from './harness.mjs';
+import { runSuite, addGoal, getCategoryHours, booted, startFocusSession } from './harness.mjs';
 import {
   ASK_AFTER_MS, ULTRA_AFTER_MS, attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes,
 } from '../js/core/checkpoints.js';
@@ -42,8 +42,10 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   const nextMorning = new Date('2026-03-11T08:00:00').getTime();
   check('left running overnight: counted up to the last checkpoint, uncapped',
     unattendedHours({ date: day, sessionStartTime: t('20', '00'), lastCheckpoint: t('22', '30') }, nextMorning), 2.5);
-  check('…never past the end of its own day',
-    unattendedHours({ date: day, sessionStartTime: t('23', '00'), lastCheckpoint: nextMorning }, nextMorning), 1);
+  // The whole session is its first day's (2026-12-10): until then the count
+  // stopped at 23:59:59 and the rest was lost.
+  check('…past midnight too, up to the last activity',
+    unattendedHours({ date: day, sessionStartTime: t('23', '00'), lastCheckpoint: nextMorning }, nextMorning), 9);
   check('a snapshot from before checkpoints keeps the old 1-hour estimate',
     unattendedHours({ date: day, sessionStartTime: t('20', '00') }, nextMorning), 1);
   const rec = makeUnattendedSession({ date: day, goalName: 'Essay', sessionStartTime: t('20', '00'), lastCheckpoint: t('22', '30') }, 2.5);
@@ -51,38 +53,40 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
     [rec.unattended, rec.confirmedMins, rec.focusMins], [true, 150, 150]);
 
   // ── 2. In a running session (fake clock) ──
+  // Getting in and out of a session (screen transitions on a short timer) runs
+  // on a flowing clock, waiting for each screen. Inside a running session the
+  // clock is paused: minutes pass only when the test says, so "59 minutes: not
+  // asked, 61: asked" is exact. A checkpoint is recorded inside its click or
+  // key handler, and fastForward fires the attention check's interval.
   const start = await page.evaluate(() => { const d = new Date(); d.setHours(9, 0, 0, 0); return d.getTime(); });
   await page.clock.install({ time: start });
+  const pause = async () => page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
   const fresh = async () => {
+    await page.clock.resume();
     await page.evaluate(() => {
       localStorage.clear();
       localStorage.setItem('daybyday_sidebar', 'collapsed');
     });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(400);
+    await booted(page);
   };
   const enterFocus = async () => {
     await page.click('#goals-list .task-focus-btn');
-    await page.waitForTimeout(400);
-    await page.click('.focus-enter-btn--secondary');
-    await page.waitForTimeout(500);
-    await page.click('.focus-skip-btn'); // intention
-    await page.waitForTimeout(500);
-    await page.click('.focus-skip-btn'); // check-in → session starts
-    await page.waitForTimeout(600);
+    await startFocusSession(page);
+    await pause();
   };
   const work = async () => { // an explicit action: click into the notes and type
     await page.click('.focus-notes-input');
     await page.keyboard.type('x');
-    await page.waitForTimeout(150);
   };
-  const minutes = async (n) => { await page.clock.fastForward(n * MIN); await page.waitForTimeout(250); };
+  const minutes = (n) => page.clock.fastForward(n * MIN);
   const asking = () => page.evaluate(() => !!document.querySelector('.focus-idle-scrim'));
   const ultra = () => page.evaluate(() =>
     document.querySelector('body > .focus-fullscreen-overlay').classList.contains('focus-ultra'));
   const finish = async () => {
     await page.click('.focus-done-btn');
-    await page.waitForTimeout(700);
+    await page.clock.resume(); // the exit screen comes after a transition
+    await page.waitForSelector('.focus-pct-slider');
     await page.evaluate(() => { // fully focused, so the minutes read directly
       const s = document.querySelector('.focus-pct-slider');
       s.value = '100';
@@ -122,7 +126,6 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   check('…naming the last activity', await page.evaluate(() =>
     document.querySelector('.focus-idle-away').textContent.toLowerCase().includes('last activity')), true);
   await clickByText('.focus-idle-btn', 'I stepped away');
-  await page.waitForTimeout(300);
   await finish();
   check('"I stepped away" trims only the time since the last checkpoint', (await breakdown()).startsWith('10m focused'), true);
   check('…and the exit screen shows that time as confirmed', await page.evaluate(() =>
@@ -134,14 +137,11 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   await enterFocus();
   await minutes(5); await work(); // last checkpoint: ~5 min
   const slept = await page.evaluate(() => Date.now() + 2 * 60 * 60 * 1000);
-  await page.clock.setSystemTime(slept);
-  await page.waitForTimeout(300);
+  await page.clock.setSystemTime(slept); // time jumps, no timer fires: a sleep
   check('waking from sleep: nothing asked before you touch anything', await asking(), false);
   await page.click('.focus-notes-input');
-  await page.waitForTimeout(300);
   check('the first click after the gap asks, rather than counting the gap', await asking(), true);
   await clickByText('.focus-idle-btn', 'I stepped away');
-  await page.waitForTimeout(300);
   await finish();
   check('…so trimming still keeps just the 5 confirmed minutes', (await breakdown()).startsWith('5m focused'), true);
 
@@ -170,8 +170,9 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
       }));
       localStorage.setItem('daybyday_focus_session', JSON.stringify(s));
     }, { d: dataDate, s: snap, g: goals });
+    await page.clock.resume();
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(600);
+    await booted(page);
   };
   const pageNow = () => page.evaluate(() => Date.now());
   const pageDate = (offset = 0) => page.evaluate((o) => {
@@ -195,7 +196,7 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   check('…and offers to log the confirmed hour', await page.evaluate(() =>
     [...document.querySelectorAll('.focus-restore-overlay .focus-idle-btn')].some((b) => b.textContent.includes('1h'))), true);
   await clickByText('.focus-restore-overlay .focus-idle-btn', 'Wrap it up');
-  await page.waitForTimeout(700);
+  await page.waitForSelector('.focus-pct-slider');
   await page.evaluate(() => {
     const s = document.querySelector('.focus-pct-slider');
     s.value = '100';
@@ -203,7 +204,7 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   });
   check('wrapping up counts the hour up to the last activity, not all three', (await breakdown()).startsWith('60m focused'), true);
   await page.click('.focus-exit-actions .focus-entry-start');
-  await page.waitForTimeout(600);
+  await page.waitForSelector('body > .focus-fullscreen-overlay', { state: 'detached' });
   check('…and logs exactly that', (await readGoal()).hours, 1);
 
   // F. Resumed after a long gap: asked straight away.
@@ -215,10 +216,17 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
       lastCheckpoint: now - 70 * MIN, savedAt: now - 70 * MIN, sessionNotes: [] },
   });
   await clickByText('.focus-restore-overlay .focus-idle-btn', 'Resume');
-  await page.waitForTimeout(800);
+  // The session screen checks once, just after it's built: wait for it to be
+  // built and that check to have run (paused, then the clock run past it).
+  await page.waitForSelector('.focus-notes-input');
+  await pause();
+  await page.clock.runFor(1000);
   check('resuming after more than an hour away asks right away', await asking(), true);
 
-  // G. Left running overnight, reloaded next morning: counted to the last checkpoint.
+  // G. Left running overnight, reloaded next morning. The session counts on
+  // the day it began, so that day is held open for it: the usual prompt, not
+  // a silent close. Wrapped up, it's counted to the last checkpoint, and only
+  // then does the new day start.
   const yesterday = await pageDate(-1);
   const y = (hh, mm) => new Date(`${yesterday}T${hh}:${mm}:00`).getTime();
   const careerBefore = 10;
@@ -228,13 +236,31 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
     snap: { date: yesterday, goalName: 'Night essay', category: 'career', sessionStartTime: y('20', '00'),
       lastCheckpoint: y('22', '30'), savedAt: y('22', '30'), sessionNotes: [] },
   });
+  const openDay = () => page.evaluate(() => window.DayByDayApp.getState().date);
+  check('overnight: the session\'s day is held open, no day-start modal', [await openDay(), await page.evaluate(() =>
+    !!document.querySelector('.day-modal'))], [yesterday, false]);
+  check('…and the prompt says it\'s last night\'s, counted on its own day', await page.evaluate(() => [
+    document.querySelector('.focus-restore-overlay .focus-idle-title').textContent,
+    document.querySelector('.focus-restore-overlay .focus-idle-away').textContent.includes('the day it began'),
+  ]), ['Your session from last night is still open', true]);
+  await clickByText('.focus-restore-overlay .focus-idle-btn', 'Wrap it up');
+  await page.waitForSelector('.focus-pct-slider');
+  check('the wrap-up says which day it counts on', await page.evaluate(() =>
+    !!document.querySelector('.focus-day-note')), true);
+  await page.evaluate(() => {
+    const s = document.querySelector('.focus-pct-slider');
+    s.value = '100';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.click('.focus-exit-actions .focus-entry-start');
+  await page.waitForSelector('.day-modal');
   const night = await page.evaluate((d) => {
     const h = JSON.parse(localStorage.getItem('daybyday_history') || '[]').find((x) => x.date === d);
     const g = h && h.goals.find((x) => x.name === 'Night essay');
     const s = h && (h.focusSessions || [])[0];
-    return { hours: g && g.hours, unattended: s && s.unattended, confirmedMins: s && s.confirmedMins };
+    return { hours: g && g.hours, focusMins: s && s.focusMins, startedAt: s && s.startedAt };
   }, yesterday);
-  check('overnight: the 2h 30m up to the last checkpoint go to that day, not a flat hour',
-    night, { hours: 2.5, unattended: true, confirmedMins: 150 });
+  check('saved: the new day starts, and the 2h 30m up to the last checkpoint go to the night before',
+    [await openDay() === yesterday, night], [false, { hours: 2.5, focusMins: 150, startedAt: y('20', '00') }]);
   check('…and to the life area\'s total', Math.round((await getCategoryHours(page, 'career') - careerBefore) * 100) / 100, 2.5);
 });

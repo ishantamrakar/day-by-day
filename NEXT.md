@@ -3,40 +3,79 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-10*
 
 ## Where things stand
 
 - **Gate G2's 30-day clean window runs 2026-12-02 → 2027-01-01.** Log any data-loss incident here; it resets the clock.
-  Until then: use the app daily, export weekly, and don't change the storage format.
-- **First-run tour merged to `develop` (PR #27, 2026-12-08).** Welcome cards + a guided tour on an in-memory sandbox of
-  example data, phone and desktop; Replay in Settings. Release PR #28 (`develop` → `main`) is open.
-- **#28's CI failed on a flaky test, not a bug** (2026-12-08). "Top 5: the moment a goal completes" in test-backlog.mjs
-  pressed a drag handle after measuring it; on a slow runner the 350ms completion window closed in between, the rows
-  shifted, and the press grabbed the next row. The test now checks the press landed inside the window and retries up
-  to 3 times (branch `fix/completion-window-flake`). Lesson: a test that acts inside a short app timer must verify it
-  actually did, or it fails on slow CI with a misleading message.
-- Growth plant ("streak emoji"): shown only on today's focus areas, a faint `·` under 24h per area.
-- CI and the deploy gate run in the official Playwright container (v1.61.0-noble). On a Playwright upgrade, bump the
-  image tag in both workflows. Testing iOS: real phone (no Simulator runtime installed yet).
+  Until then: use the app daily, export weekly, and don't change the storage format (new independent keys are fine).
+- **Releases are batched (maintainer, 2026-12-09):** features merge into `develop` one by one; `develop → main` only
+  when the maintainer says. On develop, unreleased (0.10.0): type scale + phone density (#30), What's new (#31),
+  swipe (#32), deterministic tests (#34).
+- **#33 merged (Settings → Appearance → Background shapes, key `daybyday_background`).**
+- **Deterministic tests: done** (#35–#41, 2026-12-10). No fixed waits; `check:test-waits` keeps them out. A full run:
+  ~45s locally, ~105s in the CI image. One unexplained flake seen once in the hours suite (two hour checks read 0);
+  if it shows on CI, its full output says which check. Escape not closing the time-ring modal: roadmap.md.
+- **Merged: `feature/tour-backlog-promote` (#42):** the tour's "Bring one up" and "Full again" steps; the commit
+  convention (dev-workflow.md § Commit messages) checked in CI.
+- **Maintainer's call (2026-12-10): hold 0.10.0 and add four features first**, one branch each, in order: small fixes →
+  later tour hints → dark mode step 1 (colours into variables, no visible change) → weekly view. User-visible lines
+  go into 0.10.0's notes, already at 6 lines: merge, don't add.
+- **Merged: `fix/small-fixes` (#43):** Escape closes the time window; the shared hours editor ends an edit once;
+  undoing a goal delete restores its leftover; a late first-field focus no longer steals typing (the hours flake).
+- **Merged: `feature/tour-hints` (#44):** one-off tips on a first focus session and its wrap-up (`js/ui/hints.js`).
+- **Merged: `feature/color-variables`:** every colour is a token (palette → derived → roles), `npm run check:colors`.
+- **History program agreed 2026-12-10** (replaces "weekly view"), plan in
+  `~/.claude/plans/memoized-soaring-rain-of-afb28d31-4129-4832-831f-1d96f6ed6bfb.md`, one branch each: H1 midnight fix
+  → H2 hours record (`daybyday_ledger`, one `logHours` door, reconcile in every suite, `check:hours`) → H3 dock
+  (left rail on desktop, bottom bar on phones, one "+" sheet; desktop keeps card add rows, Enter opens the category
+  picker) → H4 day timeline (needs-review items, tucked-away corrections) → H5 week + History overview card on Today
+  → H6 month → H7 power hours / streaks. Decisions: hours added by hand stay one tap but labelled by source; today's
+  hours editable, past days locked; distraction hours count toward areas, consistently.
+- **Merged: `fix/midnight-session` (H1, #46):** a focus session counts on the day it began, all of it; the archive
+  keeps every day and Done Today; sessions get `startedAt`.
+- **Merged: `feature/hours-record` (H2, #47)** (the hours record, `daybyday_ledger`) and **`feature/dock` (H3, #48)**
+  (Today / History views, the dock, the + sheet, Enter opens the area picker).
+- **Releasing 0.10.0 (2026-12-10):** notes dated, CHANGELOG up to date (#49). The develop → main PR (#50) failed
+  the commit check on two commits from before the convention; `fix/commit-check-history` skips commits older than
+  the check (`CONVENTION_START`). Then merge #50, tag `v0.10.0`. The next user-visible change starts a 0.11.0 entry (and bumps package.json).
+- **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
+  shifts all test ports (dev-workflow.md).
+- **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
+  main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
+  No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
+- **#34 merged: tests wait for a state, never a duration.** `Math.random` pinned (`newContext`/`pinRandom`); focus
+  tools fit all 7 quotes; tour.js publishes `data-tour-seq` / `data-tour-ready`; tour + phone drawer honour reduced
+  motion; test-first-run.mjs has no fixed waits (`booted`, `reloadedBy`, `settled` in harness.mjs). Mutation-checked.
+- **Root cause of the #33/#34 CI failure:** a quick flick leaves Chromium a fling running, and on Linux the next tap
+  only stops the fling, with no click. Reproduced 3/3 in the CI image (`docker run --cpus=2
+  mcr.microsoft.com/playwright:v1.61.0-noble`), never on a Mac. Swipes that aren't about speed end with `holdMs`.
+  Reproduce CI-only bugs in that container first, not by throttling a Mac.
+- Lessons: Playwright's full-page screenshot drops touch emulation; use a tall phone viewport. CI runs in the official
+  Playwright container (v1.61.0-noble): bump the image tag in both workflows on a Playwright upgrade.
 - **Sync decided 2026-12-02:** own small server, command log + sync token, offline-first. See [docs/sync.md](docs/sync.md).
 
 ## Next up (agreed plan)
 
-1. **Ship:** merge the flake fix into `develop`, then #28 re-runs; merge it; try the tour in a Safari private tab.
-2. **Phone density pass** (`feature/phone-density`): less white space on phones, consistent font sizes (sidebar
-   text is smaller on a phone), desktop stays spacious. Start with screenshots of every section, agree, then change.
-3. **Small follow-ups:** tour step for Backlog → Top 5; swipe to open the phone sidebar (then teach it in the tour);
-   a suite case for the desktop tour with the sidebar starting collapsed.
-4. **After 2027-01-01:** retire the four legacy storage keys (closes G3, sync S1), then the local-only command layer (S2).
-5. **~Feb 2027:** personal sync server, laptop ↔ phone (S3). Then the PWA beta, with sync included (S4).
+1. **Finish 0.10.0:** commit the release branch, PR into develop, PR develop → main, tag `v0.10.0`.
+2. **H4 `feature/history-day`:** fill History's Day tab from archived days and the hours record
+   (`js/ui/history/day.js`): timeline, needs-review items, tucked-away corrections.
+3. H5 week + overview card on Today → H6 month → H7 power hours / streaks.
+4. **Icon sprite** (roadmap.md § Backlog): every icon from one `icons.svg` of Phosphor symbols, dock icons and the
+   + sheet's emoji included.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
-- CLAUDE.md says `npm run check` = "lint + html-validate + smoke"; it also runs the invariant checks and all regression suites.
 - Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
 - Phone screenshot scripts live in `test-results/` (gitignored).
+- Hours record open questions: should deleting a backlog item take its hours off its area (today it doesn't: the work
+  was done)? The sidebar's "today" bar leaves out distraction hours. The live-midnight retire path has no test.
+- Dock: choosing Task when Top 5 is full scrolls to Top 5 though it lands in the backlog. A swipe starting on the
+  bottom bar can open the drawer.
+- Settings has no Escape-to-close (its × works). Other modals close on Escape; worth matching (docs/design-system.md § Modals).
+- Dark mode step 2 (design the dark palette, mock-ups first) waits until after the weekly view and 0.10.0.
 - Lesson from test-touch: in emulated-phone tests, use `p.tap()` only where the tap itself is under test; it scrolls
   the target into view first. Open things by direct click when the check is about something else.
 - `test-tabs.mjs` "inactive tab never overwrites the store" is a weak check (no timer saves within its 1.5s wait); the

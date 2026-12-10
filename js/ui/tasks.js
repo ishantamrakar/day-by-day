@@ -7,9 +7,11 @@
 // is its position in state.goals, not in the active subset shown, because
 // completed goals sit in the Done Today card but stay in the same array.
 //
-// Typing a name and pressing Enter adds a goal straight away; the + button
-// opens the task detail modal (pre-filled with whatever was typed) so a
-// category and the repeatable flag can be set first. Both respect MAX_GOALS.
+// Enter and the + button both open the task window, pre-filled with
+// whatever was typed, so a new task gets its life area on the way in
+// (maintainer, 2026-12-10). Enter used to file it under General silently,
+// and an area nobody chose is time logged to the wrong place. The same goes
+// for 5 to Avoid. Both respect their limits (MAX_GOALS, MAX_DISTRACTIONS).
 
 import { formatHours } from '../core/format.js';
 import { pulseBlobEvent } from './blobs.js';
@@ -25,30 +27,20 @@ export function configure(c) {
   _ctx = c;
   const { addGoalBtn, goalInputEl, addDistractionBtn, distractionInputEl } = c;
 
-  addGoalBtn.addEventListener('click', () => {
-    const n = goalInputEl.value.trim();
-    if (n) {
-      // Name already typed — open splash with name pre-filled
-      ctx.openTaskDetailModal({ name: n, category: null, repeatable: false }, addFromModal);
-    } else {
-      // Nothing typed — open blank splash
-      ctx.openTaskDetailModal({ name: '', category: null, repeatable: false }, addFromModal);
-    }
-  });
+  addGoalBtn.addEventListener('click', () => openAddGoalModal(goalInputEl.value.trim()));
   goalInputEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const n = goalInputEl.value.trim();
-      if (!n || ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
-      // Filed under General, like the + button and backlog adds.
-      ctx.state.goals.push({ name: n, hours: 0, progress: 0, category: 'general' });
-      goalInputEl.value = '';
-      ctx.saveState(); ctx.render();
-      pulseBlobEvent('add');
-      if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
-    }
+    // isComposing: Enter that confirms an IME candidate isn't a submit.
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = goalInputEl.value.trim();
+    if (!n || ctx.getActiveGoals().length >= ctx.MAX_GOALS) return;
+    openAddGoalModal(n);
   });
-  addDistractionBtn.addEventListener('click', addDistraction);
-  distractionInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addDistraction(); });
+  addDistractionBtn.addEventListener('click', () => openAddDistractionModal(distractionInputEl.value.trim()));
+  distractionInputEl.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = distractionInputEl.value.trim();
+    if (n) openAddDistractionModal(n);
+  });
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -75,12 +67,25 @@ function addFromModal(result) {
   if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
 }
 
-export function addDistraction() {
-  const distractionInputEl = ctx.distractionInputEl;
-  const n = distractionInputEl.value.trim(); if (!n || ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
-  ctx.state.distractions.push({ name: n, hours: 0 }); distractionInputEl.value = '';
-  ctx.saveState(); ctx.render();
-  pulseBlobEvent('distraction');
+// The task window, adding to Top 5. Also the dock's + → Task.
+export function openAddGoalModal(name = '') {
+  ctx.openTaskDetailModal({ name, category: null, repeatable: false }, addFromModal);
+}
+
+// The same window, for 5 to Avoid: a name and the life area its time comes
+// out of. No repeatable toggle: a distraction never carries forward.
+export function openAddDistractionModal(name = '') {
+  if (ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
+  ctx.openTaskDetailModal({
+    name, category: null, title: 'Add to 5 to Avoid', placeholder: 'What should you avoid?',
+    confirmLabel: 'Add', hideRepeatable: true, theme: { accent: 'var(--distraction)' },
+  }, result => {
+    if (!result.name || ctx.state.distractions.length >= ctx.MAX_DISTRACTIONS) return;
+    ctx.state.distractions.push({ name: result.name, hours: 0, category: result.category || 'general' });
+    ctx.distractionInputEl.value = '';
+    ctx.saveState(); ctx.render();
+    pulseBlobEvent('distraction');
+  });
 }
 
 export function renderGoals() {
@@ -196,10 +201,9 @@ function createGoalElement(goal, index, displayNumber) {
 
   makeInlineHoursEditor(hoursPill, {
     getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v, prev, delta) => {
-      ctx.state.goals[index].hours = v;
+    onCommit: (v) => {
+      ctx.setHours(ctx.state.goals[index], 'task', v);
       ctx.saveState();
-      ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
       ctx.renderSummary();
     },
     render: renderHoursPill,
@@ -208,7 +212,7 @@ function createGoalElement(goal, index, displayNumber) {
   const pg = document.createElement('div'); pg.className = 'log-group';
   const pl = document.createElement('label'); pl.textContent = 'Progress';
   const ps = document.createElement('input');
-  ps.type = 'range'; ps.className = 'progress-slider'; ps.min = '0'; ps.max = '100'; ps.step = '5';
+  ps.type = 'range'; ps.className = 'progress-slider'; ps.setAttribute('aria-label', 'Progress'); ps.min = '0'; ps.max = '100'; ps.step = '5';
   ps.value = goal.progress || 0;
   updateSliderFill(ps);
   const pv = document.createElement('span');
@@ -247,7 +251,11 @@ function createGoalElement(goal, index, displayNumber) {
   // Category + repeatable pill — opens context popover with both controls
   const catPill = ctx.createCategoryPill(
     goal.category,
-    newId => { ctx.state.goals[index].category = newId; ctx.saveState(); ctx.renderSidebar(); },
+    newId => {
+      const g = ctx.state.goals[index];
+      ctx.moveHours(g, 'task', g.category, newId); // today's hours go with it
+      g.category = newId; ctx.saveState(); ctx.renderSidebar();
+    },
     () => ctx.state.goals[index].repeatable || false,
     newVal => {
       ctx.state.goals[index].repeatable = newVal;
@@ -301,7 +309,11 @@ function createDistractionElement(dist, index) {
   deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => {
-    ctx.undoStack.push({ type: 'distraction', item: ctx.state.distractions[index], index });
+    // Its hours leave its life area too, as a deleted task's do; undo puts
+    // them back. (Until 2026-12-10 a deleted distraction left them there.)
+    const d = ctx.state.distractions[index];
+    const hoursTaken = -ctx.logHours({ item: d, kind: 'distraction', delta: -(d.hours || 0), source: 'delete' });
+    ctx.undoStack.push({ type: 'distraction', item: d, index, kind: 'distraction', hoursTaken });
     ctx.state.distractions.splice(index, 1); ctx.saveState(); ctx.render();
   });
 
@@ -315,20 +327,20 @@ function createDistractionElement(dist, index) {
   hi.type = 'number'; hi.className = 'hours-input'; hi.min = '0'; hi.max = '24'; hi.step = '0.25';
   hi.value = dist.hours || 0;
   hi.addEventListener('change', () => {
-    const prev = ctx.state.distractions[index].hours || 0;
     let v = Math.max(0, Math.min(24, parseFloat(hi.value) || 0));
     hi.value = v;
-    const delta = v - prev;
-    ctx.state.distractions[index].hours = v;
+    // Typed by hand: recorded as 'hand' (the hours pills on tasks are 'edit').
+    ctx.setHours(ctx.state.distractions[index], 'distraction', v, 'hand');
     ctx.saveState();
-    ctx.accumulateCategoryHours(ctx.state.distractions[index].category || 'general', delta);
     ctx.renderSummary();
   });
   hg.append(hl, hi);
 
   // Category pill for distractions
   const catPill = ctx.createCategoryPill(dist.category, newId => {
-    ctx.state.distractions[index].category = newId;
+    const d = ctx.state.distractions[index];
+    ctx.moveHours(d, 'distraction', d.category, newId); // its hours go with it
+    d.category = newId;
     ctx.saveState();
     ctx.renderSidebar();
   });

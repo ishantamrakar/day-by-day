@@ -140,15 +140,27 @@ function createFocusSessionEntry(session, index) {
     const returns = sessionReturns(session, state.goals).map(({ goalIndex, hours }) => {
       const goal = goalIndex !== -1 ? state.goals[goalIndex] : null;
       if (!goal || hours <= 0) return null;
-      goal.hours = Math.round(((goal.hours || 0) - hours) * 100) / 100;
-      const catId = goal.category || 'general';
-      const hoursDelta = ctx.accumulateCategoryHours(catId, -hours);
-      return { goalName: goal.name, goalHours: hours, catId, hoursDelta };
+      // Off the task and its area, recorded against the session (undo in
+      // app.js puts the same amount back).
+      const taken = -ctx.logHours({ item: goal, kind: 'task', delta: -hours, source: 'delete', sessionId: session.id });
+      return { goalName: goal.name, goalHours: taken };
     }).filter(Boolean);
-    ctx.undoStack.push({ type: 'focusSession', item: session, index, returns });
+    // …and the drifted time it gave a distraction, found through the hours
+    // record (the session's own entries). Until 2026-12-10 that part stayed
+    // behind, so deleting a session left its distraction time counted.
+    const distractionReturns = (ctx.getLedger() || [])
+      .filter(e => e.sessionId && e.sessionId === session.id && e.kind === 'distraction' && e.delta100 > 0)
+      .map(e => {
+        const d = (state.distractions || []).find(x => x.ledgerId && x.ledgerId === e.entity);
+        const hours = d ? Math.min(e.delta100 / 100, d.hours || 0) : 0;
+        if (hours <= 0) return null;
+        const taken = -ctx.logHours({ item: d, kind: 'distraction', delta: -hours, source: 'delete', sessionId: session.id });
+        return { ledgerId: d.ledgerId, hours: taken };
+      }).filter(Boolean);
+    ctx.undoStack.push({ type: 'focusSession', item: session, index, returns, distractionReturns });
     state.focusSessions.splice(index, 1);
     ctx.saveState();
-    if (returns.length > 0) ctx.render(); else renderJournal();
+    if (returns.length > 0 || distractionReturns.length > 0) ctx.render(); else renderJournal();
   });
 
   pillRight.append(timePill, pctPill, expandBtn, delBtn);
@@ -202,11 +214,15 @@ function createJournalEntry(text, index, type) {
   return row;
 }
 
-function addSuccess() {
-  const t = ctx.successInputEl.value.trim(); if (!t) return;
-  ctx.state.successes.push(t); ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
+// From the card's own field, or with `text` from the dock's + (js/ui/add-sheet.js).
+// A click listener passes an Event, hence the typeof check.
+export function addSuccess(text) {
+  const fromField = typeof text !== 'string';
+  const t = (fromField ? ctx.successInputEl.value : text).trim(); if (!t) return;
+  ctx.state.successes.push(t); if (fromField) ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
 }
-function addFailure() {
-  const t = ctx.failureInputEl.value.trim(); if (!t) return;
-  ctx.state.failures.push(t); ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
+export function addFailure(text) {
+  const fromField = typeof text !== 'string';
+  const t = (fromField ? ctx.failureInputEl.value : text).trim(); if (!t) return;
+  ctx.state.failures.push(t); if (fromField) ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
 }

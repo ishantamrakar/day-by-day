@@ -3,7 +3,7 @@
 // DOM. Not portable.
 //
 // TOAST STATE LIVES HERE, and it is subtle. Logging hours triggers several
-// renderSidebar() passes in one tick (accumulateCategoryHours renders, then
+// renderSidebar() passes in one tick (app.js logHours renders, then
 // the render() that follows). A toast acknowledged in the pass that built it
 // is therefore destroyed before it ever paints — that was a real bug. So a
 // live toast is held in _liveGrowthToast / _liveIntentionsToast and replayed
@@ -18,6 +18,7 @@ import { formatHours, hexToRgb } from '../core/format.js';
 import { getGrowthStage, GROWTH_STAGES } from '../core/growth.js';
 import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
+import { initSidebarSwipe } from './swipe.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -66,7 +67,8 @@ export function isMobileLayout() {
 }
 
 // Single path for every way the sidebar opens or closes, so the drawer's
-// scrim, the FAB's state, and the growth toast can never drift apart.
+// scrim, the dock's Areas button (phones), and the growth toast can never
+// drift apart.
 // `persist: false` for mobile drawer toggles — a drawer opened on a phone
 // shouldn't decide how the sidebar sits next time on a desktop.
 export function setSidebarOpen(open, { persist = true } = {}) {
@@ -74,7 +76,7 @@ export function setSidebarOpen(open, { persist = true } = {}) {
   ctx.lifeSidebar.classList.toggle('collapsed', sidebarCollapsed);
   document.getElementById('main-content').classList.toggle('sidebar-open', open);
   if (ctx.sidebarScrim) ctx.sidebarScrim.hidden = !(open && isMobileLayout());
-  if (ctx.sidebarFab) ctx.sidebarFab.setAttribute('aria-expanded', String(open));
+  if (ctx.dockAreasBtn) ctx.dockAreasBtn.setAttribute('aria-expanded', String(open));
   if (persist) ctx.storageSet(SIDEBAR_KEY, open ? 'open' : 'collapsed');
   // Opening is what surfaces a pending growth toast; closing must clear it.
   renderSidebar();
@@ -94,8 +96,8 @@ export function initSidebar() {
   }
 
   // ── Mobile drawer ──
-  if (ctx.sidebarFab) {
-    ctx.sidebarFab.addEventListener('click', () => setSidebarOpen(true, { persist: false }));
+  if (ctx.dockAreasBtn) {
+    ctx.dockAreasBtn.addEventListener('click', () => setSidebarOpen(true, { persist: false }));
   }
   if (ctx.sidebarScrim) {
     ctx.sidebarScrim.addEventListener('click', () => setSidebarOpen(false, { persist: false }));
@@ -103,6 +105,14 @@ export function initSidebar() {
   if (ctx.sidebarCloseBtn) {
     ctx.sidebarCloseBtn.addEventListener('click', () => setSidebarOpen(false, { persist: false }));
   }
+  // Phones: swipe right to open, left to close (js/ui/swipe.js).
+  initSidebarSwipe({
+    sidebar: ctx.lifeSidebar,
+    scrim: ctx.sidebarScrim,
+    isOpen: () => !sidebarCollapsed,
+    setOpen: open => setSidebarOpen(open, { persist: false }),
+    isMobileLayout,
+  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     // Modals own Escape while they're up.
@@ -140,7 +150,7 @@ export function renderSidebar() {
   //
   // The toast is held in _liveGrowthToast rather than acknowledged on the
   // spot. Logging hours calls renderSidebar() twice — once from
-  // accumulateCategoryHours, once from the render() that follows — so
+  // app.js logHours, once from the render() that follows — so
   // acknowledging in the same pass that built the toast meant the second
   // pass found nothing pending and dropped it in the same tick. The
   // milestone stays live across re-renders until a timer retires it, which

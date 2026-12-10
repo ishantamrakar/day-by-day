@@ -22,7 +22,7 @@ so stack gotchas below are for what actually ran.
 
 - Layout: `index.html`, `style.css`, `app.js` (entry module, composition root), `js/core/` (pure domain logic), `js/platform/storage.js` (only browser-API file), `js/ui/` (DOM), `scripts/` (Node tooling and tests), `docs/`.
 - `package.json` has devDependencies only (`eslint`, `globals`, `html-validate`, `playwright`). Description says so, so nobody adds a runtime dep thinking there is a bundler.
-- `npm run check` = lint, `check:state-sync`, `check:configure-tdz`, `validate:html`, smoke, regression. `check:all` is the same plus regression again (redundant since `a772cfd` folded regression into `check`; harmless).
+- `npm run check` = lint, `check:state-sync`, `check:configure-tdz`, `validate:html`, smoke, regression. (`check:all`, which ran regression a second time, was removed 2026-12: the deploy gate paid ~3 extra minutes for it.)
 - `npm run serve` = `python3 -m http.server 8000`. Tests spawn the same server on their own ports (8123 smoke, one per suite), so there is no Node server dependency.
 - ESLint config is "errors only" (`no-undef`, dupe keys, unreachable). Its first run (`a66f549`) found two real ReferenceErrors in the cross-card drag path. Permissive lint caught real bugs with zero style churn.
 - `html-validate` with `recommended` minus `no-implicit-button-type` and `text-content`, which were noise for this markup.
@@ -50,6 +50,7 @@ so stack gotchas below are for what actually ran.
 ## Data and state
 
 - **Running accumulators are permanent.** `category.totalHours` is `+= delta`, never recomputed. Every leak was forever: four in `9e08e43`, a legacy-key-only save in `6c132b4`, delete paths in `e2d8348` and `0f061c8`, overnight sessions in `858dfd4`. Rule adopted: every create path has a matching delete path that subtracts, and undo re-adds exactly what was removed (the accumulate function returns the applied delta, stored on the undo entry).
+- **A total you can't check, you can't trust: record the deltas.** Patching each leak above one by one never ended, because nothing could say a total was wrong. Since 2026-12-10 every hours change goes through one door that appends an entry (`js/core/ledger.js`), and a reconcile after every regression suite proves the totals equal the entries. Routing every path through one door made the inconsistencies the patches had left plain to see: a focus session's distraction share skipped its area, a deleted distraction kept its hours there, a re-filed task left its hours behind, and a clamp at zero would have hidden any total that went negative.
 - **Record what was actually applied.** Sessions store `goalHoursAdded` (after the 24h cap), so delete hands back the exact amount rather than recomputing (`0f061c8`).
 - **Migrate in reversible steps.** Store migration was 5 commits (`73071fd` to `b71aedf`): build store only, then route one entity type per step. `migrateToStore()` is idempotent; legacy keys kept as a one-version backup and still written today.
 - **Live views over a normalized store.** Store is source of truth; `state.goals` etc. are views carrying `_eid`, reconciled on save. Let the existing UI code stay untouched through the migration.
@@ -147,7 +148,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run check:all
+      - run: npm run check
   deploy:
     needs: verify
 ```

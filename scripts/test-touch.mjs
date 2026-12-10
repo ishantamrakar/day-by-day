@@ -12,11 +12,13 @@
 // session (js/ui/focus-boxes.js): task on top, two boxes, a note bar, and a
 // rest after a minute idle; and undo on a phone (a toast after each undoable
 // action, js/ui/undo-toast.js), while a computer keeps Cmd+Z and no toast.
+// And swiping the sidebar drawer open and closed (js/ui/swipe.js), driven by
+// real touch sequences through CDP (swipe() in harness.mjs).
 //
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite, markOnboarded } from './harness.mjs';
+import { runSuite, markOnboarded, swipe, newContext, booted, settled } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -33,7 +35,7 @@ async function seed(p, day, backlog = []) {
     localStorage.setItem('daybyday_backlog', JSON.stringify(b));
   }, { d: day, b: backlog });
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(500);
+  await booted(p);
 }
 
 const goalNames = (p) => p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
@@ -42,26 +44,35 @@ const storedBacklog = (p) => p.evaluate(() => {
   return (s.backlogIds || []).map((id) => s.entities[id]).filter(Boolean).map((e) => e.name);
 });
 
+// The ⋯ sheet opens and closes inside its tap handlers (js/ui/row-menu.js),
+// and each action runs in its own: wait for the sheet, not for time.
 async function menu(p, rowSelector, action) {
   await p.tap(`${rowSelector} .row-menu-btn`);
-  await p.waitForTimeout(250);
+  await p.waitForSelector('.row-menu-sheet');
   const state = await p.evaluate((label) => {
     const b = [...document.querySelectorAll('.row-menu-action')].find((x) => x.textContent === label);
     return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing';
   }, action);
   if (state === 'enabled') await p.tap(`.row-menu-action:text-is("${action}")`);
   else await p.tap('.row-menu-cancel');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.row-menu-overlay', { state: 'detached' });
   return state;
 }
 
 const goalRow = (name) => `#goals-list .task-item:has(.task-name:text-is("${name}"))`;
 const backlogRow = (name) => `#backlog-list .backlog-item:has(.backlog-name:text-is("${name}"))`;
 
+const drawerOpen = (p) => p.evaluate(() => !!document.querySelector('#main-content.sidebar-open'));
+// Settled: no swipe styling left on the drawer or the scrim.
+const drawerSettled = (p) => p.evaluate(() =>
+  !document.getElementById('life-sidebar').style.transform
+  && !document.getElementById('sidebar-scrim').style.opacity
+  && !document.querySelector('.sidebar-swiping'));
+
 await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) => {
   // The harness page is a desktop one; this suite needs its own phone context.
   const url = page.url();
-  const context = await page.context().browser().newContext({ ...devices['iPhone 13'] });
+  const context = await newContext(page.context().browser(), { ...devices['iPhone 13'] });
   await markOnboarded(context);
   const p = await context.newPage();
   const errors = [];
@@ -86,6 +97,32 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('nothing runs off the side of the screen', await p.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
+  console.log('  — density (phone layout)');
+  // A task is two lines: the name, then hours chip + slider + life area on
+  // ONE line. A phone rule once stacked those in a column: 214px+ per task.
+  const row = await p.evaluate(() => {
+    const r = document.querySelector('#goals-list .task-item');
+    const tops = [...r.querySelector('.task-logging-row').children]
+      .filter((c) => c.getClientRects().length).map((c) => c.getBoundingClientRect());
+    const mid = (b) => b.top + b.height / 2;
+    return { height: r.getBoundingClientRect().height, oneLine: tops.every((b) => Math.abs(mid(b) - mid(tops[0])) < 6) };
+  });
+  check('a task\'s controls sit on one line', row.oneLine, true);
+  check('a one-line task row stays compact (≤ 130px)', row.height <= 130 ? 'compact' : `${Math.round(row.height)}px`, 'compact');
+  // With the hours badge and ×, the word "Reopen" squeezed a finished
+  // task's name onto 2+ struck-through lines; on phones it's an icon.
+  check('Reopen is icon-only, so a finished task\'s name keeps its width', await p.evaluate(() => {
+    const b = document.querySelector('#done-section .btn-uncomplete');
+    return { icon: getComputedStyle(b.querySelector('.btn-label')).display === 'none', narrow: b.getBoundingClientRect().width <= 40, named: b.getAttribute('aria-label') };
+  }), { icon: true, narrow: true, named: 'Reopen' });
+  // The type scale's smallest step is 12px (docs/design-system.md § Type
+  // scale). The sidebar once had 9.9px counts.
+  check('no text smaller than 12px, page or sidebar', await p.evaluate(() =>
+    [...document.querySelectorAll('#main-content *, #sidebar-panel *')]
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+      .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11.9)
+      .map((e) => `${e.className || e.tagName} ${getComputedStyle(e).fontSize}`)), []);
+
   console.log('  — Top 5');
   check('"Move up" is off for the first goal', await menu(p, goalRow('Alpha'), 'Move up'), 'disabled');
   await menu(p, goalRow('Alpha'), 'Move down');
@@ -94,7 +131,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Alpha'), 'Move up');
   check('"Move up" puts it back', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
   await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(400);
+  await booted(p);
   check('the order survives a reload', await goalNames(p), ['Alpha', 'Done one', 'Beta']);
 
   await menu(p, goalRow('Beta'), 'Move to backlog');
@@ -112,8 +149,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, goalRow('Report'), 'Delete');
   check('deleting shows "Task deleted · Undo"', await p.evaluate(() =>
     document.querySelector('.undo-toast-text')?.textContent), 'Task deleted');
-  await p.tap('.undo-toast-btn');
-  await p.waitForTimeout(300);
+  await p.tap('.undo-toast-btn'); // undoes and removes the toast in its handler
   // Undo runs the same code as Cmd+Z; the hours bookkeeping of delete and
   // undo is covered with real logged hours in test-hours.mjs.
   check('Undo puts the task back in its place, with its hours and progress', {
@@ -124,7 +160,6 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('"Move to backlog" offers undo too', await p.evaluate(() =>
     document.querySelector('.undo-toast-text')?.textContent), 'Moved to backlog');
   await p.tap('.undo-toast-btn');
-  await p.waitForTimeout(300);
   check('…and Undo brings it back from the backlog', { goals: await goalNames(p), backlog: await storedBacklog(p) },
     { goals: ['Keep', 'Report'], backlog: [] });
 
@@ -140,7 +175,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // fonts render a little taller (CI). Measure wherever we actually are.
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
   await p.evaluate(() => window.scrollBy(0, -150)); // clear of anything pinned at the top
-  await p.waitForTimeout(200);
+  await settled(p);
   const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
   check('the page is scrolled before opening the menu', scrolledTo > 0, true);
   // Measured on the header: a tap gives the row and its card a 1px hover lift.
@@ -178,19 +213,106 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await menu(p, backlogRow('First'), 'Delete');
   check('"Delete" removes it', await storedBacklog(p), ['Hidden']);
 
+  console.log('  — swiping the drawer open and closed');
+  await seed(p, { date: today(), goals: [
+    { name: 'Alpha', hours: 0, progress: 20, category: 'career' },
+    { name: 'Beta', hours: 0, progress: 0, category: 'career' },
+    { name: 'Gamma', hours: 0, progress: 0, category: 'career' },
+  ] }, [{ name: 'Later', category: 'general' }]);
+  const cdp = await context.newCDPSession(p);
+  const W = p.viewportSize().width;
+  // A plain spot in the left part of the page: the Top 5 card's heading.
+  const plain = await p.evaluate(() => {
+    const r = document.querySelector('#goals-section').getBoundingClientRect();
+    return [24, Math.round(r.top + 24)];
+  });
+  // Slow and held still before lifting: this one opens on distance alone
+  // (140px of a 300px drawer, past the 35% mark), not on speed.
+  const mid = await swipe(cdp, p, plain, [plain[0] + 140, plain[1] + 6], {
+    stepMs: 40, holdMs: 250,
+    during:() => p.evaluate(() => {
+      const sb = document.getElementById('life-sidebar');
+      const m = /translateX\((-?[\d.]+)px\)/.exec(sb.style.transform);
+      return {
+        x: m ? Math.round(+m[1]) : null, w: sb.offsetWidth,
+        visible: getComputedStyle(sb).visibility,
+        scrim: +document.getElementById('sidebar-scrim').style.opacity,
+      };
+    }),
+  });
+  check('mid-swipe the drawer follows the finger and the scrim fades in', {
+    follows: mid.x !== null && mid.x > -mid.w && mid.x < 0,
+    visible: mid.visible,
+    scrimPartial: mid.scrim > 0 && mid.scrim < 1,
+  }, { follows: true, visible: 'visible', scrimPartial: true });
+  check('a rightward swipe from the left of the page opens the drawer',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: true, settled: true });
+  await swipe(cdp, p, [200, 420], [40, 425]);
+  check('a leftward swipe on the drawer closes it',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
+  // Slow and short (60px of a 300px drawer), held still before lifting: no flick.
+  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 6, stepMs: 40, holdMs: 250 });
+  check('a short slow drag snaps back closed',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
+  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 3, stepMs: 16 });
+  check('…but the same distance flicked fast opens it', await drawerOpen(p), true);
+  await swipe(cdp, p, [250, 300], [190, 300], { steps: 3, stepMs: 16 });
+  check('…and a quick short flick left closes it', await drawerOpen(p), false);
+  await swipe(cdp, p, [Math.round(W * 0.6), plain[1]], [W - 10, plain[1]]);
+  check('a swipe starting past the left 40% doesn\'t open it', await drawerOpen(p), false);
+
+  const y0 = await p.evaluate(() => Math.round(window.scrollY));
+  // Mostly up, but with 180px of drift right: enough to open the drawer if
+  // it were read as a sideways swipe. Checked mid-gesture too: once Chromium
+  // is scrolling it thins out the touchmoves, so the end state alone can
+  // miss a drawer that was wrongly following the finger.
+  // The finger holds still before lifting: a flick would leave the page
+  // coasting (momentum), and under load that coasting can start after any
+  // "has it stopped?" check and carry the slider below out from under the
+  // next swipe. The drag alone scrolls the page, which is what's checked.
+  const tracked = await swipe(cdp, p, [30, 620], [210, 250], { steps: 10, holdMs: 150,
+    during: () => p.evaluate(() => !!document.querySelector('.sidebar-swiping')
+      || !!document.getElementById('life-sidebar').style.transform) });
+  check('a vertical swipe scrolls the page and leaves the drawer alone', {
+    tracked, open: await drawerOpen(p), scrolled: (await p.evaluate(() => Math.round(window.scrollY))) > y0,
+  }, { tracked: false, open: false, scrolled: true });
+
+  // The first goal's slider, touched in the left part of the screen.
+  await p.evaluate(() => document.querySelector('#goals-list .progress-slider').scrollIntoView({ block: 'center' }));
+  await settled(p);
+  const sl = await p.evaluate(() => {
+    const r = document.querySelector('#goals-list .progress-slider').getBoundingClientRect();
+    return { x: Math.round(r.left + r.width * 0.2), y: Math.round(r.top + r.height / 2) };
+  });
+  check('the slider sits in the swipe zone', sl.x < W * 0.4, true);
+  await swipe(cdp, p, [sl.x, sl.y], [sl.x + 150, sl.y]);
+  check('a swipe on a progress slider moves the slider, not the drawer', {
+    open: await drawerOpen(p),
+    moved: (await p.evaluate(() => window.DayByDayApp.getGoals()[0].progress)) > 20,
+  }, { open: false, moved: true });
+
+  // Opened by a direct click, as in the scroll-lock check above.
+  await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').click());
+  await p.waitForSelector('.row-menu-overlay', { timeout: 5000 });
+  await swipe(cdp, p, [24, 200], [220, 205]);
+  await swipe(cdp, p, [24, 200], [100, 205], { steps: 3, stepMs: 10 });
+  check('no swipe opens the drawer while the ⋯ menu is open', await drawerOpen(p), false);
+  await p.evaluate(() => document.querySelector('.row-menu-cancel').click());
+  await p.waitForSelector('.row-menu-overlay', { state: 'detached', timeout: 5000 });
+  await cdp.detach();
+
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
   await menu(p, goalRow('Report'), 'Focus / Add time');
   await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
-  await p.waitForTimeout(700);
+  await p.waitForSelector('.focus-skip-btn:text-is("Skip intention")');
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
   check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
     [...document.querySelectorAll('textarea, input:not([type=range]):not([type=file]):not([type=checkbox])')]
       .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.className)), []);
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
-  await p.waitForTimeout(700);
-  await p.tap('.focus-entry-tag');
-  await p.waitForTimeout(400);
+  await p.tap('.focus-entry-tag'); // waits for the check-in screen
+  await settled(p); // the text box it opens, and focus mode's scroll
   // The tag opens a text box below the fold: focus mode must scroll itself
   // (the page behind is pinned), and closing must stay in reach.
   const fs = await p.evaluate(() => {
@@ -211,7 +333,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('focus mode is sized to the visible screen', await p.evaluate(() =>
     document.querySelector('.focus-fullscreen-overlay').style.height), `${await p.evaluate(() => Math.round(visualViewport.height))}px`);
   await p.tap('.focus-fullscreen-close');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.focus-fullscreen-overlay', { state: 'detached' });
 
   console.log('  — the running session on a phone');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
@@ -266,16 +388,20 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('Back returns to the resting screen', await view(), REST);
 
   await p.tap('.focus-col-right .focus-box-head');
-  await p.clock.runFor(30 * 1000);
+  // fastForward, not runFor: runFor plays every animation frame of these
+  // minutes, which was most of this suite's time. The idle check compares
+  // timestamps (js/ui/focus-boxes.js), so the one call a jump makes decides
+  // it exactly as the many calls of real time would.
+  await p.clock.fastForward(30 * 1000);
   check('half a minute idle: still open', (await view()).back, 1);
-  await p.clock.runFor(35 * 1000);
+  await p.clock.fastForward(35 * 1000);
   check('a minute idle: back to the resting screen', await view(), REST);
   await p.tap('.focus-bar-note');
-  await p.clock.runFor(65 * 1000);
+  await p.clock.fastForward(65 * 1000);
   check('a minute idle closes the note box too', await view(), REST);
   await p.tap('.focus-col-right .focus-box-head');
   await p.tap('.focus-breathe-card .focus-tool-btn');
-  await p.clock.runFor(70 * 1000);
+  await p.clock.fastForward(70 * 1000);
   check('box breathing running: idling doesn\'t close it', (await view()).back, 1);
   await p.tap('.focus-breathe-card .focus-tool-btn');
   await p.tap('.focus-box-back');
@@ -300,21 +426,26 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
   console.log('  — The drawer while scrolling');
-  await p.tap('#sidebar-fab');
-  await p.waitForTimeout(400);
+  await p.tap('#dock-areas-btn'); // the dock bar's Areas
+  await p.waitForSelector('#main-content.sidebar-open');
   // Scrolling on an iPhone shows/hides Safari's toolbar, which resizes the
   // window by its height. That used to close the drawer mid-scroll.
+  // The browser fires `resize` on its next frame, not when setViewportSize
+  // returns: wait for the event itself, or the check runs before the handler.
+  const resized = async (s) => {
+    await p.evaluate(() => { window.__resized = new Promise((r) => addEventListener('resize', r, { once: true })); });
+    await p.setViewportSize(s);
+    await p.evaluate(() => window.__resized);
+  };
   const size = p.viewportSize();
-  await p.setViewportSize({ width: size.width, height: size.height - 80 });
-  await p.waitForTimeout(150);
-  await p.setViewportSize(size);
-  await p.waitForTimeout(150);
+  await resized({ width: size.width, height: size.height - 80 });
+  await resized(size);
   check('the drawer stays open when the toolbar resizes the window', await p.evaluate(() =>
     !!document.querySelector('#main-content.sidebar-open')), true);
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-settings-btn');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('.modal-overlay button:text-is("Export backup")');
   check('Settings (and export) reachable on a phone', await p.evaluate(() =>
     [...document.querySelectorAll('.modal-overlay button')].some((b) => b.textContent === 'Export backup')), true);
 
@@ -333,10 +464,8 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   // A computer keeps Cmd+Z and gets no toast.
   await page.hover('#goals-list .task-item');
-  await page.click('#goals-list .task-item .task-delete');
-  await page.waitForTimeout(300);
+  await page.click('#goals-list .task-item .task-delete'); // a toast would show in this handler
   check('desktop: a delete shows no toast', !!(await page.$('.undo-toast')), false);
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-  await page.waitForTimeout(300);
   check('desktop: Cmd/Ctrl+Z still undoes it', (await page.evaluate(() => window.DayByDayApp.getGoals().length)), 1);
 });

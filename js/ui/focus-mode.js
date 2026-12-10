@@ -18,11 +18,14 @@
 // rules for a snapshot found on a later day live in js/core/sessions.js.
 
 import { formatHours, hexToRgb } from '../core/format.js';
+import { DEFAULT_AREA_COLOR, ULTRA_FOCUS_COLOR } from '../core/palette.js';
 import { fitToVisibleViewport } from './keyboard-fit.js';
 import { setUpFocusBoxes } from './focus-boxes.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
+import { hintWhenShown } from './hints.js';
+import { genId } from '../core/store.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -34,7 +37,8 @@ const storageRemove = (k) => _ctx.storageRemove(k);
 const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';
 
 
-const FOCUS_WISDOM = [
+// Exported for test-backlog.mjs, which checks the tools column fits with each.
+export const FOCUS_WISDOM = [
   "The anxiety of not starting is always worse than the discomfort of doing the work.",
   "Distraction isn't random — it's your mind flinching away from the discomfort of real work. Lean in.",
   "You don't need to feel ready. The leap is what creates the readiness.",
@@ -72,27 +76,24 @@ const LESSON_SUGGESTIONS = {
 
 let activeFocusOverlay = null;
 
-// app.js tears the overlay down itself at a day rollover (it owns the
-// archive-then-replace sequence), so it needs a way to clear this module's
-// handle without reaching into the binding.
-export function clearActiveOverlay() { activeFocusOverlay = null; }
 
 // Attention: how often a running session re-checks its checkpoints (the
 // thresholds themselves live in js/core/checkpoints.js), and how long a new
 // checkpoint may wait before it's saved to the crash snapshot.
 const FOCUS_IDLE_CHECK_MS = 30 * 1000;
 const CHECKPOINT_PERSIST_MS = 10 * 1000;
-const ULTRA_FOCUS_COLOR = '#D9A441'; // warm gold — ultra focus accent
 
 // "11:42 AM" — how checkpoints and session times are shown.
 const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// "Tuesday" for a YYYY-MM-DD date (noon, so no time zone edge flips the day).
+const weekdayName = date => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'long' });
 
 
 export function openFocusModal(goal, index) {
   if (activeFocusOverlay) activeFocusOverlay.remove();
 
   const cat = ctx.getCategoryById(goal.category || 'general');
-  const catColor = cat ? cat.color : '#2D6A4F';
+  const catColor = cat ? cat.color : DEFAULT_AREA_COLOR;
   const catEmoji = cat ? cat.emoji : '⚡';
 
   const overlay = document.createElement('div');
@@ -139,10 +140,9 @@ export function openFocusModal(goal, index) {
 
   ctx.makeInlineHoursEditor(hoursDisplay, {
     getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v, prev, delta) => {
-      ctx.state.goals[index].hours = v;
+    onCommit: (v) => {
+      ctx.setHours(ctx.state.goals[index], 'task', v);
       ctx.saveState();
-      ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
       ctx.renderSummary();
       // Sync card pill too
       const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
@@ -187,12 +187,8 @@ export function openFocusModal(goal, index) {
   function commitPendingTime() {
     const pending = ring.getHours();
     if (pending <= 0) return 0;
-    const prev = ctx.state.goals[index].hours || 0;
-    const next = Math.min(24, prev + pending);
-    const delta = next - prev;
-    ctx.state.goals[index].hours = Math.round(next * 100) / 100;
+    const delta = ctx.addHours(ctx.state.goals[index], 'task', pending, 'hand');
     ctx.saveState();
-    ctx.accumulateCategoryHours(ctx.state.goals[index].category || 'general', delta);
     ctx.renderSummary();
     updateHoursDisplay();
     const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
@@ -238,6 +234,20 @@ export function openFocusModal(goal, index) {
   overlay.addEventListener('pointerdown', e => {
     if (e.target === overlay) { overlay.remove(); activeFocusOverlay = null; }
   });
+
+  // Escape closes it like the ✕, as it does every other modal (it once didn't:
+  // roadmap.md, 2026-12-09). Not from a text field: Escape in the time ring's
+  // custom-time box cancels that edit (js/ui/time-ring.js), and a second press
+  // then closes. Self-removing: every other way out removes the overlay.
+  const onKey = e => {
+    if (!overlay.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    if (e.key !== 'Escape' || (e.target && e.target.matches && e.target.matches('input, textarea'))) return;
+    e.preventDefault();
+    overlay.remove();
+    activeFocusOverlay = null;
+    document.removeEventListener('keydown', onKey);
+  };
+  document.addEventListener('keydown', onKey);
 }
 
 // `resume` (optional): a crash-recovery snapshot from FOCUS_SNAPSHOT_KEY —
@@ -849,7 +859,9 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     rightTitle.textContent = 'Focus tools';
 
     const wisdomCard = document.createElement('div');
-    wisdomCard.className = 'focus-tool-card';
+    // Icon beside the quote, not above it: the whole tools column has to fit
+    // in 640px with the longest quote (three lines at 1400px wide).
+    wisdomCard.className = 'focus-tool-card focus-wisdom-card';
     const wisdomIcon = document.createElement('span');
     wisdomIcon.className = 'focus-tool-icon';
     wisdomIcon.textContent = '💡';
@@ -896,7 +908,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         }, 4000);
       }
     });
-    breatheTitle.prepend(breatheIcon); // icon beside the title: tiles are short
+    breatheTitle.prepend(breatheIcon); // icon beside the title, as on every tool card
     breatheCard.append(breatheTitle, breatheDesc, breatheBtn);
 
     const groundCard = document.createElement('div');
@@ -948,7 +960,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
         parkResetTimer = setTimeout(() => { parkText.textContent = PARK_HINT; }, 5000);
       }, theme);
     });
-    parkCard.append(parkIcon, parkTitle, parkText, parkBtn);
+    parkTitle.prepend(parkIcon);
+    parkCard.append(parkTitle, parkText, parkBtn);
 
     // Working on more than this task? Pick the others now and the session's
     // time is split between them at the end (the exit screen asks how much).
@@ -982,7 +995,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       shareCard.insertBefore(shareChips, shareBtn);
       shareBtn.textContent = 'Done';
     });
-    shareCard.append(shareIcon, shareTitle, shareText, shareBtn);
+    shareTitle.prepend(shareIcon);
+    shareCard.append(shareTitle, shareText, shareBtn);
 
     rightCol.append(rightTitle, wisdomCard, tilePair, shareCard, parkCard);
 
@@ -1021,6 +1035,9 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       screen.style.opacity = '1';
     }));
 
+    // First session ever: a one-off tip (js/ui/hints.js). Not on a resumed
+    // one, which may open with "Still working on this?" straight away.
+    if (!snap) hintWhenShown(screen, 'focus-session');
     return screen;
   }
 
@@ -1035,6 +1052,12 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
 
     const label = makeLabel('How did it go?');
     const sub = makeLabel('No judgment — just honest.', 'focus-entry-sublabel');
+    // Past midnight, the session's day is still open (app.js checkForNewDay):
+    // say which day the time goes to, so it isn't a surprise tomorrow.
+    if (ctx.getTodayString() !== ctx.state.date) {
+      sub.textContent += ` It's past midnight, so this session counts on ${weekdayName(ctx.state.date)}, the day it began.`;
+      sub.classList.add('focus-day-note');
+    }
 
     // ── Focus % slider ───────────────────────────────────────
     const sliderSection = document.createElement('div');
@@ -1063,7 +1086,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       timeBreakdown.textContent = totalMins > 0
         ? `${focused}m focused · ${distracted}m distracted`
         : 'Set time via the hours pill after closing';
-      slider.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) 0%, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) ${pct}%, rgba(255,255,255,0.12) ${pct}%)`;
+      slider.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) 0%, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) ${pct}%, rgba(var(--on-night-rgb),0.12) ${pct}%)`;
       // Show distraction capture if ≥50% distracted
       distractionCapture.classList.toggle('hidden', pct > 50);
       if (sharePcts.length) renderShareAmounts();
@@ -1118,7 +1141,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       shareRows.querySelectorAll('.focus-share-row').forEach((row, i) => {
         const range = row.querySelector('.focus-pct-slider');
         range.value = String(sharePcts[i]);
-        range.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) 0%, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) ${sharePcts[i]}%, rgba(255,255,255,0.12) ${sharePcts[i]}%)`;
+        range.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) 0%, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) ${sharePcts[i]}%, rgba(var(--on-night-rgb),0.12) ${sharePcts[i]}%)`;
         row.querySelector('.focus-share-amount').textContent = `${sharePcts[i]}% · ${formatHours(hours[i], '0m')}`;
       });
     }
@@ -1205,17 +1228,14 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       const focusHours = Math.round(focusMins / 60 * 100) / 100;
       const distractHours = Math.round(distractMins / 60 * 100) / 100;
 
-      // Add hours to a goal, capped at 24h/day, and accumulate what it
-      // actually gained (the cap may truncate it) into its own life area —
-      // same rule as the time-add chips. Returns the gain.
-      const credit = (g, h) => {
-        if (!g || h <= 0) return 0;
-        const prev = g.hours || 0;
-        g.hours = Math.round(Math.min(24, prev + h) * 100) / 100;
-        const gain = Math.round((g.hours - prev) * 100) / 100;
-        ctx.accumulateCategoryHours(g.category || 'general', g.hours - prev);
-        return gain;
-      };
+      // Every entry this wrap-up writes to the hours record carries the
+      // session's id, so the record says which session the time came from.
+      const sessionId = genId();
+
+      // Add hours to a goal, capped at 24h/day, through the hours door: the
+      // goal, its own life area and the record take what it actually gained
+      // (the cap may truncate it) — same rule as the time-add chips.
+      const credit = (g, h) => ctx.addHours(g, 'task', h, 'timer', { sessionId });
 
       // Shared with other tasks: each gets its share of the focused hours.
       // Tasks are found by name now (the list may have changed meanwhile);
@@ -1249,15 +1269,23 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       // lands in the day's distraction hours, exactly once:
       // a named distraction if one was typed, else the first existing
       // item, else a generic "Drifted time" entry.
+      // Recorded like any distraction time, so it counts toward the
+      // distraction's life area too (maintainer, 2026-12-10: distraction
+      // hours count consistently; before, this share skipped the area while
+      // typed distraction hours didn't). Not capped, as it never was.
       if (distractHours > 0) {
         const distText = distInput.value.trim();
+        let target;
         if (distText && ctx.state.distractions.length < ctx.MAX_DISTRACTIONS) {
-          ctx.state.distractions.push({ name: distText, hours: distractHours });
+          target = { name: distText, hours: 0 };
+          ctx.state.distractions.push(target);
         } else if (ctx.state.distractions.length > 0) {
-          ctx.state.distractions[0].hours = Math.round(((ctx.state.distractions[0].hours || 0) + distractHours) * 100) / 100;
+          target = ctx.state.distractions[0];
         } else {
-          ctx.state.distractions.push({ name: 'Drifted time', hours: distractHours });
+          target = { name: 'Drifted time', hours: 0 };
+          ctx.state.distractions.push(target);
         }
+        ctx.logHours({ item: target, kind: 'distraction', delta: distractHours, source: 'timer', sessionId });
       }
 
       // Build exit reflection text
@@ -1268,7 +1296,11 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       // Save focus session object
       if (!ctx.state.focusSessions) ctx.state.focusSessions = [];
       const session = {
+        id: sessionId,
         timestamp: Date.now(),
+        // When it began, so History can place it on a timeline (2026-12-10;
+        // older records only have `timestamp`, the end).
+        startedAt: sessionStartTime || null,
         goalName: goal.name,
         goalIndex: index,
         // Store only the category id; emoji/color are resolved live at render
@@ -1320,6 +1352,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     updateSlider();
 
     screen.append(makeCloseBtn(), label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, actions);
+    hintWhenShown(screen, 'focus-wrapup');
     return screen;
   }
 
@@ -1348,22 +1381,13 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   }
 }
 
-// A session left running past midnight belongs to the day it started on,
-// not to the one you woke up in. Rather than discard it (hours genuinely
-// worked) or credit it to today (hours nobody worked), retire it onto its
-// own day in history, capped at the time from its start to end of that day.
-//
-// The cap matters: an untended session reads as 14h when the real work was
-// maybe two. We can't know the true figure, so we record a deliberately
-// conservative one — OVERNIGHT_CREDIT_HOURS — and mark the session
-// `unattended` so the journal can say the number is an estimate. Erring low
-// is the honest direction here: overstating hours is the one outcome that
-// would make the whole log untrustworthy.
 // Crash recovery: a snapshot in FOCUS_SNAPSHOT_KEY means the tab crashed
-// or reloaded mid-session (deliberate closes always clear it). Offer to
-// pick the session back up. Same-day only — a session from an earlier day
-// is retired onto that day (see retireStaleFocusSession) rather than
-// resumed, since its clock has been running unattended overnight.
+// or reloaded mid-session (deliberate closes always clear it). Offer to pick
+// the session back up, or wrap it up counted to its last activity. That holds
+// for a session from last night too: its day is kept open for it (js/core/
+// state.js loadState), since a session counts on the day it began. Only a
+// snapshot older than the open day (a leftover) is retired onto its own day
+// in history (retireStaleFocusSession), counted only as far as it's certain.
 export function checkForCrashedFocusSession() {
   const raw = storageGet(FOCUS_SNAPSHOT_KEY);
   if (!raw) return;
@@ -1374,18 +1398,17 @@ export function checkForCrashedFocusSession() {
     return;
   }
   if (snap.date !== ctx.state.date) {
-    // From an earlier day: retire it onto the day it was worked (js/core/
+    // Older than the open day: retire it onto the day it was worked (js/core/
     // sessions.js) rather than resuming a clock that has been running unwatched.
-    const gain = Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory });
     // The hours go to the goal on its own day; the life area's all-time total
-    // takes them too, as the live midnight path does (app.js).
-    if (gain > 0) ctx.accumulateCategoryHours(snap.category || 'general', gain);
+    // takes them too, as the live midnight path does (app.js creditAutoClosed).
+    Sessions.retireStaleFocusSession(snap, { loadHistory: ctx.loadHistory, credit: ctx.creditAutoClosed });
     storageRemove(FOCUS_SNAPSHOT_KEY);
     return;
   }
 
   const catObj = ctx.getCategoryById(snap.category || 'general');
-  const catColor = (catObj && catObj.color) || '#2D6A4F';
+  const catColor = (catObj && catObj.color) || DEFAULT_AREA_COLOR;
   const catEmoji = (catObj && catObj.emoji) || '⚡';
   const goalIdx = ctx.state.goals.findIndex(g => g.name === snap.goalName);
   // Goal may have been completed/deleted since — a stub still lets the
@@ -1401,14 +1424,17 @@ export function checkForCrashedFocusSession() {
 
   const title = document.createElement('p');
   title.className = 'focus-idle-title';
-  title.textContent = 'Pick up where you left off?';
+  // From before midnight: say so, and which day it counts on.
+  const fromEarlierDay = snap.date !== ctx.getTodayString();
+  title.textContent = fromEarlierDay ? 'Your session from last night is still open' : 'Pick up where you left off?';
 
   const info = document.createElement('p');
   info.className = 'focus-idle-away';
   // The last checkpoint (older snapshots: when last saved) is as far as the
   // session is certain; the time after it is unknown.
   const lastAt = snap.lastCheckpoint || snap.savedAt || snap.sessionStartTime;
-  info.textContent = `A focus session on “${snap.goalName}” has been running since ${clockTime(snap.sessionStartTime)}. Your last activity in it was at ${clockTime(lastAt)}.`;
+  info.textContent = `A focus session on “${snap.goalName}” has been running since ${clockTime(snap.sessionStartTime)}. Your last activity in it was at ${clockTime(lastAt)}.`
+    + (fromEarlierDay ? ` It counts on ${weekdayName(snap.date)}, the day it began.` : '');
   const confirmed = confirmedMinutes(snap.sessionStartTime, lastAt);
 
   function makeBtn(text, extraClass) {

@@ -60,7 +60,10 @@ Initial catalogue (names may change; the *rules* in the next section are what ma
   both survive.
 - **Counters:** hours are deltas and simply add up, in any order. A life area's `totalHours` becomes **the sum of its hour
   deltas, cached in the store**. This deliberately reverses the "running accumulator, never recompute" rule in
-  roadmap.md; the cache can now be rebuilt and checked.
+  roadmap.md; the cache can now be rebuilt and checked. **Since 2026-12-10 this holds locally:** every hours change is
+  an entry in the hours record (`daybyday_ledger`, [data-model.md](data-model.md) § Hours record), each one an
+  `entity.addHours` delta in all but name (`{ entity: ledgerId, delta100, category }`, plus the day, source and session),
+  and `reconcileHours()` proves each area's `totalHours` equals the sum of its deltas.
 - **Deletes win:** a command on a tombstoned id is ignored, so a deleted task can't come back from another device.
 - **List order:** the later `*.order` wins for the whole list. Ids in it that no longer exist are dropped, and ids that exist
   but are missing are appended. Acceptable for one person; finer-grained ordering only if it ever bites.
@@ -149,7 +152,10 @@ Without end-to-end encryption, whoever runs the server can read synced data, wha
 
 **S2 migration path, cheapest first:** the existing reconcile step (`syncDayToStore` / `syncBacklogToStore` in
 `js/core/store.js`) already diffs views against the store by entity id. Make it *emit* `create` / `set` / `delete` commands
-instead of writing directly. Hours changes come out of that diff as deltas. Then replace diff-generated commands with
+instead of writing directly. Hours changes need no diff: the hours record's entries (2026-12-10, `js/core/ledger.js`)
+already are the `entity.addHours` commands, written by the one door every change goes through; S2 gives them a device
+and seq and puts them in the outbox. Its `ledgerId` already survives promote/demote, which is the stable id that
+`entity.addHours` needs. Then replace diff-generated commands with
 explicit ones where intent matters (rollover, promote/demote, undo). Today promote/demote mints a new entity; under sync
 that is a delete + create, which is acceptable but worth keeping as one id later.
 

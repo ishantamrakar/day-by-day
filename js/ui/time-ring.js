@@ -267,16 +267,27 @@ export function makeInlineHoursEditor(pillEl, { getValue, onCommit, render }) {
     pillEl.appendChild(inp);
     inp.focus(); inp.select();
 
-    function commit() {
-      const prev = getValue() || 0;
-      const v = Math.max(0, Math.min(24, parseFloat(inp.value) || 0));
-      onCommit(v, prev, v - prev);
+    // Ends the edit exactly once, and takes the box away itself (2026-12-10).
+    // Leaving that to render() broke the focus modal, whose render keeps an
+    // open box: Escape didn't cancel there and the box stayed after a commit.
+    // `done` also stops the blur that removing a focused box can fire from
+    // committing an edit that Escape just cancelled.
+    let done = false;
+    function finish(save) {
+      if (done) return;
+      done = true;
+      if (save) {
+        const prev = getValue() || 0;
+        const v = Math.max(0, Math.min(24, parseFloat(inp.value) || 0));
+        onCommit(v, prev, v - prev);
+      }
+      inp.remove();
       render();
     }
-    inp.addEventListener('blur', commit);
+    inp.addEventListener('blur', () => finish(true));
     inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-      if (e.key === 'Escape') render();
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); }
     });
   });
 }

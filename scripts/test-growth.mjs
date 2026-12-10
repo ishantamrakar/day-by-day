@@ -8,7 +8,9 @@
 // This also guards a boot-order dependency that is easy to break by moving a
 // single line: baselineGrowthStages() must run AFTER store.categories is
 // wired, or it baselines against stale totals.
-import { runSuite } from './harness.mjs';
+// Collapsing and opening the sidebar re-render it inside the click handler
+// (setSidebarOpen), toast included: no waits after the clicks.
+import { runSuite, booted } from './harness.mjs';
 
 const seenStage = (page, id) =>
   page.evaluate((cid) => {
@@ -21,9 +23,14 @@ const setHours = async (page, id, hours) => {
     const c = JSON.parse(localStorage.getItem('daybyday_categories') || '[]');
     c.find((x) => x.id === cid).totalHours = h;
     localStorage.setItem('daybyday_categories', JSON.stringify(c));
+    // Hours written straight into storage have no record: like data from
+    // before the hours record, they get an opening balance at the next boot
+    // (js/core/ledger.js). Otherwise the harness's after-suite check would
+    // rightly call them unrecorded.
+    localStorage.removeItem('daybyday_ledger');
   }, [id, hours]);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
 };
 
 const toast = (page) =>
@@ -45,7 +52,6 @@ await runSuite('Growth stage baselining', 8304, async ({ page, check }) => {
 
   // Collapse, grow past another stage, reopen: the milestone waited.
   await page.click('#sidebar-expand-btn');
-  await page.waitForTimeout(300);
   check('sidebar collapsed', await isOpen(page), false);
 
   await setHours(page, 'fitness', 74); // 3 full days
@@ -53,13 +59,12 @@ await runSuite('Growth stage baselining', 8304, async ({ page, check }) => {
   check('milestone is NOT consumed while unseen', await seenStage(page, 'fitness'), 2);
 
   await page.click('#sidebar-expand-btn');
-  await page.waitForTimeout(500);
   const shown = await toast(page);
   check('toast appears on reopen', typeof shown === 'string' && shown.includes('Fitness'), true);
   check('milestone acknowledged once shown', await seenStage(page, 'fitness'), 3);
 
   // And it does not repeat.
-  await page.click('#sidebar-expand-btn'); await page.waitForTimeout(250);
-  await page.click('#sidebar-expand-btn'); await page.waitForTimeout(400);
+  await page.click('#sidebar-expand-btn');
+  await page.click('#sidebar-expand-btn');
   check('toast does not repeat once seen', await toast(page), null);
 });

@@ -1,0 +1,234 @@
+// The dock: Today / History, the + sheet, and Enter asking for a life area.
+//
+// Why this exists (2026-12-10): the app became two views (js/ui/views.js)
+// with a dock to move between them: the left rail on a computer, a bar along
+// the bottom on a phone, replacing the old round drawer button. Guards that:
+// - the view follows the hash both ways, so Back and a #history link work;
+// - every choice in the + sheet (js/ui/add-sheet.js) opens its card's own
+//   flow and the item lands in that card, from History too;
+// - Enter in a card's add row opens the task window instead of filing the
+//   item under General without asking (time logged to the wrong area);
+// - on a phone the bar never covers the last card, its targets are big
+//   enough for a thumb, and Areas opens the drawer.
+import { runSuite, markOnboarded, newContext, booted, settled, getBacklog } from './harness.mjs';
+import { devices } from 'playwright';
+
+const view = (p) => p.evaluate(() => ({
+  view: document.documentElement.dataset.view,
+  hash: location.hash,
+  today: !!document.querySelector('#today-view')?.getClientRects().length,
+  history: !!document.querySelector('#history-view')?.getClientRects().length,
+}));
+const current = (p) => p.evaluate(() =>
+  [...document.querySelectorAll('[data-view-link][aria-current="page"]')]
+    .filter((b) => b.getClientRects().length).map((b) => b.dataset.viewLink));
+const windowTitle = (p) => p.evaluate(() =>
+  document.querySelector('.quick-add-modal .quick-add-title')?.textContent ?? null);
+// The second life area in the task window, so a test can tell "chosen" from
+// the General default.
+const pickSecondArea = (p) => p.evaluate(() => {
+  const chip = [...document.querySelectorAll('.task-modal-cat-chip:not(.task-modal-cat-new)')]
+    .find((c) => !c.classList.contains('selected'));
+  chip.click();
+  return [...document.querySelectorAll('.task-modal-cat-chip')].indexOf(chip);
+});
+const listText = (p, sel) => p.evaluate((s) => document.querySelector(s)?.textContent || '', sel);
+const storedDistraction = (p, name) => p.evaluate((n) =>
+  window.DayByDayApp.getDistractions().find((d) => d.name === n) || null, name);
+const storedGoal = (p, name) => p.evaluate((n) =>
+  window.DayByDayApp.getGoals().find((g) => g.name === n) || null, name);
+// Life-area ids in the task window's chip order.
+const chipAreaIds = (p) => p.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('daybyday_store') || '{}');
+  return (s.categories || []).filter((c) => !c.archived && !c.deleted).map((c) => c.id);
+});
+
+await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async ({ page, check }) => {
+  const url = page.url().split('#')[0];
+
+  // ── Computer ─────────────────────────────────────────
+  console.log('  — computer');
+  check('the dock is the rail: Today, History and + shown, the phone bar not',
+    await page.evaluate(() => ['[data-view-link="today"]', '[data-view-link="history"]', '.dock-add-btn', '#dock-bar']
+      .map((s) => !!document.querySelector(`.sidebar-rail ${s}, ${s}`)?.getClientRects().length)),
+    [true, true, true, false]);
+  check('Today is the view at first, marked in the dock', [await view(page), await current(page)],
+    [{ view: 'today', hash: '', today: true, history: false }, ['today']]);
+
+  await page.click('.sidebar-rail [data-view-link="history"]');
+  check('History: the hash, the page, the dock', [await view(page), await current(page)],
+    [{ view: 'history', hash: '#history', today: false, history: true }, ['history']]);
+  check('…titled, with Day / Week / Month, Day first', await page.evaluate(() => ({
+    title: document.querySelector('#history-view .history-title')?.textContent,
+    tabs: [...document.querySelectorAll('#history-view [role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]),
+  })), { title: 'History', tabs: [['Day', 'true'], ['Week', 'false'], ['Month', 'false']] });
+  await page.click('#history-tab-week');
+  check('a tab switches the panel', await page.evaluate(() => ({
+    selected: document.querySelector('#history-view [aria-selected="true"]')?.textContent,
+    labelledBy: document.querySelector('#history-panel')?.getAttribute('aria-labelledby'),
+    text: document.querySelector('#history-panel')?.textContent.includes('week'),
+  })), { selected: 'Week', labelledBy: 'history-tab-week', text: true });
+  await page.keyboard.press('ArrowRight');
+  check('…and arrow keys move between tabs', await page.evaluate(() => document.activeElement?.id), 'history-tab-month');
+
+  await page.goBack();
+  await page.waitForFunction(() => document.documentElement.dataset.view === 'today');
+  check('Back returns to Today', [await view(page), await current(page)],
+    [{ view: 'today', hash: '', today: true, history: false }, ['today']]);
+  await page.goForward();
+  await page.waitForFunction(() => document.documentElement.dataset.view === 'history');
+  check('…and Forward to History again', (await view(page)).history, true);
+
+  await page.goto(`${url}#history`);
+  await booted(page);
+  check('a #history link opens on History', (await view(page)).view, 'history');
+
+  // ── The + sheet, from History ──
+  // Each choice switches to Today and opens its card's own window; what's
+  // saved there lands in that card.
+  const openSheet = async (choice) => {
+    await page.click('.sidebar-rail .dock-add-btn');
+    await page.waitForSelector('.add-sheet');
+    await page.click(`.add-sheet-item[data-add="${choice}"]`);
+  };
+  await page.click('.sidebar-rail .dock-add-btn');
+  check('+ opens the sheet with six choices', await page.evaluate(() =>
+    [...document.querySelectorAll('.add-sheet-item')].map((b) => b.dataset.add)),
+  ['task', 'done', 'distraction', 'backlog', 'win', 'lesson']);
+  check('…beside the rail, level with the +', await page.evaluate(() => {
+    const s = document.querySelector('.add-sheet').getBoundingClientRect();
+    const b = document.querySelector('.sidebar-rail .dock-add-btn').getBoundingClientRect();
+    return s.left > b.right && s.top <= b.top && s.bottom >= b.bottom;
+  }), true);
+  await page.keyboard.press('Escape');
+  check('Escape closes it, back on the +', await page.evaluate(() =>
+    [!!document.querySelector('.add-sheet'), document.activeElement?.classList.contains('dock-add-btn')]), [false, true]);
+
+  await openSheet('task');
+  check('Task: back on Today, the Top 5 window open', [(await view(page)).view, await windowTitle(page)],
+    ['today', 'Add to Today\'s Top 5']);
+  await page.fill('.quick-add-input', 'Dock task');
+  let chip = await pickSecondArea(page);
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  check('…the task lands in Top 5 with the area chosen',
+    (await storedGoal(page, 'Dock task'))?.category, (await chipAreaIds(page))[chip]);
+
+  await page.click('.sidebar-rail [data-view-link="history"]');
+  await openSheet('done');
+  check('Done: Log completed task', [(await view(page)).view, await windowTitle(page)], ['today', 'Log completed task']);
+  await page.fill('.quick-add-input', 'Dock done');
+  await page.click('.quick-add-modal .quick-add-actions .btn-primary');
+  check('…it lands in Done Today', (await listText(page, '#done-list')).includes('Dock done'), true);
+
+  await openSheet('distraction');
+  check('Distraction: the window for 5 to Avoid, without Repeatable', [await windowTitle(page),
+    !!(await page.$('.quick-add-modal .quick-add-repeat-row'))], ['Add to 5 to Avoid', false]);
+  await page.fill('.quick-add-input', 'Dock distraction');
+  chip = await pickSecondArea(page);
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  check('…it lands in 5 to Avoid with the area chosen',
+    (await storedDistraction(page, 'Dock distraction'))?.category, (await chipAreaIds(page))[chip]);
+
+  await openSheet('backlog');
+  check('Backlog: the backlog window', await windowTitle(page), 'Add to Backlog');
+  await page.fill('.quick-add-input', 'Dock backlog');
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  check('…it lands in the backlog', (await getBacklog(page)).map((b) => b.name).includes('Dock backlog'), true);
+
+  await openSheet('win');
+  check('Win: its own small window', await windowTitle(page), 'A win from today');
+  await page.keyboard.type('Dock win');
+  await page.keyboard.press('Enter');
+  check('…it lands under Wins', (await listText(page, '#successes-list')).includes('Dock win'), true);
+
+  await openSheet('lesson');
+  check('Lesson: its own small window', await windowTitle(page), 'A lesson from today');
+  await page.fill('.quick-add-modal .quick-add-input', 'Dock lesson');
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  check('…it lands under Lessons', (await listText(page, '#failures-list')).includes('Dock lesson'), true);
+
+  // ── Enter in a card's add row asks for the area ──
+  await page.fill('#goal-input', 'Typed task');
+  await page.press('#goal-input', 'Enter');
+  check('Top 5: Enter opens the task window, pre-filled, nothing saved yet',
+    [await windowTitle(page), await page.inputValue('.quick-add-input'), await storedGoal(page, 'Typed task')],
+    ['Add to Today\'s Top 5', 'Typed task', null]);
+  chip = await pickSecondArea(page);
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  check('…and saves with the area chosen, the row cleared',
+    [(await storedGoal(page, 'Typed task'))?.category, await page.inputValue('#goal-input')],
+    [(await chipAreaIds(page))[chip], '']);
+
+  await page.fill('#distraction-input', 'Typed distraction');
+  await page.press('#distraction-input', 'Enter');
+  check('5 to Avoid: Enter opens its window, pre-filled',
+    [await windowTitle(page), await page.inputValue('.quick-add-input'), await storedDistraction(page, 'Typed distraction')],
+    ['Add to 5 to Avoid', 'Typed distraction', null]);
+  await page.click('.quick-add-modal .cat-modal-close');
+  check('…closing it keeps what was typed in the row', await page.inputValue('#distraction-input'), 'Typed distraction');
+
+  await page.fill('#quick-input', 'Typed done');
+  await page.press('#quick-input', 'Enter');
+  check('Done Today: Enter opens Log completed task, pre-filled',
+    [await windowTitle(page), await page.inputValue('.quick-add-input')], ['Log completed task', 'Typed done']);
+  await page.click('.quick-add-modal .cat-modal-close');
+
+  // ── Phone ─────────────────────────────────────────────
+  console.log('  — phone');
+  const context = await newContext(page.context().browser(), { ...devices['iPhone 13'], reducedMotion: 'reduce' });
+  const p = await context.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await markOnboarded(p);
+  await p.goto(url, { waitUntil: 'networkidle' });
+  await booted(p);
+
+  check('the dock is a bar along the bottom: Today, History, Add, Areas; the rail is gone', await p.evaluate(() => ({
+    bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.textContent.trim()),
+    rail: !!document.querySelector('.sidebar-rail')?.getClientRects().length,
+    atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
+  })), { bar: ['Today', 'History', 'Add', 'Areas'], rail: false, atBottom: true });
+  check('…each target at least 44px', await p.evaluate(() =>
+    [...document.querySelectorAll('#dock-bar .dock-bar-btn')].every((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44;
+    })), true);
+  check('…Today marked', await current(p), ['today']);
+
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await settled(p);
+  check('scrolled to the end, the last card and the footer end above the bar', await p.evaluate(() => {
+    const ends = [...document.querySelectorAll('#today-view .card, #main-content > footer')];
+    const last = Math.max(...ends.map((c) => c.getBoundingClientRect().bottom));
+    return last <= document.querySelector('#dock-bar').getBoundingClientRect().top;
+  }), true);
+
+  await p.tap('#dock-bar [data-view-link="history"]');
+  check('History from the bar', [await view(p), await current(p)],
+    [{ view: 'history', hash: '#history', today: false, history: true }, ['history']]);
+
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.waitForSelector('.add-sheet');
+  check('Add opens the sheet from the bottom of the screen', await p.evaluate(() =>
+    Math.round(document.querySelector('.add-sheet').getBoundingClientRect().bottom) === innerHeight), true);
+  check('…still under reduced motion', await p.evaluate(() =>
+    getComputedStyle(document.querySelector('.add-sheet')).animationName), 'none');
+  await p.tap('.add-sheet-item[data-add="lesson"]');
+  await p.waitForSelector('.journal-entry-modal');
+  await p.fill('.journal-entry-modal .quick-add-input', 'Phone lesson');
+  await p.tap('.journal-entry-modal .btn-primary');
+  check('a lesson from the sheet lands on Today', [(await view(p)).view,
+    (await listText(p, '#failures-list')).includes('Phone lesson')], ['today', true]);
+
+  await p.tap('#dock-areas-btn');
+  await p.waitForSelector('#main-content.sidebar-open');
+  check('Areas opens the drawer', await p.evaluate(() =>
+    document.querySelector('#dock-areas-btn').getAttribute('aria-expanded')), 'true');
+  check('…which covers the bar like the rest of the page', await p.evaluate(() => {
+    const r = document.querySelector('#dock-bar').getBoundingClientRect();
+    const hit = document.elementFromPoint(r.right - 10, r.top + r.height / 2);
+    return !!hit && !hit.closest('#dock-bar');
+  }), true);
+  check('no page errors on the phone', errors, []);
+  await context.close();
+});

@@ -2,10 +2,12 @@
 //
 // PORTABLE — no DOM, no browser APIs. Storage is injected.
 //
-// A session left running past midnight belongs to the day it STARTED on, not
-// the one you wake up in. Neither discarding it (hours genuinely worked) nor
-// crediting it to today (hours nobody worked) is honest, so it is retired onto
-// its own day, counted only as far as it is certain.
+// A session belongs to the day it STARTED on, all of it, even the part after
+// midnight (maintainer, 2026-12-10). Normally the app keeps that day open
+// until the session ends (app.js checkForNewDay, state.js loadState), so the
+// session closes through its own wrap-up screen. What's here is for a
+// session that is retired instead (an old snapshot with nothing on screen):
+// filed on its own day, counted only as far as it is certain.
 //
 // An untended clock reads as 14h when the real work was maybe two. The
 // snapshot carries the session's last checkpoint (js/core/checkpoints.js): the
@@ -19,6 +21,7 @@
 
 import { HISTORY_KEY, FOCUS_SNAPSHOT_KEY } from './keys.js';
 import { getTodayString } from './day.js';
+import { genId } from './store.js';
 
 export const OVERNIGHT_CREDIT_HOURS = 1;
 
@@ -33,18 +36,18 @@ export function configureStorage({ get, set, remove }) {
 }
 
 // How much of an unattended session to credit: from its start to its last
-// checkpoint, never past the end of the day it began on. Snapshots without a
+// checkpoint, past midnight too (the whole session is its first day's; before
+// 2026-12-10 it stopped at 23:59:59 and lost the rest). Snapshots without a
 // checkpoint (from before they existed) fall back to the elapsed time, capped
 // at OVERNIGHT_CREDIT_HOURS. Returns 0 when there is nothing to credit, which
 // callers treat as "drop it".
 export function unattendedHours(snap, now = Date.now()) {
   if (!snap || !snap.sessionStartTime || !snap.date) return 0;
-  const endOfDay = new Date(`${snap.date}T23:59:59`).getTime();
   if (snap.lastCheckpoint != null) {
-    const until = Math.min(snap.lastCheckpoint, endOfDay, now);
+    const until = Math.min(snap.lastCheckpoint, now);
     return Math.max(0, Math.round((until - snap.sessionStartTime) / 36000) / 100);
   }
-  const ranMs = Math.max(0, Math.min(endOfDay, now) - snap.sessionStartTime);
+  const ranMs = Math.max(0, now - snap.sessionStartTime);
   return Math.min(OVERNIGHT_CREDIT_HOURS, Math.round(ranMs / 36000) / 100);
 }
 
@@ -53,7 +56,10 @@ export function unattendedHours(snap, now = Date.now()) {
 // drift into recording different shapes for the same situation.
 export function makeUnattendedSession(snap, hours) {
   return {
+    // Ties the session to its entries in the hours record (js/core/ledger.js).
+    id: genId(),
     timestamp: snap.sessionStartTime,
+    startedAt: snap.sessionStartTime,
     goalName: snap.goalName,
     category: snap.category || 'general',
     totalMins: Math.round(hours * 60),
@@ -75,21 +81,22 @@ export function makeUnattendedSession(snap, hours) {
   };
 }
 
-// Add the credited hours to a goal on the given day, capped at 24h. Returns
-// the actual gain, which the caller feeds to category totals (the cap can make
-// it smaller than `hours`).
-export function creditGoalHours(day, goalName, hours) {
+// Credit the hours to the goal of that name on the given day. The adding is
+// the caller's `credit(goal, hours, { day, sessionId })`, which returns the
+// actual gain: app.js passes its hours door (logHours), so the change lands on
+// the goal, its life area and the hours record together, capped at 24h. Core
+// never writes hours itself (scripts/check-hours.mjs).
+function creditGoalHours(day, goalName, hours, credit, sessionId) {
   const goal = (day.goals || []).find(g => g && g.name === goalName);
-  if (!goal) return 0;
-  const before = goal.hours || 0;
-  goal.hours = Math.round(Math.min(24, before + hours) * 100) / 100;
-  return goal.hours - before;
+  if (!goal || !credit) return 0;
+  return credit(goal, hours, { day: day.date, sessionId }) || 0;
 }
 
-// Path 1: the tab was reloaded on a later day and found a stale snapshot.
+// Path 1: a snapshot older than the open day (the open day is normally held
+// for its session, so this is a leftover).
 // Attach the session to its own day in history. Returns the goal-hours gain
-// (0 if nothing was credited) for the caller to add to the category total.
-export function retireStaleFocusSession(snap, { loadHistory }, now = Date.now()) {
+// (0 if nothing was credited); `credit` has already recorded it.
+export function retireStaleFocusSession(snap, { loadHistory, credit }, now = Date.now()) {
   if (!snap || !snap.sessionStartTime || !snap.date) return 0;
   if (snap.date >= getTodayString(new Date(now))) return 0;
   const hours = unattendedHours(snap, now);
@@ -98,31 +105,34 @@ export function retireStaleFocusSession(snap, { loadHistory }, now = Date.now())
   try {
     const h = loadHistory();
     const day = h.find(d => d && d.date === snap.date);
-    // No archived day to attach to (history trimmed past 30 days, or the
-    // rollover never ran) — drop it rather than inventing a day.
+    // No archived day to attach to (the rollover never ran) — drop it rather
+    // than inventing a day.
     if (!day) return 0;
 
-    const gain = creditGoalHours(day, snap.goalName, hours);
+    const session = makeUnattendedSession(snap, hours);
+    const gain = creditGoalHours(day, snap.goalName, hours, credit, session.id);
     day.focusSessions = day.focusSessions || [];
-    day.focusSessions.push(makeUnattendedSession(snap, hours));
+    day.focusSessions.push(session);
     storageSet(HISTORY_KEY, JSON.stringify(h));
     return gain;
   } catch (e) { return 0; }
 }
 
-// Path 2: the tab was open as midnight passed. Write the session straight into
+// Path 2: the day is rolling over with a snapshot but no session on screen
+// (app.js closeFocusSessionForRollover). Write the session straight into
 // `prevDay` — the state object about to be archived — so the hours settle on
-// the day they were worked. Returns the goal-hours gain for category totals.
+// the day they were worked. Returns the goal-hours gain (recorded by `credit`).
 //
 // Reads the snapshot rather than any live session state: the snapshot is the
 // session's serialised truth, kept current on every meaningful change.
-export function retireSessionIntoDay(prevDay, snap, now = Date.now()) {
+export function retireSessionIntoDay(prevDay, snap, { credit }, now = Date.now()) {
   if (!snap || !snap.sessionStartTime || !prevDay || snap.date !== prevDay.date) return 0;
   const hours = unattendedHours(snap, now);
   if (hours <= 0) return 0;
-  const gain = creditGoalHours(prevDay, snap.goalName, hours);
+  const session = makeUnattendedSession(snap, hours);
+  const gain = creditGoalHours(prevDay, snap.goalName, hours, credit, session.id);
   prevDay.focusSessions = prevDay.focusSessions || [];
-  prevDay.focusSessions.push(makeUnattendedSession(snap, hours));
+  prevDay.focusSessions.push(session);
   return gain;
 }
 

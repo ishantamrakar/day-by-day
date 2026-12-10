@@ -14,7 +14,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - Distraction hours count toward the life area's `totalHours`. **Decision:** intended; documented in features.md § Life Areas.
 
 *UX*
-- **Undoing a goal delete doesn't restore its `_carryover` entry.** The delete scrubs one same-named leftover; Cmd+Z brings the goal back but not the leftover. Harmless today (the restored goal is in Top 5, and rescue skips names already there), but the two are no longer symmetric. Found 2026-11.
 
 *Code consistency (not bugs)*
 - `makeEditable` reaches modules two ways: `js/ui/tasks.js` and `js/ui/done-today.js` import it directly, while Backlog and Journal get it through `configure()`. Pick one.
@@ -33,6 +32,12 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 **Fixed (2026-11, defensive):** if Top 5 were full by the time the add-goal modal was confirmed, the task was silently dropped. Not reachable today (the add row hides at five goals and the page behind a modal is inert), but the guard now follows the quick-add modal's rule: the task goes to the backlog, and the Top 5 card gives the same shake as a drop onto a full Top 5. Guarded in `scripts/test-backlog.mjs`.
 
 **Fixed (2026-11):** demoting a goal to the backlog couldn't be undone. Cmd+Z now puts it back in its old Top 5 position, for both the row's Backlog button and a drag onto the backlog card. Also drops a redundant `renderSidebar()` after `render()` on both paths. Guarded in `scripts/test-backlog.mjs`.
+
+**Fixed (2026-12-10):** Escape now closes the time-ring modal (a task's Focus / Add time), as it does every other modal. Found by test-hours.mjs, whose Escape "dismiss" check had passed with the modal still open. Fixing it showed the hours box in that modal ignored Escape and stayed open after Enter: the shared editor (`makeInlineHoursEditor`, js/ui/time-ring.js) now ends an edit exactly once and removes the box itself. Guarded in `scripts/test-hours.mjs`.
+
+**Fixed (2026-12-10):** typing could jump fields in a new window. Each one focused its first field on a short timer, which on a busy device could fire after you'd tapped another field and take focus back: a quick win's hours landed in its name. `focusFirstField` (js/ui/modals.js) only focuses if focus isn't already inside the window. Found as a test-hours.mjs flake seen once on CI and once locally; reproduced by firing the timer mid-typing.
+
+**Fixed (2026-12-10):** undoing a goal delete restores the `_carryover` entry the delete scrubbed, in its place (`takeOneGoalNamed` / `putBack` in js/core/carryover.js). Not reachable by a user yet (leftovers are pending only while the day modal is open, and the page ignores Cmd+Z then), but delete and undo are exact opposites again. Guarded in `scripts/test-day-logic.mjs`.
 
 **Removed (2026-11):** the legacy carryover banner. It wasn't unreachable after all: with the tab open past midnight the new day (and its `_carryover`) is saved at once, and a reload before answering the modal showed the banner instead. Simply deleting it would have left leftovers pending unseen, to be dropped at the next rollover. Per the maintainer's decision, boot now reopens the day-transition modal in that case (`settlePendingCarryover()`), so the modal is the only carryover flow. Guarded in `scripts/test-day-logic.mjs`.
 
@@ -60,17 +65,18 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 
 ## Backlog
 
-- **Phone density pass** (maintainer, 2026-12-07; after the first-run tour ships). Phones have little room, so squeeze
-  white space hard on ≤800px (card padding, gaps, section headers, the struck-through Done Today names that wrap to
-  four lines), and keep the spacious layout for desktop. Make font sizes consistent across the app: the sidebar's text
-  is noticeably smaller than the rest on a phone. Check desktop too. Its own branch: it touches every screen's layout.
-- **Swipe to open the sidebar on phones** (maintainer, 2026-12-08). Today the drawer opens from the round button
-  only. A swipe from the screen edge would be natural on a phone; once it exists, the tour's sidebar step can
-  teach it.
-- **Tour: promoting from the backlog.** Show how to bring a backlog task into Top 5 when there's room (deferred by the
-  maintainer, 2026-12-07). The engine supports it; it needs a free Top 5 slot at that point in the tour.
-- **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first
-  focus session or first backlog promote.
+- **Dark mode** (maintainer, 2026-12-09). Its own project, in steps: (1) DONE 2026-12-10: every colour is a token in three
+  layers (palette → derived → roles, docs/design-system.md § Colour tokens), guarded by `npm run check:colors`;
+  (2) design the dark palette with the maintainer, mock-ups first (dark glass needs its own
+  recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
+  by default; (4) a screenshot check of every screen in both modes. Then, if wanted, a user's own palette: it
+  only needs to set the five palette channels; the derived colours follow.
+- **Icon sprite** (maintainer, 2026-12-10). The ~56 inline SVG icons are pasted per use across 12 files, and the
+  dock's are hand-drawn rather than Phosphor (docs/design-system.md § Icons). Move every icon into one `icons.svg`
+  of named Phosphor `<symbol>`s, used as `<svg><use href="icons.svg#sun"/></svg>` (an `icon(name)` helper in
+  `js/ui/icons.js` for JS-built ones), plus a check that every icon comes from the sprite. Swap the + sheet's emoji
+  for Phosphor icons in the same change. A refactor branch, before/after screenshots.
+
 
 **Near-term**
 - Category hours imbalance in Day Transition Modal — needs more data to be useful, will improve with daily use
@@ -83,10 +89,9 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - Merging tasks (idea, 2026-11): drag one Top 5 task onto another in the same life area to combine them ("A + B", hours added together, undoable). Needs a distinct drop-onto zone so reordering doesn't merge by accident. Deferred until shared session time has been used for a while.
 - Persistent cross-area task groups sharing one time entry (idea, 2026-11). Deliberately not built: it touches rendering, the 5-goal cap, drag, completion, Done Today and carryover, and shared session time already covers splitting time across areas.
 - Task snowball visualization — compounding progress shown as a growing metaphor (fire, sun)
-- Weekly/monthly views from archive history
+- Weekly/monthly views from archive history — under way as the History program (NEXT.md)
 - ~~Export data as JSON~~ — shipped 2026-07 (Settings → Data); CSV still open
 - Streak tracking per life area
-- Dark mode — will live in Settings → Appearance
 - Custom nudge frequency
 
 **Big swings (separate projects)**

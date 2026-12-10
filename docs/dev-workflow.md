@@ -60,7 +60,7 @@ Every page and context the suites create is marked onboarded first (`markOnboard
 
 **Writing a deterministic test** (2026-12, learned the hard way):
 - **Wait for a state**: `booted`, `reloadedBy`, `settled` (no transition or finite animation running, page scroll still) in harness.mjs, or a `waitForFunction` on what the action changes. Not `waitForTimeout`.
-- **App timers go on the fake clock, paused.** `page.clock.install()` alone lets time keep flowing in real time; only `pauseAt()` freezes it, and then `runFor()` moves it. test-backlog.mjs's completion window (350ms) does this; proven by adding a real 1s pause before the press, which must not matter. A paused clock also stops animation frames, so `settled()` can't be used there.
+- **App timers go on the fake clock, paused.** `page.clock.install()` alone lets time keep flowing in real time; only `pauseAt()` freezes it, and then `runFor()` moves it. test-backlog.mjs's completion window does this; proven by adding a real 1s pause before the press, which must not matter. A paused clock also stops animation frames, so `settled()` can't be used there.
 - **Hover, then measure.** Hovering a row reveals its controls and moves things; a position measured before the hover is pressed on the wrong element. Hover (Playwright waits until stable), settle, then measure.
 - **Swipes that aren't about speed end with `holdMs`.** A flick leaves Chromium a fling running: on Linux the next tap only stops it (no click), and a coasting page can carry the next target away from under the finger.
 - **Reproduce CI-only failures in the CI image**: `docker run --rm --cpus=2 -v "$PWD":/src:ro mcr.microsoft.com/playwright:v1.61.0-noble` (copy /src elsewhere, `npm ci`, run). Throttling a Mac never reproduced them.

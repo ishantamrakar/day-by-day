@@ -61,6 +61,20 @@ inward, and ESLint enforces it (no browser globals in core). See
 | [docs/dev-workflow.md](docs/dev-workflow.md) | Branch model (`main`/`develop`/`feature/*`), CI checks, GitHub Pages deploy |
 | [docs/launch-checklist.md](docs/launch-checklist.md) | What must be true before public/social posting — pursuing gate G4 |
 
+## Code comments
+
+Comment often, but only what the code can't say. The comments are what stop a later session (human or AI) from
+"simplifying" something back into a known bug.
+
+- **The why, not the what:** a bug it prevents, a platform quirk, a design call, a trap. Never narrate obvious lines.
+- **Date decisions and point to the rest:** "(maintainer, 2026-12)", "see docs/drag-drop.md". One home per explanation:
+  a file header doesn't retell a doc, it links to it.
+- **No history for its own sake.** Git and CHANGELOG.md keep it. "Don't reintroduce X: it caused Y" stays, in one sentence.
+- **Don't copy values that live in code** ("the 350ms window"): name the constant or where it's set, so a change can't
+  make the comment wrong.
+- **Change a comment in the same change as its code**, or delete it. A stale comment is worse than none.
+- **Tests and checks name the bug they guard** ("Why this exists"), so they aren't deleted as redundant.
+
 ## Philosophy & Tone
 
 The app must feel **calm and encouraging** — never stressful or micromanaging.

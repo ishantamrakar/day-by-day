@@ -21,6 +21,9 @@
   (scripts/check-test-waits.mjs, in `npm run check` and CI's static checks) fails on `waitForTimeout`, or
   `clock.runFor` over 10s, in any test file unless a `fixed wait: <reason>` comment says why. That finishes the
   deterministic-tests plan.
+  Its first CI run caught a flaky drag in test-backlog.mjs: the nudge banner appears on a timer after boot and
+  shifts the page; arriving mid-drag, the press missed the handle. Reproduced on demand (show the banner after
+  measuring), fixed by waiting for the banner first. Other position-measuring tests may share this; none seen yet.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.

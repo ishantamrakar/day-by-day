@@ -27,6 +27,13 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.11.0',
+    date: '2026-12-10',
+    items: [
+      { kind: 'new', text: 'History → Day: look back at any day. Your focus sessions on a timeline, what got done, and the hours each life area got.' },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-10',
     items: [

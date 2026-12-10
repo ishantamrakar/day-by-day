@@ -7441,11 +7441,238 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text-muted);
 }
 
+/* ── History → Day (js/ui/history/day.js) ──
+   A day read back: ‹ date ›, its hours by area, a timeline of its focus
+   sessions, and the lists. Area colours are content (the user's), set per
+   element as --cat-color; everything else comes from tokens. */
+.history-panel:has(.history-day) { padding: 28px 32px 32px; }
+
+.history-day-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.history-day-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.history-day-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.history-day-today {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--primary);
+  padding: 2px 10px;
+  border-radius: 20px;
+  background: rgba(var(--primary-rgb), 0.08);
+}
+
+.history-day-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--glass-rgb), 0.8);
+  background: rgba(var(--glass-rgb), 0.6);
+  color: var(--primary);
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(var(--glass-rgb), 0.9), 0 1px 3px rgba(var(--shadow-rgb), 0.06), 0 4px 10px rgba(var(--shadow-rgb), 0.04);
+  transition: background var(--transition), color var(--transition);
+}
+.history-day-step:hover:not(:disabled) { background: var(--surface-solid); }
+.history-day-step:disabled { color: rgba(var(--text-rgb), 0.25); cursor: default; box-shadow: none; }
+.history-day-step:focus-visible,
+.history-day-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.history-day-pick {
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  background: rgba(var(--glass-rgb), 0.6);
+}
+
+.history-day-quiet {
+  text-align: center;
+  padding: 32px 0 16px;
+}
+.history-day-quiet-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.history-day-quiet-text {
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+}
+
+.history-day-summary { margin-bottom: 24px; }
+.history-day-total {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+}
+.history-day-drift {
+  margin-top: 2px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.history-day-areas {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.history-day-area {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: var(--fs-small);
+  color: var(--text);
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 10%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--cat-color, var(--primary)) 25%, var(--surface-solid));
+}
+.history-day-area-hours { font-weight: 600; color: var(--text-muted); }
+
+.history-day-section { margin-top: 24px; }
+.history-day-section-title {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.history-day-none {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* The timeline: hour lines with a label column, sessions placed absolutely
+   (top and height from js, one hour = HOUR_PX in day.js). */
+.history-timeline {
+  position: relative;
+  margin-left: 64px;
+}
+.history-timeline-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid rgba(var(--ink-rgb), 0.06);
+}
+.history-timeline-hour-label {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: -0.7em;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+/* A long empty gap between stretches, folded into one quiet line. */
+.history-timeline-fold {
+  margin: 14px 0 14px 64px;
+  padding: 6px 12px;
+  border-top: 1px dashed rgba(var(--ink-rgb), 0.12);
+  border-bottom: 1px dashed rgba(var(--ink-rgb), 0.12);
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  text-align: center;
+}
+.history-session {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 12px;
+  overflow: hidden;
+  line-height: 1.25; /* name + times fit a 45-minute block */
+  border-radius: 8px;
+  border-left: 4px solid var(--cat-color, var(--primary));
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 14%, var(--surface-solid));
+  box-shadow: inset 0 1px 0 rgba(var(--glass-rgb), 0.8), 0 1px 3px rgba(var(--shadow-rgb), 0.06), 0 4px 10px rgba(var(--shadow-rgb), 0.04);
+}
+/* Placed from its end and length (recorded before start times were kept):
+   a dashed outline says it's a reconstruction, not a measurement. */
+.history-session.approximate {
+  border: 1px dashed color-mix(in srgb, var(--cat-color, var(--primary)) 60%, var(--surface-solid));
+  border-left: 4px dashed var(--cat-color, var(--primary));
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 7%, var(--surface-solid));
+}
+.history-session-name {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-session-meta,
+.history-session-note {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-session-note { font-style: italic; }
+
+.history-day-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.history-day-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.55);
+  border-left: 3px solid var(--cat-color, var(--primary));
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+.history-day-item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
+.history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
+.history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }
+.history-day-text {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.55);
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+
 @media (max-width: 800px) {
   .history-view { margin: 0 0 16px; }
   .history-tabs { display: flex; }
   .history-tab { flex: 1; min-width: 0; min-height: 40px; }
   .history-panel { padding: 36px 20px; }
+  .history-panel:has(.history-day) { padding: 20px 16px 24px; }
+  .history-day-heading { flex-basis: calc(100% - 92px); }
+  .history-day-pick { width: 100%; }
+  .history-timeline { margin-left: 56px; }
+  .history-timeline-fold { margin-left: 56px; }
+  .history-session { left: 2px; right: 0; }
 }
 
 /* ============================================================

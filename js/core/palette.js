@@ -4,6 +4,15 @@
 // the derivation unchanged; only the picker widget (js/ui/modals.js) is
 // rebuilt.
 
+// Life-area colours are DATA, not theme: stored with each area, converted to
+// rgb channels (hexToRgb) and painted as the area's tint, so they stay plain
+// hex and identical in every theme. They're the only colour literals allowed
+// in JS (npm run check:colors); everything else uses the CSS variables in
+// style.css :root (docs/design-system.md § Colour tokens).
+export const DEFAULT_AREA_COLOR = '#2D6A4F'; // a task with no area
+export const NEW_AREA_COLOR = '#40916c';     // the picker's starting colour
+export const ULTRA_FOCUS_COLOR = '#D9A441';  // warm gold: ultra focus's tint
+
 export const EMOJI_COLORS = {
   // Default category emojis
   '💪': '#3a86ff', '💼': '#2D6A4F', '❤️': '#e63946', '🧹': '#f4a261', '⚡': '#8d99ae',

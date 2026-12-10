@@ -18,6 +18,7 @@
 // rules for a snapshot found on a later day live in js/core/sessions.js.
 
 import { formatHours, hexToRgb } from '../core/format.js';
+import { DEFAULT_AREA_COLOR, ULTRA_FOCUS_COLOR } from '../core/palette.js';
 import { fitToVisibleViewport } from './keyboard-fit.js';
 import { setUpFocusBoxes } from './focus-boxes.js';
 import * as Sessions from '../core/sessions.js';
@@ -84,7 +85,6 @@ export function clearActiveOverlay() { activeFocusOverlay = null; }
 // checkpoint may wait before it's saved to the crash snapshot.
 const FOCUS_IDLE_CHECK_MS = 30 * 1000;
 const CHECKPOINT_PERSIST_MS = 10 * 1000;
-const ULTRA_FOCUS_COLOR = '#D9A441'; // warm gold — ultra focus accent
 
 // "11:42 AM" — how checkpoints and session times are shown.
 const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -94,7 +94,7 @@ export function openFocusModal(goal, index) {
   if (activeFocusOverlay) activeFocusOverlay.remove();
 
   const cat = ctx.getCategoryById(goal.category || 'general');
-  const catColor = cat ? cat.color : '#2D6A4F';
+  const catColor = cat ? cat.color : DEFAULT_AREA_COLOR;
   const catEmoji = cat ? cat.emoji : '⚡';
 
   const overlay = document.createElement('div');
@@ -1086,7 +1086,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       timeBreakdown.textContent = totalMins > 0
         ? `${focused}m focused · ${distracted}m distracted`
         : 'Set time via the hours pill after closing';
-      slider.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) 0%, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) ${pct}%, rgba(255,255,255,0.12) ${pct}%)`;
+      slider.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) 0%, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) ${pct}%, rgba(var(--on-night-rgb),0.12) ${pct}%)`;
       // Show distraction capture if ≥50% distracted
       distractionCapture.classList.toggle('hidden', pct > 50);
       if (sharePcts.length) renderShareAmounts();
@@ -1141,7 +1141,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       shareRows.querySelectorAll('.focus-share-row').forEach((row, i) => {
         const range = row.querySelector('.focus-pct-slider');
         range.value = String(sharePcts[i]);
-        range.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) 0%, rgba(var(--focus-cat-color-rgb,64,145,108),0.8) ${sharePcts[i]}%, rgba(255,255,255,0.12) ${sharePcts[i]}%)`;
+        range.style.background = `linear-gradient(to right, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) 0%, rgba(var(--focus-cat-color-rgb, var(--accent-rgb)),0.8) ${sharePcts[i]}%, rgba(var(--on-night-rgb),0.12) ${sharePcts[i]}%)`;
         row.querySelector('.focus-share-amount').textContent = `${sharePcts[i]}% · ${formatHours(hours[i], '0m')}`;
       });
     }
@@ -1409,7 +1409,7 @@ export function checkForCrashedFocusSession() {
   }
 
   const catObj = ctx.getCategoryById(snap.category || 'general');
-  const catColor = (catObj && catObj.color) || '#2D6A4F';
+  const catColor = (catObj && catObj.color) || DEFAULT_AREA_COLOR;
   const catEmoji = (catObj && catObj.emoji) || '⚡';
   const goalIdx = ctx.state.goals.findIndex(g => g.name === snap.goalName);
   // Goal may have been completed/deleted since — a stub still lets the

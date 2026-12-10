@@ -69,7 +69,7 @@ jobs:
       # Quick source checks (no browser): state/config wiring and the type
       # scale. These used to run only locally, via npm run check.
       - name: Static checks
-        run: npm run check:state-sync && npm run check:configure-tdz && npm run check:type-scale && npm run check:releases && npm run check:test-waits
+        run: npm run check:state-sync && npm run check:configure-tdz && npm run check:type-scale && npm run check:colors && npm run check:releases && npm run check:test-waits
 
       - name: Validate HTML
         run: npm run validate:html

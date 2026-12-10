@@ -23,10 +23,14 @@
   go into 0.10.0's notes, already at 6 lines: merge, don't add.
 - **Merged: `fix/small-fixes` (#43):** Escape closes the time window; the shared hours editor ends an edit once;
   undoing a goal delete restores its leftover; a late first-field focus no longer steals typing (the hours flake).
-- **`feature/tour-hints` (2026-12-10, uncommitted):** one-off tips (`js/ui/hints.js`) on the two screens the tour
-  can't open: a running focus session, and its wrap-up's focus slider. Once each (`daybyday_hints_seen`), never in
-  the tour's sandbox, never two at once, not on a crash-resumed session. `runSteps(…, { hint: true })` drops Skip tour
-  and the progress bar. New suite test-hints.mjs (port 8322); every other suite marks the tips seen (harness).
+- **Merged: `feature/tour-hints` (#44):** one-off tips on a first focus session and its wrap-up (`js/ui/hints.js`).
+- **`feature/color-variables` (2026-12-10, uncommitted): dark mode step 1.** Every colour is a token in style.css
+  `:root`, in three layers: palette (5 brand channels; a user palette sets only these) → derived (`color-mix`, with an
+  `@supports not` fallback of the old values) → roles (what a dark theme re-points: glass, ink, shadow, on-color,
+  scrim, night…). Life-area colours are data, not theme (`js/core/palette.js`). JS styling uses the same variables.
+  Guard: `npm run check:colors` (also CI Static checks), mutation-checked. Near-duplicates were merged (4 scrims → 1,
+  5 reds → danger/danger-deep, greys, ambers), so 56 declarations moved slightly: max 23/255 on hover-only reds and
+  amber badge text; every captured screen within 7/255 of before. `color-mix` fallback path not browser-tested.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -43,18 +47,18 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/tour-hints`, PR into develop.**
-2. **Dark mode step 1:** every colour into named variables, no visible change (screenshot-compared), plus a guard
-   against new raw colours (roadmap.md § Backlog).
-3. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
-4. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Commit `feature/color-variables`, PR into develop.**
+2. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
+3. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+4. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
 - Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
 - Phone screenshot scripts live in `test-results/` (gitignored).
+- Settings has no Escape-to-close (its × works). Other modals close on Escape; worth matching (docs/design-system.md § Modals).
+- Dark mode step 2 (design the dark palette, mock-ups first) waits until after the weekly view and 0.10.0.
 - Lesson from test-touch: in emulated-phone tests, use `p.tap()` only where the tap itself is under test; it scrolls
   the target into view first. Open things by direct click when the check is about something else.
 - `test-tabs.mjs` "inactive tab never overwrites the store" is a weak check (no timer saves within its 1.5s wait); the

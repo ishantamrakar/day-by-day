@@ -6,25 +6,58 @@ Do not use Claude's default purples/ambers. Every color must come from this pale
 
 ## Colors
 
-| Role | Value |
-|------|-------|
-| Primary (green) | `#2D6A4F` |
-| Accent (mint) | `#40916C` |
-| Secondary (orange) | `#FF9F1C` — quick wins only |
-| Background | `#EEF2EE` |
-| Surface (card) | `rgba(255,255,255,0.72)` + `backdrop-filter: blur(20px) saturate(1.6)` |
-| Surface (solid) | `#FFFFFF` — inputs, inline edit fields |
-| Text | `#1B4332` |
-| Text muted | `#6C757D` |
+Every colour comes from a variable in `style.css` `:root`, never a raw value (2026-12-10). That is what lets a theme
+(dark mode) or a user's own palette change the whole app in one place.
 
-**Semantic ring/section tokens** (same token used on ring, row bg, badge, button):
+### Colour tokens: three layers
 
-| Token | Value | Used for |
-|-------|-------|----------|
-| `--ring-distraction` | `#F4A0A0` | Distractions ring + row badges |
-| `--ring-distraction-light` | `#fef2f2` | Distraction row backgrounds |
-| `--ring-quick` | `#FF9F1C` | Quick wins ring + hours badge |
-| `--ring-quick-light` | `#fff5e6` | Quick wins badge background |
+1. **Palette:** the brand colours, as rgb channels with a solid twin built from them: `--primary` `#2D6A4F` (green),
+   `--accent` `#40916C` (mint), `--secondary` `#FF9F1C` (orange, quick wins only), `--action` `#4A8C6E` (filled
+   buttons), `--danger` `#C9504C`. A user palette changes only these.
+2. **Derived:** worked out from the palette with `color-mix`, so a new palette brings its own pale tints and hovers:
+   `--primary-light`, `--accent-light`, `--secondary-light`, `--action-hover`, `--secondary-deep` (amber text, the orange
+   button) and its `-hover` / `-lift`, `--distraction-hover`. Browsers without `color-mix` get the old fixed values
+   from the `@supports not` block right after `:root`.
+3. **Roles:** what a colour is for. A theme re-points these.
+
+| Role | Light value | For |
+|------|-------------|-----|
+| `--bg` | `#EEF2EE` | Page background, green-tinted for glass contrast |
+| `--surface` | glass at 0.72 + `backdrop-filter: blur(20px) saturate(1.6)` | Cards |
+| `--surface-solid` | `#FFFFFF` | Inputs, inline edit fields |
+| `--glass-rgb` | white | Frosted panels, sheens, inset highlights |
+| `--ink-rgb` | black | Dark washes on light surfaces: hovers, dividers |
+| `--shadow-rgb` | black | Drop shadows |
+| `--text` / `--text-muted` | `#1B4332` / `#6C757D` | Text |
+| `--on-color` | white | Text and icons on a filled colour |
+| `--grey-*-rgb`, `--placeholder` | greys | Quiet buttons, tracks, placeholders |
+| `--scrim-rgb` | `20, 30, 25` | The dimmed page behind a modal |
+| `--night`, `--night-deep-rgb` | `#1E2420`, `15, 22, 18` | Focus mode and the undo toast: dark in every theme |
+| `--on-night-rgb`, `--night-shade-rgb` | white, black | Text, lines, glass and shadows on a night surface |
+| `--accent-on-dark` | `#9FD8B8` | Mint on a night surface |
+| `--success`, `--tile-*`, `--note-*-text`, `--peach-rgb` | | The done bar, icon tiles, warning-note text, the tour welcome's glow |
+
+**Semantic ring tokens** (same token on ring, row background, badge, button): `--ring-distraction` `#F4A0A0` and
+`--ring-distraction-light` (distractions), `--ring-quick` / `--ring-quick-light` (quick wins: the secondary colour).
+
+**Content, not theme:** life-area colours are data. Users pick them, they're stored with each area, and they stay the
+same in every theme: `js/core/palette.js` (with `DEFAULT_AREA_COLOR`, `ULTRA_FOCUS_COLOR`) and `--swatch-rainbow`.
+
+**Writing a colour:**
+- A solid colour is `var(--x)`.
+- A translucent one is `rgba(var(--x-rgb), 0.5)`: the alpha says how see-through, and that reads the same in any theme.
+- A translucent derived colour is `color-mix(in srgb, var(--x) 30%, transparent)`.
+- Pick by role, not by look. White text on a green button is `--on-color`, not `--glass-rgb`, even though both are
+  white today. Dark mode will tell them apart.
+- JavaScript uses the same variables (`'var(--text)'`, `rgba(var(--primary-rgb),0.25)`).
+
+**Enforced:** `npm run check:colors` (`scripts/check-colors.mjs`, also in CI) fails on:
+- a raw colour in `style.css` outside a `:root` rule;
+- a hex or `rgb()` value in a JS string outside the life-area data files;
+- any colour in `index.html`;
+- a `var()` with no fallback naming a variable defined nowhere.
+
+A theme block like `:root[data-theme="dark"]` counts as `:root`.
 
 ## Depth & Glass System
 
@@ -129,8 +162,7 @@ maintainer, not a new raw size.
 - **Shadows:** always 2–3 layers + `inset 0 1px 0` highlight. Never a single flat shadow.
 - **Icons:** Phosphor inline SVGs. No emojis in UI chrome. Drag handles use `DotsSixVertical`.
 - **No Apple SDK** — glass is pure CSS (`backdrop-filter` + gradient sheen). No external libs.
-- All new semantic colors → CSS custom property in `:root` first.
-- Derived colors use `rgba()` of the base hex, never new hex values.
+- **Colours:** from a token (§ Colour tokens), never a raw value. A new colour is a new role in `:root` first.
 
 ## Touch
 

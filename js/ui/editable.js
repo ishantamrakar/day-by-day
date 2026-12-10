@@ -48,5 +48,5 @@ export function updateSliderFill(slider) {
   // backgroundImage, not the background shorthand: the shorthand would also
   // reset background-clip, which the touch-sized slider relies on to keep its
   // drawn track thin (style.css § PHONE & TOUCH).
-  slider.style.backgroundImage = `linear-gradient(to right, #2D6A4F 0%, #40916C ${pct}%, rgba(45,106,79,0.1) ${pct}%)`;
+  slider.style.backgroundImage = `linear-gradient(to right, var(--primary) 0%, var(--accent) ${pct}%, rgba(var(--primary-rgb),0.1) ${pct}%)`;
 }

@@ -65,6 +65,7 @@ that section header and is headed for the named file.
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
 | Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
+| A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |
 | Checkpoints: when to ask "Still working?", when Ultra turns on, trimming, confirmed time | ✅ `js/core/checkpoints.js` |
 | Done Today card (completed Top 5, quick wins) | ✅ `js/ui/done-today.js` |

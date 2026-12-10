@@ -56,7 +56,7 @@ No build. Pure static checks — see `.github/workflows/ci.yml`.
 | `npm run lint` | ESLint (`eslint.config.js`) — errors only: undefined vars, dupe keys, unreachable code. Intentionally permissive. |
 | `npm run validate:html` | `html-validate` on `index.html`. |
 | `npm run test:smoke` | Serves the app, loads it headless, asserts no console errors and that `window.DayByDayApp` exists (`scripts/smoke-test.mjs`). |
-| `npm run check:state-sync` · `check:configure-tdz` · `check:type-scale` · `check:test-waits` | Source checks, no browser: state wiring, a boot-order hazard in `app.js`, the type scale (no raw `font-size` below 1.3rem; see [design-system.md](design-system.md) § Type scale), and no fixed waits in the tests (`waitForTimeout`, or `clock.runFor` over 10s, unless a `fixed wait: <reason>` comment says why; added 2026-12-10). CI runs them as "Static checks" (added 2026-12-08; before that they ran only locally). |
+| `npm run check:state-sync` · `check:configure-tdz` · `check:type-scale` · `check:colors` · `check:test-waits` | Source checks, no browser: state wiring, a boot-order hazard in `app.js`, the type scale (no raw `font-size` below 1.3rem; see [design-system.md](design-system.md) § Type scale), colour tokens (no raw colour outside `:root`; § Colour tokens, added 2026-12-10), and no fixed waits in the tests (`waitForTimeout`, or `clock.runFor` over 10s, unless a `fixed wait: <reason>` comment says why; added 2026-12-10). CI runs them as "Static checks" (added 2026-12-08; before that they ran only locally). |
 | `npm run check` | Lint, the source checks, HTML validation, the smoke test, then all regression suites. |
 | `npm run test:regression` | The data-integrity suites below (`scripts/run-regression.mjs`). |
 

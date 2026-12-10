@@ -53,7 +53,7 @@ function startCardDrag(e, card) {
     pointer-events: none;
     z-index: 9999;
     transform: scale(1.02) rotate(1deg);
-    box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+    box-shadow: 0 20px 60px rgba(var(--shadow-rgb), 0.18);
     transition: transform 0.1s ease;
     border-radius: 16px;
   `;
@@ -295,15 +295,15 @@ function onTaskDragMove(e) {
         'display:flex',
         'align-items:center',
         'gap:8px',
-        'background:#ffffff',
-        'border:1.5px solid rgba(45,106,79,0.25)',
+        'background:var(--surface-solid)',
+        'border:1.5px solid rgba(var(--primary-rgb),0.25)',
         'border-radius:12px',
         'padding:10px 16px',
-        'box-shadow:0 8px 24px rgba(0,0,0,0.18)',
+        'box-shadow:0 8px 24px rgba(var(--shadow-rgb),0.18)',
         'font-family:var(--font,system-ui)',
         'font-size:var(--fs-small)',
         'font-weight:600',
-        'color:#1B4332',
+        'color:var(--text)',
         'max-width:260px',
         'white-space:nowrap',
         'will-change:transform',

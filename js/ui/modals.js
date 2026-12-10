@@ -14,7 +14,7 @@
 
 import { formatHours, hexToRgb } from '../core/format.js';
 import { makeTimeAddRing } from './time-ring.js';
-import { COLOR_SWATCHES, emojiToColor } from '../core/palette.js';
+import { COLOR_SWATCHES, NEW_AREA_COLOR, emojiToColor } from '../core/palette.js';
 
 // Appends a rainbow "custom color" button to a container.
 // Clicking opens a small positioned popover with a visible <input type="color">,
@@ -31,7 +31,7 @@ export function appendColorPickerSwatch(container, currentColor, onPick, extraCl
     // Remove any existing custom picker popover
     document.querySelectorAll('.custom-color-pop').forEach(p => p.remove());
 
-    let pendingColor = currentColor || '#40916c';
+    let pendingColor = currentColor || NEW_AREA_COLOR;
 
     const pop = document.createElement('div');
     pop.className = 'custom-color-pop';
@@ -404,7 +404,7 @@ export function openQuickAddModal(cat) {
       if (dest === 'top5') {
         // Let user know it went to backlog
         subtitle.textContent = 'Top 5 is full — added to Backlog instead';
-        subtitle.style.color = '#c87d20';
+        subtitle.style.color = 'var(--secondary-deep)';
         setTimeout(closeQuickAdd, 1200);
         return;
       }
@@ -624,7 +624,7 @@ export function openNewCategoryModal(onSelect) {
 
   function confirmCreate() {
     const name = nameInput.value.trim();
-    if (!name) { nameInput.focus({ preventScroll: true }); nameInput.style.borderColor = '#e63946'; return; }
+    if (!name) { nameInput.focus({ preventScroll: true }); nameInput.style.borderColor = 'var(--danger)'; return; }
     const id = 'custom_' + Date.now();
     const emoji = emojiDisplay.textContent.trim() || DEFAULT_EMOJI;
     const newCat = { id, name, emoji, color: selectedColor, totalHours: 0, vision: visionInput.value.trim() };
@@ -977,8 +977,8 @@ export function openLogDoneModal() {
   const badge = document.createElement('div');
   badge.className = 'quick-add-cat-badge';
   badge.textContent = '✅';
-  badge.style.background = 'rgba(64,145,108,0.15)';
-  badge.style.border = '1.5px solid rgba(64,145,108,0.35)';
+  badge.style.background = 'rgba(var(--accent-rgb),0.15)';
+  badge.style.border = '1.5px solid rgba(var(--accent-rgb),0.35)';
   const titleBlock = document.createElement('div');
   titleBlock.innerHTML = '<div class="quick-add-title">Log completed task</div><div class="quick-add-subtitle">Something you already finished today</div>';
   const closeBtn = document.createElement('button');

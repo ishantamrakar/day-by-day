@@ -13,7 +13,7 @@
 // accessor and is used freely — it is only whole-object replacement that has
 // to go through setState/setBacklog.
 
-import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, HISTORY_KEY } from './keys.js';
+import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, HISTORY_KEY, FOCUS_SNAPSHOT_KEY } from './keys.js';
 import { getTodayString, getDefaultState, isNewDay } from './day.js';
 
 // --- Injected persistence ------------------------------------------------
@@ -99,6 +99,12 @@ export function loadState(archiveDay) {
       // Not a new day: today, or a stored day LATER than today because the
       // clock went back. Either way the stored day stays open (see isNewDay).
       if (!isNewDay(p.date, getTodayString())) return { state: p, prevDay: null };
+      // A focus session still open from that day holds it open: a session
+      // counts on the day it began (maintainer, 2026-12-10). The crash prompt
+      // offers to resume or wrap it up, and the day rolls over once it ends
+      // (app.js checkForNewDay). Rolling over first would strand its hours:
+      // the new day has no tasks until the day-start modal is answered.
+      if (focusSessionHoldsDay(p.date)) return { state: p, prevDay: null };
 
       // A new day: archive what just ended and carry the unfinished forward.
       if (archiveDay) archiveDay(p);
@@ -106,6 +112,15 @@ export function loadState(archiveDay) {
     }
   } catch (e) { /* corrupt JSON: start today clean rather than blocking boot */ }
   return { state: getDefaultState(), prevDay: null };
+}
+
+// True when the saved focus-session snapshot (js/core/sessions.js) belongs to
+// `date`: that session is still open, so its day is too.
+export function focusSessionHoldsDay(date) {
+  try {
+    const snap = JSON.parse(storageGet(FOCUS_SNAPSHOT_KEY) || 'null');
+    return !!(snap && snap.sessionStartTime && snap.date === date);
+  } catch (e) { return false; }
 }
 
 // The day that follows `prev`: blank, plus its unfinished work as _carryover.
@@ -156,18 +171,20 @@ export function archiveDay(ds) {
   try {
     const h = loadHistory();
     if (!h.find(d => d.date === ds.date)) {
-      // focusSessions is archived too: a session retired at rollover (see
-      // closeFocusSessionForRollover) lands on the outgoing day and would
-      // otherwise be dropped here the moment it was recorded.
+      // The whole day, kept for good: History shows any past day (docs/
+      // features.md § History). Until 2026-12-10 only the last 30 days were
+      // kept and "Done Today" was left out, so older days lost their
+      // sessions, notes and wins for good. Don't reintroduce a trim: move old
+      // days to bigger storage instead if size ever matters.
       h.push({
         date: ds.date,
         goals: ds.goals || [],
+        quickDone: ds.quickDone || [],
         distractions: ds.distractions || [],
         successes: ds.successes || [],
         failures: ds.failures || [],
         focusSessions: ds.focusSessions || [],
       });
-      while (h.length > 30) h.shift();
       storageSet(HISTORY_KEY, JSON.stringify(h));
     }
   } catch (e) { /* history is a convenience, never worth failing a save over */ }

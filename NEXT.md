@@ -24,13 +24,18 @@
 - **Merged: `fix/small-fixes` (#43):** Escape closes the time window; the shared hours editor ends an edit once;
   undoing a goal delete restores its leftover; a late first-field focus no longer steals typing (the hours flake).
 - **Merged: `feature/tour-hints` (#44):** one-off tips on a first focus session and its wrap-up (`js/ui/hints.js`).
-- **`feature/color-variables` (2026-12-10, uncommitted): dark mode step 1.** Every colour is a token in style.css
-  `:root`, in three layers: palette (5 brand channels; a user palette sets only these) → derived (`color-mix`, with an
-  `@supports not` fallback of the old values) → roles (what a dark theme re-points: glass, ink, shadow, on-color,
-  scrim, night…). Life-area colours are data, not theme (`js/core/palette.js`). JS styling uses the same variables.
-  Guard: `npm run check:colors` (also CI Static checks), mutation-checked. Near-duplicates were merged (4 scrims → 1,
-  5 reds → danger/danger-deep, greys, ambers), so 56 declarations moved slightly: max 23/255 on hover-only reds and
-  amber badge text; every captured screen within 7/255 of before. `color-mix` fallback path not browser-tested.
+- **Merged: `feature/color-variables`:** every colour is a token (palette → derived → roles), `npm run check:colors`.
+- **History program agreed 2026-12-10** (replaces "weekly view"), plan in
+  `~/.claude/plans/memoized-soaring-rain-of-afb28d31-4129-4832-831f-1d96f6ed6bfb.md`, one branch each: H1 midnight fix
+  → H2 hours record (`daybyday_ledger`, one `logHours` door, reconcile in every suite, `check:hours`) → H3 dock
+  (left rail on desktop, bottom bar on phones, one "+" sheet; desktop keeps card add rows, Enter opens the category
+  picker) → H4 day timeline (needs-review items, tucked-away corrections) → H5 week + History overview card on Today
+  → H6 month → H7 power hours / streaks. Decisions: hours added by hand stay one tap but labelled by source; today's
+  hours editable, past days locked; distraction hours count toward areas, consistently.
+- **`fix/midnight-session` (H1, 2026-12-10, uncommitted):** a focus session counts on the day it began, all of it.
+  The day stays open while a session (or its crash prompt) is on screen; it rolls over when the session ends. The
+  wrap-up and the next-morning prompt say which day it counts on. Archive keeps every day (no 30-day trim) and Done
+  Today; sessions get `startedAt`. New suite test-midnight-session.mjs (8323); test-checkpoints case G rewritten.
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
   main itself); deploy gate runs `check` once (`check:all` ran regression twice, removed); suites start longest first.
   No suite was cut: each guards a bug that shipped, and they run in parallel, so cutting saves almost no time.
@@ -47,9 +52,9 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/color-variables`, PR into develop.**
-2. **Weekly view:** the last 7 days from history: hours per life area, tasks done.
-3. **Then release 0.10.0** when the maintainer says: set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+1. **Commit `fix/midnight-session`, PR into develop.**
+2. **Release 0.10.0** (recommended right after H1, maintainer's call): set the notes' date, add the CHANGELOG date, tag `v0.10.0`.
+3. **H2 `feature/hours-record`**, then H3–H7 (see the History program above).
 4. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

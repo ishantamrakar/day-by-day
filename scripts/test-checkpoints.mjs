@@ -42,8 +42,10 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   const nextMorning = new Date('2026-03-11T08:00:00').getTime();
   check('left running overnight: counted up to the last checkpoint, uncapped',
     unattendedHours({ date: day, sessionStartTime: t('20', '00'), lastCheckpoint: t('22', '30') }, nextMorning), 2.5);
-  check('…never past the end of its own day',
-    unattendedHours({ date: day, sessionStartTime: t('23', '00'), lastCheckpoint: nextMorning }, nextMorning), 1);
+  // The whole session is its first day's (2026-12-10): until then the count
+  // stopped at 23:59:59 and the rest was lost.
+  check('…past midnight too, up to the last activity',
+    unattendedHours({ date: day, sessionStartTime: t('23', '00'), lastCheckpoint: nextMorning }, nextMorning), 9);
   check('a snapshot from before checkpoints keeps the old 1-hour estimate',
     unattendedHours({ date: day, sessionStartTime: t('20', '00') }, nextMorning), 1);
   const rec = makeUnattendedSession({ date: day, goalName: 'Essay', sessionStartTime: t('20', '00'), lastCheckpoint: t('22', '30') }, 2.5);
@@ -221,7 +223,10 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
   await page.clock.runFor(1000);
   check('resuming after more than an hour away asks right away', await asking(), true);
 
-  // G. Left running overnight, reloaded next morning: counted to the last checkpoint.
+  // G. Left running overnight, reloaded next morning. The session counts on
+  // the day it began, so that day is held open for it: the usual prompt, not
+  // a silent close. Wrapped up, it's counted to the last checkpoint, and only
+  // then does the new day start.
   const yesterday = await pageDate(-1);
   const y = (hh, mm) => new Date(`${yesterday}T${hh}:${mm}:00`).getTime();
   const careerBefore = 10;
@@ -231,13 +236,31 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
     snap: { date: yesterday, goalName: 'Night essay', category: 'career', sessionStartTime: y('20', '00'),
       lastCheckpoint: y('22', '30'), savedAt: y('22', '30'), sessionNotes: [] },
   });
+  const openDay = () => page.evaluate(() => window.DayByDayApp.getState().date);
+  check('overnight: the session\'s day is held open, no day-start modal', [await openDay(), await page.evaluate(() =>
+    !!document.querySelector('.day-modal'))], [yesterday, false]);
+  check('…and the prompt says it\'s last night\'s, counted on its own day', await page.evaluate(() => [
+    document.querySelector('.focus-restore-overlay .focus-idle-title').textContent,
+    document.querySelector('.focus-restore-overlay .focus-idle-away').textContent.includes('the day it began'),
+  ]), ['Your session from last night is still open', true]);
+  await clickByText('.focus-restore-overlay .focus-idle-btn', 'Wrap it up');
+  await page.waitForSelector('.focus-pct-slider');
+  check('the wrap-up says which day it counts on', await page.evaluate(() =>
+    !!document.querySelector('.focus-day-note')), true);
+  await page.evaluate(() => {
+    const s = document.querySelector('.focus-pct-slider');
+    s.value = '100';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.click('.focus-exit-actions .focus-entry-start');
+  await page.waitForSelector('.day-modal');
   const night = await page.evaluate((d) => {
     const h = JSON.parse(localStorage.getItem('daybyday_history') || '[]').find((x) => x.date === d);
     const g = h && h.goals.find((x) => x.name === 'Night essay');
     const s = h && (h.focusSessions || [])[0];
-    return { hours: g && g.hours, unattended: s && s.unattended, confirmedMins: s && s.confirmedMins };
+    return { hours: g && g.hours, focusMins: s && s.focusMins, startedAt: s && s.startedAt };
   }, yesterday);
-  check('overnight: the 2h 30m up to the last checkpoint go to that day, not a flat hour',
-    night, { hours: 2.5, unattended: true, confirmedMins: 150 });
+  check('saved: the new day starts, and the 2h 30m up to the last checkpoint go to the night before',
+    [await openDay() === yesterday, night], [false, { hours: 2.5, focusMins: 150, startedAt: y('20', '00') }]);
   check('…and to the life area\'s total', Math.round((await getCategoryHours(page, 'career') - careerBefore) * 100) / 100, 2.5);
 });

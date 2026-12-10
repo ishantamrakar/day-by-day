@@ -30,7 +30,7 @@ export const RELEASES = [
     version: '0.10.0',
     date: '2026-12-09',
     items: [
-      { kind: 'new', text: 'A guided tour of the app. Take it any time: Settings → Replay the tour.' },
+      { kind: 'new', text: 'A guided tour of the app, from your first task to bringing one up from the backlog. Take it any time: Settings → Replay the tour.' },
       { kind: 'new', text: 'Update notes like these. Past ones are in Settings → What\'s new.' },
       { kind: 'new', text: 'Phones: swipe right to open your life areas, and left to close them. With Reduce Motion on, the sidebar and the tour no longer slide.' },
       { kind: 'better', text: 'Easier to read: consistent text sizes, and larger labels in the sidebar. Prefer a plain background? Settings → Appearance.' },

@@ -114,7 +114,8 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await tap('.quick-add-modal .cat-modal-actions .btn-primary');
   await at('adding it moves on', 'A few examples');
   const goals = await p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
-  check('Top 5 is filled with examples, the user\'s own first', [goals[0], goals.length], ['Typed in the tour', 5]);
+  // One short of full: "Bring one up" promotes a backlog task into the gap.
+  check('Top 5 gets examples, the user\'s own first, leaving one spot free', [goals[0], goals.length], ['Typed in the tour', 4]);
   const action = (label) => `.row-menu-sheet .row-menu-action:text-is("${label}")`;
   await tap('.tour-next');
   await at('then the ⋯ menu', 'More options');
@@ -160,6 +161,20 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     window.scrollBy(0, -180); // no await: nothing in the tour can run in between
     return [before, gap()];
   }), [6, 6]);
+  await tap('.tour-next');
+  await at('then Bring one up, at a backlog task\'s ⋯', 'Bring one up');
+  check('…the ⋯ of "Plan the weekend"', await p.evaluate(() =>
+    document.querySelector('.tour-target')?.closest('.backlog-item')?.querySelector('.backlog-name')?.textContent), 'Plan the weekend');
+  await tap('.tour-target');
+  await at('opening it moves on, to Move to Top 5', 'Bring one up');
+  await tap(action('Move to Top 5'));
+  await at('promoting it moves on', 'Full again');
+  check('…into Top 5, which is full again', await p.evaluate(() => {
+    const active = window.DayByDayApp.getGoals().filter((g) => (g.progress || 0) < 100);
+    return [active.length, active.some((g) => g.name === 'Plan the weekend')];
+  }), [5, true]);
+  check('…and the highlight is on it', await p.evaluate(() =>
+    document.querySelector('.tour-target')?.querySelector('.task-name')?.textContent), 'Plan the weekend');
   await tap('.tour-next');
   await at('then 5 to Avoid', '5 to Avoid');
   check('…pre-filled with examples', await p.evaluate(() => document.querySelectorAll('#distractions-list > *').length >= 3), true);
@@ -295,7 +310,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     // Walks the whole tour the way a mouse user would: each step once it is
     // ready (a new step, judged, its target scrolled to and still).
     let seq = null;
-    for (let guard = 0; guard < 45; guard++) {
+    for (let guard = 0; guard < 50; guard++) {
       seq = await dtour.nextStep(seq);
       const t = await dtour.title();
       if (!t) break;
@@ -368,6 +383,20 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
         await d.evaluate(() => { const sl = document.querySelector('#goals-section .progress-slider'); sl.value = 100; sl.dispatchEvent(new Event('input', { bubbles: true })); });
       }
       else if (t === 'Done today') await d.click('#done-section .btn-uncomplete');
+      else if (t === 'Bring one up') {
+        facts.promoteBtn = await targetIs('.btn-promote');
+        // The card once covered the row's name: you saw Promote, not what it promoted.
+        facts.nameShown = await d.evaluate(() => {
+          const a = document.querySelector('.tour-card').getBoundingClientRect();
+          const b = document.querySelector('.tour-target').closest('.backlog-item').querySelector('.backlog-name').getBoundingClientRect();
+          return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+        });
+        await d.click('.tour-target');
+      }
+      else if (t === 'Full again') {
+        facts.promoted = await d.evaluate(() => window.DayByDayApp.getGoals().filter((g) => (g.progress || 0) < 100).map((g) => g.name).includes('Plan the weekend'));
+        await d.click('.tour-next');
+      }
       else if (t === 'Your life areas') {
         facts.foldedForUser = await d.evaluate(() => !document.querySelector('#main-content.sidebar-open'));
         await d.click('#sidebar-expand-btn');
@@ -382,6 +411,9 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
       { hint: facts.hint, straightDown: facts.straightDown, dragged: facts.dragged, pathClear: facts.pathClear },
       { hint: 'block', straightDown: true, dragged: true, pathClear: true });
     check('desktop: the card stays clear of the time-chip window', facts.clearOfWindow, true);
+    check('desktop: Bring one up highlights Promote, which fills Top 5 again',
+      { promoteBtn: facts.promoteBtn, nameShown: facts.nameShown, promoted: facts.promoted, full: seen.includes('Full again') },
+      { promoteBtn: true, nameShown: true, promoted: true, full: true });
     check('desktop: hovering the slider is steady (no jitter)', facts.steadyHover, true);
     check('desktop: the sidebar is folded so the user opens it', facts.foldedForUser, true);
     check('desktop: ends on Replay any time, at the rail gear', [seen[seen.length - 1], facts.gear], ['Replay any time', true]);

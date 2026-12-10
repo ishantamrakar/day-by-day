@@ -66,6 +66,16 @@ const focusCard = () => $('#life-sidebar .sidebar-cat-focused');
 const inFocusCard = sel => { const c = focusCard(); return c && c.querySelector(sel); };
 // A sidebar bar plus the caption line right under it.
 const withCaption = bar => (bar ? [bar, bar.nextElementSibling].filter(Boolean) : null);
+// The backlog task the tour brings into Top 5. General, so today's focus
+// areas never hide it (isBacklogItemVisible); seeded by mockSeed() in
+// js/core/onboarding.js. Falls back to the first backlog row.
+const PROMOTE_NAME = 'Plan the weekend';
+const rowNamed = (rows, nameSel) => allOf(rows).find(r => {
+  const n = r.querySelector(nameSel);
+  return n && n.textContent.trim() === PROMOTE_NAME;
+});
+const promoteRow = () => rowNamed('#backlog-list .backlog-item', '.backlog-name') || $('#backlog-list .backlog-item');
+const inPromoteRow = sel => { const r = promoteRow(); return r && r.querySelector(sel); };
 const sheetAction = label => [...document.querySelectorAll('.row-menu-sheet .row-menu-action')]
   .find(b => b.textContent.trim() === label && !b.disabled) || null;
 
@@ -165,7 +175,7 @@ function steps(ctx) {
     {
       title: 'A few examples',
       target: () => inTop5('.task-list') || $('#goals-section'),
-      text: 'We added four examples to play with. Top to bottom is your plan for the day; it can change as the day does.',
+      text: 'We added a few examples to play with. Top to bottom is your plan for the day; it can change as the day does.',
       tapToContinue: true,
       next: 'Next',
     },
@@ -272,7 +282,45 @@ function steps(ctx) {
     {
       title: 'Backlog',
       target: '#backlog-section',
-      text: 'Everything that doesn\'t fit today waits here: a running list, not a guilt pile. Bring a task into Top 5 when there\'s room.',
+      text: 'Everything that doesn\'t fit today waits here: a running list, not a guilt pile.',
+      tapToContinue: true,
+      next: 'Next',
+    },
+    // Bringing one up: the examples left Top 5 one short of full (app.js
+    // passes MAX_GOALS - 1 to exampleGoals), so there's room for exactly one.
+    {
+      id: 'promote',
+      title: 'Bring one up',
+      onEnter: () => { goalsBefore = ctx.getGoals().length; },
+      target: () => inPromoteRow('.row-menu-btn'),
+      text: 'Top 5 has a free spot, so let\'s bring one up. Tap ⋯ on this task.',
+      advance: () => !!$('.row-menu-sheet') || added(),
+      skip: touchOnly,
+    },
+    {
+      title: 'Bring one up',
+      target: () => sheetAction('Move to Top 5'),
+      text: '…and tap Move to Top 5.',
+      advance: added,
+      back: { when: () => !$('.row-menu-sheet') && !added(), to: 'promote' },
+      skip: touchOnly,
+    },
+    {
+      title: 'Bring one up',
+      // Desktop: the row's Promote button, shown while it's highlighted.
+      onEnter: () => { goalsBefore = ctx.getGoals().length; },
+      target: () => inPromoteRow('.btn-promote'),
+      // Beside the whole row, not the button: floated by the button, the card
+      // covered the task's name, so you couldn't see what you were promoting.
+      cardBeside: promoteRow,
+      text: 'Top 5 has a free spot, so let\'s bring one up. Click Promote.',
+      advance: added,
+      skip: pointerOnly,
+    },
+    {
+      title: 'Full again',
+      target: () => rowNamed('#goals-section .task-item', '.task-name') || $('#goals-section'),
+      text: 'Top 5 is full again. That\'s the limit, on purpose: to add something, finish one or move one out first.',
       tapToContinue: true,
       next: 'Next',
     },

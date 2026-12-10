@@ -21,12 +21,38 @@ git checkout -b feature/my-thing
 git push -u origin feature/my-thing      # open PR into develop
 ```
 
+## Commit messages
+
+Conventional Commits (adopted 2026-12-10; the history already read this way). CI checks every commit a PR adds (`scripts/check-commits.mjs`; locally `npm run check:commits`):
+
+```
+type(scope): summary in the imperative, lowercase, no period
+
+Why the change, as plain paragraphs. Each paragraph is ONE line (no hard
+wrap at 72): GitHub's UI shows hard-wrapped lines as broken text.
+```
+
+- **type**, one of: `feat` (something new for users), `fix` (a bug a user could hit), `refactor`, `style` (look only), `perf`, `test`, `docs`, `chore`, `ci`, `build`, `revert`. `!` after it marks a breaking change (`feat!: …`).
+- **scope**, optional, one of: `tour`, `phone`, `sidebar`, `focus`, `ui`, `data`. Leave it out rather than invent one; a new scope is added to `SCOPES` in the script first.
+- **summary**: at most 72 characters in all, imperative ("add", not "added"), lowercase unless an acronym, no full stop. The detail goes in the body.
+- **No attribution trailers** (no `Co-Authored-By`, no session links): maintainer's call, 2026-12-10.
+- Merge commits (`Merge pull request #…`) are written by GitHub and exempt.
+
+Give commit commands as one quoted message laid out like the result (the line breaks inside the quotes are kept):
+
+```bash
+git commit -m "feat(tour): bring one up from the backlog
+
+The tour now leaves one Top 5 spot free and has you promote a backlog task into it."
+```
+
 ## Checks (CI runs these on every PR)
 
 No build. Pure static checks — see `.github/workflows/ci.yml`.
 
 | Command | What it does |
 |---------|--------------|
+| `npm run check:commits` | The branch's commit subjects since `origin/develop` follow § Commit messages. CI runs it against the PR's base (needs the full history: `fetch-depth: 0`). Not in `npm run check`, which deploy.yml runs on a shallow clone. |
 | `npm run lint` | ESLint (`eslint.config.js`) — errors only: undefined vars, dupe keys, unreachable code. Intentionally permissive. |
 | `npm run validate:html` | `html-validate` on `index.html`. |
 | `npm run test:smoke` | Serves the app, loads it headless, asserts no console errors and that `window.DayByDayApp` exists (`scripts/smoke-test.mjs`). |

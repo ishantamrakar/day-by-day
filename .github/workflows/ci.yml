@@ -26,6 +26,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.61.0-noble
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so the commit check below can see the PR's base.
+          fetch-depth: 0
 
       - name: Container matches the lockfile's Playwright
         run: |
@@ -50,6 +53,10 @@ jobs:
       # be papered over by falling back to `npm install`.
       - name: Install dev tooling
         run: npm ci
+
+      # The PR's own commits, against docs/dev-workflow.md § Commit messages.
+      - name: Commit messages
+        run: node scripts/check-commits.mjs "origin/${{ github.base_ref }}"
 
       - name: Lint (ESLint)
         run: npm run lint

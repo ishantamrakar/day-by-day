@@ -5,7 +5,11 @@
 //      Dismissing must add nothing; a regression here logs phantom hours.
 //   2. category.totalHours is a running accumulator that is never recomputed
 //      from history, so a double-count is permanent corruption.
-import { runSuite, addGoal, getGoals, getCategoryHours } from './harness.mjs';
+import { runSuite, addGoal, getGoals, getCategoryHours, booted } from './harness.mjs';
+
+// Opening the time ring, tapping a chip, Add, delete and undo all run inside
+// their click or key handler (js/ui/focus-mode.js, time-ring.js, app.js):
+// each is done when the call returns, so nothing below waits for them.
 
 const openRing = async (page, name) => {
   await page.evaluate((n) => {
@@ -13,7 +17,6 @@ const openRing = async (page, name) => {
       .find((r) => r.textContent.includes(n));
     (row.querySelector('.btn-focus') || row.querySelector('[class*="focus"]')).click();
   }, name);
-  await page.waitForTimeout(450);
 };
 
 const tapChip = async (page, label) => {
@@ -21,7 +24,6 @@ const tapChip = async (page, label) => {
     [...document.querySelectorAll('.time-ring-chip')]
       .find((c) => c.textContent.trim() === l).click();
   }, label);
-  await page.waitForTimeout(200);
 };
 
 const round = (n) => Math.round(n * 100) / 100;
@@ -44,9 +46,11 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
   check('nothing committed to the task yet',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
 
-  // Dismissing must discard.
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
+  // Dismissing must discard. With the ✕, as a user does: this modal has no
+  // Escape handler, and pressing Escape here once "passed" with the modal
+  // still open and the time still staged. So: closed first, then checked.
+  await page.click('.focus-modal-close');
+  await page.waitForSelector('.focus-modal', { state: 'detached' });
   check('dismissing the modal adds nothing',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
   check('dismissing does not touch category totals', await getCategoryHours(page, cat), before);
@@ -56,7 +60,6 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
   await tapChip(page, '1h');
   await tapChip(page, '30m');
   await page.click('.focus-add-time-btn');
-  await page.waitForTimeout(500);
   check('Add commits the staged amount',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 1.5);
   check('category total gained exactly the committed hours',
@@ -66,7 +69,6 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
   await openRing(page, 'Write the report');
   await tapChip(page, '30m');
   await page.click('.focus-add-time-btn');
-  await page.waitForTimeout(500);
   check('second commit accumulates on the task',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 2);
   check('category total tracks the task exactly',
@@ -74,7 +76,7 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
 
   // ── 4. Values survive a reload (written to the store, not just memory) ──
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   check('logged hours persist across reload',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 2);
   check('category total persists across reload',
@@ -86,17 +88,13 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
 // undo puts them back. Without this, every deleted quick win or goal leaves
 // its hours in category.totalHours forever (roadmap.md, found 2026-11).
 await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
-  const undo = async () => {
-    await page.keyboard.press('Control+z');
-    await page.waitForTimeout(300);
-  };
+  const undo = () => page.keyboard.press('Control+z');
   const goalCat = (name) => page.evaluate((n) =>
     window.DayByDayApp.getGoals().find((g) => g.name === n).category || 'general', name);
   const addHoursToGoal = async (name, chip) => {
     await openRing(page, name);
     await tapChip(page, chip);
     await page.click('.focus-add-time-btn');
-    await page.waitForTimeout(500);
   };
   const deleteIn = (listSel, name) => page.evaluate(({ sel, n }) => {
     const row = [...document.querySelectorAll(sel)].find((r) => r.textContent.includes(n));
@@ -106,15 +104,12 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   // ── 1. Quick win logged with hours ──
   const qBefore = await getCategoryHours(page, 'general');
   await page.click('#add-quick-btn');
-  await page.waitForTimeout(300);
   await page.fill('.quick-add-input', 'Fixed the sink');
   await page.fill('.quick-add-hours-input', '2');
   await page.click('.quick-add-actions .btn-primary');
-  await page.waitForTimeout(400);
   check('logging a quick win adds its hours', round(await getCategoryHours(page, 'general') - qBefore), 2);
 
   await deleteIn('#done-list .done-item-quick', 'Fixed the sink');
-  await page.waitForTimeout(300);
   check('deleting the quick win takes its hours back out',
     round(await getCategoryHours(page, 'general') - qBefore), 0);
 
@@ -131,7 +126,6 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   check('goal hours reach the area', round(await getCategoryHours(page, tripCat) - gBefore), 1);
 
   await deleteIn('#goals-list .task-item', 'Plan the trip');
-  await page.waitForTimeout(300);
   check('deleting an active goal takes its hours back out',
     round(await getCategoryHours(page, tripCat) - gBefore), 0);
   await undo();
@@ -149,15 +143,15 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
     s.value = '100';
     s.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await page.waitForTimeout(800); // completion re-renders after a short delay
+  // It moves to Done Today when Top 5 re-renders after the completion delay.
+  await page.waitForSelector('#done-list .done-item-goal:has-text("Send the invoice")');
   await deleteIn('#done-list .done-item-goal', 'Send the invoice');
-  await page.waitForTimeout(300);
   check('deleting a completed goal takes its hours back out',
     round(await getCategoryHours(page, invCat) - cBefore), 0);
 
   // ── 4. The corrected totals are what gets saved ──
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   check('corrected total persists across reload',
     round(await getCategoryHours(page, invCat) - cBefore), 0);
 });
@@ -196,7 +190,7 @@ await runSuite('Hours: focus-session delete and undo', 8308, async ({ page, chec
     ],
   });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(600);
+  await booted(page);
 
   const goalHours = () => page.evaluate(() => window.DayByDayApp.getGoals()[0].hours);
   const sessionCount = () => page.evaluate(() => window.DayByDayApp.getState().focusSessions.length);
@@ -205,16 +199,14 @@ await runSuite('Hours: focus-session delete and undo', 8308, async ({ page, chec
   const deleteRow = (i) => page.evaluate((n) => {
     document.querySelectorAll('.focus-session-entry .task-delete')[n].click();
   }, i);
-  const undo = async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(300); };
+  const undo = () => page.keyboard.press('Control+z');
 
   await deleteRow(0);
-  await page.waitForTimeout(300);
   check('deleting a session removes it', await sessionCount(), 1);
   check('goal loses exactly what the session recorded adding', await goalHours(), 2);
   check('area total loses the same', round(await catHours()), 9.5);
 
   await deleteRow(0); // the remaining (old-shape) session
-  await page.waitForTimeout(300);
   check('old session falls back to its focused minutes', await goalHours(), 1);
   check('area total follows', round(await catHours()), 8.5);
 
@@ -227,7 +219,7 @@ await runSuite('Hours: focus-session delete and undo', 8308, async ({ page, chec
   check('…and all the hours', [await goalHours(), round(await catHours())], [2.5, 10]);
 
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await booted(page);
   check('restored state persists across reload',
     [await sessionCount(), await goalHours(), round(await catHours())], [2, 2.5, 10]);
 
@@ -236,9 +228,7 @@ await runSuite('Hours: focus-session delete and undo', 8308, async ({ page, chec
   await page.evaluate(() => {
     [...document.querySelectorAll('#goals-list .task-item')][0].querySelector('.task-delete').click();
   });
-  await page.waitForTimeout(300);
   const afterGoalDelete = round(await catHours());
   await deleteRow(0);
-  await page.waitForTimeout(300);
   check('session of a deleted goal leaves the area total alone', round(await catHours()), afterGoalDelete);
 });

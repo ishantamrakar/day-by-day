@@ -8,6 +8,7 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { APP_VERSION, LAST_SEEN_KEY } from '../js/core/releases.js';
+import { HINTS_SEEN_KEY, HINT_IDS } from '../js/core/onboarding.js';
 
 // The regression suites test an EXISTING user. A browser with no Day by Day
 // data now gets the first-run tour, running on a sandbox (js/core/onboarding.js),
@@ -18,12 +19,15 @@ import { APP_VERSION, LAST_SEEN_KEY } from '../js/core/releases.js';
 // (js/ui/whats-new.js) would otherwise shift the page under every suite's
 // taps. Only test-whats-new.mjs covers the card.
 export async function markOnboarded(pageOrContext) {
-  await pageOrContext.addInitScript(({ key, version }) => {
+  // The one-off tips too (js/ui/hints.js): seen, so none pops up over a
+  // test's focus session. Only if absent: test-hints.mjs sets it to [].
+  await pageOrContext.addInitScript(({ key, version, hintsKey, hints }) => {
     try {
       if (!localStorage.getItem('daybyday_onboarded')) localStorage.setItem('daybyday_onboarded', '1');
       if (!localStorage.getItem(key)) localStorage.setItem(key, version);
+      if (!localStorage.getItem(hintsKey)) localStorage.setItem(hintsKey, JSON.stringify(hints));
     } catch (e) { /* storage unavailable: nothing to mark */ }
-  }, { key: LAST_SEEN_KEY, version: APP_VERSION });
+  }, { key: LAST_SEEN_KEY, version: APP_VERSION, hintsKey: HINTS_SEEN_KEY, hints: HINT_IDS });
 }
 
 // Randomness is pinned in every test page: the app picks a random focus

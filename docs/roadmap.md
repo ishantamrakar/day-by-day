@@ -72,8 +72,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
   recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
   by default; (4) a screenshot check of every screen in both modes.
 
-- **Later tour hints** ("more tips will appear as you go"): single-step runSteps() calls on first use, e.g. the first
-  focus session or first backlog promote.
 
 **Near-term**
 - Category hours imbalance in Day Transition Modal — needs more data to be useful, will improve with daily use

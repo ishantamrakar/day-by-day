@@ -23,6 +23,7 @@ import { setUpFocusBoxes } from './focus-boxes.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
+import { hintWhenShown } from './hints.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -1040,6 +1041,9 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       screen.style.opacity = '1';
     }));
 
+    // First session ever: a one-off tip (js/ui/hints.js). Not on a resumed
+    // one, which may open with "Still working on this?" straight away.
+    if (!snap) hintWhenShown(screen, 'focus-session');
     return screen;
   }
 
@@ -1339,6 +1343,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     updateSlider();
 
     screen.append(makeCloseBtn(), label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, actions);
+    hintWhenShown(screen, 'focus-wrapup');
     return screen;
   }
 

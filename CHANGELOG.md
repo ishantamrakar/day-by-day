@@ -4,6 +4,37 @@ The developer record of each release. What users read is in `js/core/releases.js
 new"); how to cut a release is in [docs/dev-workflow.md](docs/dev-workflow.md) § Releasing. Versions follow
 major.minor.patch: minor for features, patch for fixes only. Earlier history: `git log`.
 
+## 0.11.0 — 2026-12-11
+
+History: the Day / Week / Month placeholders of 0.10.0 filled in, all read from the same day records and the hours
+record, so the three views always agree.
+
+### Added
+- History → Day (#51): any day on a timeline of its focus sessions (approximate ones marked, long gaps folded), what
+  got done and avoided, wins, lessons, and hours per life area. ‹ › and a date picker step through recorded days.
+  `js/core/history.js` (`dayRecord`, `timelineStretches`), `js/ui/history/day.js`. New suite test-history-day.mjs.
+- Reviewing and correcting a past day (#52): auto-closed sessions ask for a look ("Looks right" writes a 0h `review`
+  entry); Correct hours raises or lowers a past item, shows the effect first, needs a reason, and appends a
+  `correction` entry. Past days are never edited in place. `js/ui/history/correct.js`, app.js `correctPastHours` /
+  `recordReview`. New suite test-history-review.mjs.
+- History → Week and the This Week card on Today (#53): hours per day stacked by area, where the week went, last
+  week compared to the same weekday; a day opens in Day. `weekRecord` / `compareWeeks`, `js/ui/history/week.js`,
+  `js/ui/week-card.js`. New suite test-history-week.mjs.
+- History → Month (#54): a Monday-first calendar shaded by hours, the days you showed up for, where the month went.
+  `monthRecord` / `shadeLevel` (week and month share `spanRecord`), `js/ui/history/month.js`. New suite
+  test-history-month.mjs.
+
+### Fixed
+- Logging, deleting or undoing a Done Today item now redraws Today's Progress (#53).
+- A card added since a saved card layout goes to the end of its column instead of jumping to the top (#53).
+- The History tabs and day buttons no longer flash a tap highlight on phones (#54).
+
+### Changed
+- Fake clocks in the tests start at noon today (`noonToday()` in scripts/harness.mjs), never the real now: a run
+  near midnight crossed into the next day and the day-start modal blocked a tap.
+- Small changes touching only CI, `scripts/` or docs may be committed straight to `develop` (CLAUDE.md,
+  dev-workflow.md § Branches).
+
 ## 0.10.0 — 2026-12-10
 
 ### Added

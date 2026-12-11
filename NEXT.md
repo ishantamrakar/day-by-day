@@ -38,13 +38,8 @@
   (Today / History views, the dock, the + sheet, Enter opens the area picker).
 - **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
-- **Merged: H4a History → Day (#51)** and fake clocks starting at noon (`noonToday()`).
-- **Merged: H4b review and corrections (#52).**
-- **Merged: H5 week and the This Week card (#53).**
-- **`feature/history-month` (H6, 2026-12-11, uncommitted):** History → Month: a Monday-first calendar, each day
-  shaded by its hours (one hue, against the busiest day, never under 4h), "You showed up on N days", where the month
-  went; a day opens the Day tab. Week and month now share `spanRecord`. The History tabs and day buttons no longer
-  flash a tap highlight on phones. Suite test-history-month.mjs (8334–8335).
+- **Merged: H4a Day (#51), H4b corrections (#52), H5 Week (#53), H6 Month (#54).** History is complete for 0.11.0.
+- **Release 0.11.0 (2026-12-11, uncommitted on develop's working tree):** date set in releases.js, CHANGELOG entry.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -63,12 +58,12 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-month` (H6), PR into develop.**
-2. **Release 0.11.0** when the maintainer says (History Day + corrections + Week + Month; 5 lines). Then recover the
-   lost midnight hours of 2026-12-09 with Correct hours.
-3. **H7 `feature/day-insights`:** power hours and hot/cold streaks. Agree the definitions with the maintainer first
-   (e.g. a power hour = a clock hour with ≥45 focused minutes), worded as encouragement.
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are now copied in day.js, week.js and month.js.
+1. **Ship 0.11.0:** `chore/release-0.11.0` → PR into develop → `develop → main` PR → tag `v0.11.0`.
+2. **After it's live:** recover the lost midnight hours of 2026-12-09 with History → Day → Correct hours.
+3. **H7 `feature/day-insights`:** power hours and streaks. Agree the definitions with the maintainer first. Suggested:
+   a power hour = a clock hour with ≥45 focused minutes; a streak = consecutive days with focused time in one area,
+   shown only while it runs (never "lost your streak").
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

@@ -3,9 +3,11 @@
 // PORTABLE — no DOM, no browser APIs. Pure functions over the archive
 // (state.js loadHistory) and the open day (state): same input, same output.
 //
-// Read-only on purpose (2026-12-10, H4a): History looks back, it never
-// changes a day. Fixing hours on a past day is a later branch, through the
-// hours record (js/core/ledger.js), never by editing the archive.
+// The archive is never edited (maintainer, 2026-12-10). A past day's hours
+// change only through the hours record (js/core/ledger.js): a 'correction'
+// entry (with the user's reason) or a 'review' of an auto-closed session.
+// dayRecord reads those entries and shows the corrected numbers; the stored
+// day stays exactly as it was archived.
 
 // Where a focus session sits in time.
 //   start, end   ms timestamps
@@ -41,20 +43,66 @@ export function dayStartMs(date) {
 // Hundredths of an hour, as the hours record keeps them, so sums never drift.
 const h100 = h => Math.round((Number(h) || 0) * 100);
 
+// How a correction names what it corrects. An item's ledgerId when it has one
+// (js/core/ledger.js); items archived before the record existed have none, so
+// their kind and name stand in (two same-named items of one kind on one day
+// would share a correction; rare enough to accept).
+export const itemKey = (kind, item) => (item && item.ledgerId) || `${kind}|${(item && item.name) || ''}`;
+const entryKey = e => e.entity || `${e.kind}|${e.name || ''}`;
+
+// How a review or correction names a session: its id, or (records from before
+// sessions had ids) its timestamp.
+export const sessionKey = s => (s && s.id) || (s && Number.isFinite(s.timestamp) ? `t${s.timestamp}` : null);
+
+// A day's corrections and reviews, from the hours record.
+//   byItem     itemKey → hundredths to add to the item
+//   bySession  sessionKey → hundredths to add to the session
+//   reviewed   sessionKeys looked at (kept, or corrected)
+export function dayAdjustments(ledger, date) {
+  const byItem = {}, bySession = {}, reviewed = new Set();
+  (ledger || []).forEach(e => {
+    if (!e || e.day !== date) return;
+    if (e.source === 'correction') {
+      const k = entryKey(e);
+      byItem[k] = (byItem[k] || 0) + e.delta100;
+      if (e.sessionId) {
+        bySession[e.sessionId] = (bySession[e.sessionId] || 0) + e.delta100;
+        reviewed.add(e.sessionId);
+      }
+    } else if (e.source === 'review' && e.sessionId) {
+      reviewed.add(e.sessionId);
+    }
+  });
+  return { byItem, bySession, reviewed };
+}
+
 // One day as History shows it, or null if nothing was recorded that day.
-// `today` is the open day's state: History shows it live.
-export function dayRecord(date, { history = [], today = null } = {}) {
+// `today` is the open day's state: History shows it live. `ledger` supplies
+// the day's corrections: the numbers shown are the corrected ones, and only
+// those (maintainer, 2026-12-10: no "corrected from" line; the record keeps
+// the original and the reason).
+export function dayRecord(date, { history = [], today = null, ledger = [] } = {}) {
   const isToday = !!(today && today.date === date);
   const raw = isToday ? today : (history || []).find(d => d && d.date === date);
   if (!raw) return null;
 
+  const adj = isToday ? { byItem: {}, bySession: {}, reviewed: new Set() } : dayAdjustments(ledger, date);
   const dayStart = dayStartMs(date);
   const sessions = (raw.focusSessions || [])
     .map(session => {
-      const span = sessionSpan(session);
+      let span = sessionSpan(session);
       if (!span) return null;
+      const key = sessionKey(session);
+      const minutes = Math.max(0, (Number(session.totalMins) || 0) + ((adj.bySession[key] || 0) * 60) / 100);
+      // A corrected session is as long as its corrected time (only auto-
+      // closed sessions are corrected: their length is the time credited).
+      if (adj.bySession[key]) span = { ...span, end: span.start + minutes * 60000 };
       return {
         session,
+        key,
+        minutes,
+        // Closed automatically on a past day and not yet looked at.
+        needsReview: !isToday && !!session.unattended && !adj.reviewed.has(key),
         ...span,
         // Minutes from this day's midnight. A session can run past the next
         // midnight (it still counts on the day it began, 2026-12-10), so
@@ -67,10 +115,14 @@ export function dayRecord(date, { history = [], today = null } = {}) {
     .filter(Boolean)
     .sort((a, b) => a.start - b.start);
 
-  const item = x => ({ name: x.name || '', category: x.category || 'general', hours: Number(x.hours) || 0 });
-  const tasks = (raw.goals || []).map(g => ({ ...item(g), done: (g.progress || 0) >= 100, progress: g.progress || 0 }));
-  const quick = (raw.quickDone || []).map(item);
-  const distractions = (raw.distractions || []).map(item);
+  const item = kind => x => {
+    const key = itemKey(kind, x);
+    const hours = Math.max(0, (h100(x.hours) + (adj.byItem[key] || 0)) / 100);
+    return { kind, key, ledgerId: x.ledgerId || null, name: x.name || '', category: x.category || 'general', hours };
+  };
+  const tasks = (raw.goals || []).map(g => ({ ...item('task')(g), done: (g.progress || 0) >= 100, progress: g.progress || 0 }));
+  const quick = (raw.quickDone || []).map(item('quick'));
+  const distractions = (raw.distractions || []).map(item('distraction'));
 
   // Hours by life area. Distraction time counts toward its area, as it does
   // everywhere else (maintainer, 2026-12-10); it is also listed on its own.
@@ -102,6 +154,23 @@ export function dayRecord(date, { history = [], today = null } = {}) {
     empty: !sessions.length && !tasks.length && !quick.length && !distractions.length
       && !(raw.successes || []).length && !(raw.failures || []).length,
   };
+}
+
+// A correction, worked out before it's saved, so the window can say exactly
+// what changes. Hours on an item stay within 0–24 (the cap everywhere), and an
+// area's all-time total never goes below zero.
+//   current, target   the item's hours on that day, now and as corrected
+//   areaTotal         the area's all-time total now
+export const MAX_ITEM_HOURS = 24;
+export function correctionPlan({ current, target, areaTotal }) {
+  const cur = h100(current), want = h100(target), area = h100(areaTotal);
+  if (!Number.isFinite(Number(target)) || want < 0 || want > MAX_ITEM_HOURS * 100) {
+    return { ok: false, why: `Between 0 and ${MAX_ITEM_HOURS} hours.` };
+  }
+  const delta100 = want - cur;
+  if (delta100 === 0) return { ok: false, why: 'That is what it already says.' };
+  if (area + delta100 < 0) return { ok: false, why: 'That would take the life area below zero.' };
+  return { ok: true, delta100, before: cur / 100, after: want / 100, areaBefore: area / 100, areaAfter: (area + delta100) / 100 };
 }
 
 // Every day History can show, oldest first: the archive plus the open day.

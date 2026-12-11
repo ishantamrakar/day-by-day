@@ -418,6 +418,28 @@ if (tab.active) (function () {
     return CoreLedger.reconcile(ledger, { categories, items: liveHoursItems() });
   }
 
+  // History (H4b, 2026-12-10): a past day changes only through the record.
+  // A correction goes through the door like any hours change, on that day,
+  // flagged noItem: the archived item is frozen (and a live item that shares
+  // its ledgerId, e.g. the same task since shelved to the backlog, which keeps
+  // it, must not move), so only the area
+  // total and the record change; History reads the correction back
+  // (js/core/history.js dayAdjustments). `item` is the archived item, or a
+  // stand-in { name, category, ledgerId } for a session's task.
+  function correctPastHours({ day, item, kind, delta100, reason, sessionId }) {
+    if (!day || day >= state.date) return 0; // today is edited directly
+    return logHours({ item, kind, delta100, source: 'correction', day, category: item.category, sessionId, note: reason, noItem: true });
+  }
+
+  // "Looks right" on an auto-closed session: a 0h entry, so the review is
+  // kept in the same record (and syncs with it) rather than as a flag on the
+  // frozen archive.
+  function recordReview({ day, sessionId, name, category }) {
+    if (!day || !sessionId) return;
+    ledger.push(CoreLedger.makeEntry({ day, kind: 'task', name, category, delta100: 0, source: 'review', sessionId }));
+    CoreLedger.saveLedger(ledger);
+  }
+
   // Sidebar + toast state: js/ui/sidebar.js
 
   // --- State ---
@@ -897,7 +919,10 @@ if (tab.active) (function () {
   configureDay({
     getState: () => state,
     loadHistory: CoreState.loadHistory,
+    getLedger: () => ledger,
     getCategoryById,
+    correctPastHours,
+    recordReview,
   });
   Views.initViews({
     onShow: view => { if (view === 'history') mountHistoryPage(document.getElementById('history-view')); },

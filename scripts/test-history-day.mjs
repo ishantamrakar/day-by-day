@@ -145,7 +145,7 @@ await runSuite('History day: the page', 8329, async ({ page, check }) => {
   const y2Blocks = await blocks();
   check('a session from before start times were kept: placed from its end, marked approximate',
     [y2Blocks[0].approx, y2Blocks[0].note, y2Blocks[0].meta.startsWith('10:00')], [true, 'approx.', true]);
-  check('a session closed automatically says so, and isn\'t a guess', [y2Blocks[1].auto, y2Blocks[1].approx, y2Blocks[1].note], [true, false, 'closed automatically']);
+  check('a session closed automatically says so, and isn\'t a guess (until reviewed, it asks for a look: test-history-review)', [y2Blocks[1].auto, y2Blocks[1].approx, y2Blocks[1].note], [true, false, 'closed automatically · needs a look']);
 
   // ‹ skips the days with nothing to the quiet one.
   await page.click('[data-step="prev"]');

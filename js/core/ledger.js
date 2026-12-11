@@ -36,6 +36,10 @@ export const SOURCES = [
   'move',        // hours following an item to another life area
   'opening',     // the balance written the first time the ledger runs
   'example',     // the tour's example tasks (sandbox only)
+  // History (2026-12-10, H4b). Past days are frozen: what changes them is an
+  // entry here, never an edit of the archive (maintainer).
+  'correction',  // hours on a past day corrected, with the user's reason (note)
+  'review',      // an auto-closed session looked at and kept as is (0h)
 ];
 
 // What an entry is about. 'area' is only the opening balance of a life area:

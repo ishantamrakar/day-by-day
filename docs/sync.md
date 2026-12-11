@@ -63,7 +63,9 @@ Initial catalogue (names may change; the *rules* in the next section are what ma
   roadmap.md; the cache can now be rebuilt and checked. **Since 2026-12-10 this holds locally:** every hours change is
   an entry in the hours record (`daybyday_ledger`, [data-model.md](data-model.md) § Hours record), each one an
   `entity.addHours` delta in all but name (`{ entity: ledgerId, delta100, category }`, plus the day, source and session),
-  and `reconcileHours()` proves each area's `totalHours` equals the sum of its deltas.
+  and `reconcileHours()` proves each area's `totalHours` equals the sum of its deltas. Corrections to a past day
+  (2026-12-10) are entries too (`source: 'correction'`, with the reason), never edits of the archive, so two devices
+  correcting the same day both keep their change: deltas add.
 - **Deletes win:** a command on a tombstoned id is ignored, so a deleted task can't come back from another device.
 - **List order:** the later `*.order` wins for the whole list. Ids in it that no longer exist are dropped, and ids that exist
   but are missing are appended. Acceptable for one person; finer-grained ordering only if it ever bites.

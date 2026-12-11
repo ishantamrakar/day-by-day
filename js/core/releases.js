@@ -31,6 +31,7 @@ export const RELEASES = [
     date: '2026-12-10',
     items: [
       { kind: 'new', text: 'History → Day: look back at any day. Your focus sessions on a timeline, what got done, and the hours each life area got.' },
+      { kind: 'new', text: 'Fix a past day\'s hours: sessions closed automatically ask for a look, and "Correct hours" shows what changes and keeps your reason.' },
     ],
   },
   {

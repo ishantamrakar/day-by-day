@@ -1,12 +1,15 @@
 // UI: History → Day. Any recorded day: its focus sessions on a timeline,
-// what got done, and its hours by life area. Read-only (2026-12-10, H4a):
-// fixing a past day's hours comes later, through the hours record.
+// what got done, and its hours by life area. A past day can't be edited; its
+// hours change only through a correction or a review (H4b, 2026-12-10), both
+// entries in the hours record (window: ./correct.js). Today is edited on the
+// Today page, as always.
 //
 // DOM. Not portable. What a day holds is worked out in js/core/history.js;
 // this file only draws it. docs/features.md § History.
 
 import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { openCorrection } from './correct.js';
 
 // Height of one hour on the timeline. A 15-minute session is then 14px, still
 // a visible block; shorter ones get MIN_BLOCK_PX.
@@ -44,7 +47,7 @@ export function renderDay(panel) {
   const history = ctx.loadHistory();
   const days = recordedDays(history, state.date);
   const date = selectedDay();
-  const rec = dayRecord(date, { history, today: state });
+  const rec = dayRecord(date, { history, today: state, ledger: ctx.getLedger() });
 
   panel.innerHTML = '';
   const root = el('div', 'history-day');
@@ -62,6 +65,8 @@ export function renderDay(panel) {
   }
 
   root.appendChild(buildSummary(rec));
+  const toReview = rec.sessions.filter(s => s.needsReview);
+  if (toReview.length) root.appendChild(buildReview(rec, toReview));
   root.appendChild(buildTimeline(rec));
   const lists = el('div', 'history-day-lists');
   addList(lists, 'Top 5', rec.tasks, t => taskRow(t));
@@ -70,7 +75,57 @@ export function renderDay(panel) {
   addList(lists, 'Wins', rec.wins, w => textRow(w));
   addList(lists, 'Lessons', rec.lessons, l => textRow(l));
   root.appendChild(lists);
+  // Tucked away at the end, past days only (maintainer, 2026-12-10): changing
+  // a finished day's hours should be possible, never casual.
+  if (!rec.isToday) {
+    const foot = el('div', 'history-day-correct');
+    foot.appendChild(el('span', null, 'Something off in this day\'s hours? '));
+    const link = el('button', 'history-day-correct-btn', 'Correct hours');
+    link.type = 'button';
+    link.addEventListener('click', () => correct(rec, null));
+    foot.appendChild(link);
+    root.appendChild(foot);
+  }
   panel.appendChild(root);
+}
+
+function correct(rec, sessionKey) {
+  openCorrection({
+    rec,
+    sessionKey,
+    longDate: longDate(rec.date),
+    getCategoryById: ctx.getCategoryById,
+    onSave: c => { ctx.correctPastHours(c); rerender(); },
+  });
+}
+
+// Sessions the app closed by itself, waiting for a look: keep, or correct.
+function buildReview(rec, sessions) {
+  const box = el('section', 'history-review');
+  box.appendChild(el('h4', 'history-day-section-title', 'Needs a look'));
+  sessions.forEach(s => {
+    const ses = s.session;
+    const cat = ctx.getCategoryById(ses.category || 'general');
+    const card = el('div', 'history-review-item');
+    card.dataset.session = s.key;
+    card.style.setProperty('--cat-color', cat.color);
+    card.appendChild(el('p', 'history-review-text',
+      `${cat.emoji || ''} ${ses.goalName || 'A session'} was left running and closed automatically, with ${formatHours(s.minutes / 60, '0m')} counted. Does that look right?`.trim()));
+    const actions = el('div', 'history-review-actions');
+    const keep = el('button', 'btn btn-ghost history-review-keep', 'Looks right');
+    keep.type = 'button';
+    keep.addEventListener('click', () => {
+      ctx.recordReview({ day: rec.date, sessionId: s.key, name: ses.goalName || '', category: ses.category || 'general' });
+      rerender();
+    });
+    const fix = el('button', 'btn btn-primary history-review-fix', 'Correct it');
+    fix.type = 'button';
+    fix.addEventListener('click', () => correct(rec, s.key));
+    actions.append(keep, fix);
+    card.appendChild(actions);
+    box.appendChild(card);
+  });
+  return box;
 }
 
 function rerender() {
@@ -186,19 +241,21 @@ function sessionBlock(s, fromHour) {
   const block = el('div', 'history-session');
   if (s.approximate) block.classList.add('approximate');
   if (ses.unattended) block.classList.add('auto-closed');
+  if (s.needsReview) block.classList.add('needs-review');
+  block.dataset.session = s.key || '';
   block.style.setProperty('--cat-color', cat.color);
   block.style.top = `${(s.startMin / 60 - fromHour) * HOUR_PX}px`;
   block.style.height = `${Math.max(MIN_BLOCK_PX, ((s.endMin - s.startMin) / 60) * HOUR_PX)}px`;
 
   const shared = ses.shares && ses.shares.length > 1 ? ` + ${ses.shares.length - 1} more` : '';
   block.appendChild(el('span', 'history-session-name', `${cat.emoji || ''} ${ses.goalName || 'Focus'}${shared}`.trim()));
-  const mins = Number(ses.totalMins) || 0;
+  const mins = s.minutes;
   let meta = `${clock(s.start)}–${clock(s.end)}${s.crossesMidnight ? ' +1' : ''} · ${formatHours(mins / 60, '0m')}`;
   if (!ses.unattended && ses.focusPct != null) meta += ` · ${ses.focusPct}% focused`;
   block.appendChild(el('span', 'history-session-meta', meta));
   const notes = [];
   if (s.approximate) notes.push('approx.');
-  if (ses.unattended) notes.push('closed automatically');
+  if (ses.unattended) notes.push(s.needsReview ? 'closed automatically · needs a look' : 'closed automatically');
   if (notes.length) block.appendChild(el('span', 'history-session-note', notes.join(' · ')));
   block.title = s.approximate
     ? 'Recorded before start times were kept: placed from when it ended and how long it ran.'

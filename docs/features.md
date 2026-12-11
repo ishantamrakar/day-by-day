@@ -51,8 +51,21 @@ The app has two views in `#main-content`, and a dock to move between them and to
   scroll position is kept for the way back. The tour always runs on Today (`showView('today', { replace: true })`
   before it starts).
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
-  (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). For now each tab says calmly what it will show;
-  later branches fill one tab each, as their own modules in `js/ui/history/`.
+  (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
+  `js/ui/history/`; Week and Month still say calmly what they will show. The open tab redraws on every visit.
+- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day,
+  read-only. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
+  a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
+  - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
+    counts toward its area, as everywhere, and is also named ("15m of it drifted").
+  - **The timeline:** each focus session as a block from its start to its end, tinted with its area. Sessions from
+    before 2026-12-10 have no recorded start: they're placed from their end and length, drawn dashed and marked
+    "approx." (maintainer, 2026-12-10). A session closed automatically says so. A session past midnight runs past
+    the "Midnight" line (it counts on the day it began). Sessions under 3 hours apart share a stretch of the hour
+    scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
+  - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
+  - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+  - Fixing a past day's hours (needs review, corrections) is the next step (H4b), through the hours record.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer

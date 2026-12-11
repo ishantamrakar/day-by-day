@@ -9,7 +9,7 @@
 //
 // Tabs here are real pages in one browser context, so they share
 // localStorage and Web Locks exactly as browser tabs do.
-import { runSuite, addGoal, markOnboarded, newContext } from './harness.mjs';
+import { runSuite, addGoal, markOnboarded, newContext, noonToday } from './harness.mjs';
 
 const overlay = (p) => p.evaluate(() => {
   const el = document.querySelector('.tab-elsewhere-overlay .tab-elsewhere-title');
@@ -50,7 +50,7 @@ await runSuite('One active tab', 8317, async ({ page, check }) => {
   await markOnboarded(context);
   // A fake clock, flowing as normal, so the inactive tab's timers can be run
   // ahead below. One clock for the whole context: every tab shares it.
-  await context.clock.install();
+  await context.clock.install({ time: noonToday() });
   const errors = [];
   const a = await openTab(context, url, errors);
   await a.evaluate(() => localStorage.setItem('daybyday_sidebar', 'collapsed'));

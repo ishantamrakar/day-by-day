@@ -3,21 +3,17 @@
 //
 // DOM. Not portable.
 //
-// A shell for now (2026-12-10): each tab says, calmly, what it will show.
-// Later branches fill one tab each; give each its own module in this folder
-// (day.js, week.js, month.js) and swap it in through TABS[].render, so this
-// file stays the frame: heading, tabs, the one panel.
+// Each tab with a module of its own in this folder draws itself through
+// TABS[].render (Day: day.js, 2026-12-10); the others still say, calmly, what
+// they will show. This file stays the frame: heading, tabs, the one panel.
 //
 // Tabs follow the WAI-ARIA tabs pattern: arrow keys move between them
 // (roving tabindex), the panel is labelled by the selected tab.
 
+import { renderDay } from './day.js';
+
 const TABS = [
-  {
-    id: 'day',
-    label: 'Day',
-    title: 'One day at a time',
-    text: 'Soon you can look back at any single day here: what you gave your time to, what got done, what you learned along the way.',
-  },
+  { id: 'day', label: 'Day', render: renderDay },
   {
     id: 'week',
     label: 'Week',
@@ -35,10 +31,12 @@ const TABS = [
 let mounted = null; // { tabs: [button], panel }
 let selected = 'day';
 
-// Builds the page into `container` the first time History is shown.
-// Cheap to call on every visit: only the first call builds.
+// Builds the page into `container` the first time History is shown, and
+// redraws the open tab on every later visit: the day may have changed since
+// (a session saved, a task done, a new day begun).
 export function mountHistoryPage(container) {
-  if (!container || mounted) return;
+  if (!container) return;
+  if (mounted) { select(selected); return; }
 
   const head = document.createElement('div');
   head.className = 'history-head';
@@ -99,6 +97,7 @@ function select(id) {
   const { panel } = mounted;
   panel.setAttribute('aria-labelledby', `history-tab-${id}`);
   panel.innerHTML = '';
+  if (tab.render) { tab.render(panel); return; }
   const box = document.createElement('div');
   box.className = 'history-placeholder';
   const h = document.createElement('h3');

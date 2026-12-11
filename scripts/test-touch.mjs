@@ -18,7 +18,7 @@
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite, markOnboarded, swipe, newContext, booted, settled } from './harness.mjs';
+import { runSuite, markOnboarded, swipe, newContext, booted, settled, noonToday } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -339,7 +339,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
   // Fake timers from here, to skip the idle minute. Installed before the
   // session starts, so its idle interval and Date.now() are both faked.
-  await p.clock.install();
+  await p.clock.install({ time: noonToday() });
   await menu(p, goalRow('Report'), 'Focus / Add time');
   await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
   await p.clock.runFor(700);

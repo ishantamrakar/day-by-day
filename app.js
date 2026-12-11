@@ -67,6 +67,7 @@ import { showUndoToast, dismissUndoToast } from './js/ui/undo-toast.js';
 import * as Views from './js/ui/views.js';
 import * as AddSheet from './js/ui/add-sheet.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
+import { configureDay } from './js/ui/history/day.js';
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -891,6 +892,12 @@ if (tab.active) (function () {
     isAvoidFull: () => state.distractions.length >= MAX_DISTRACTIONS,
     currentView: Views.currentView,
     showView: Views.showView,
+  });
+  // History → Day reads the archive and the open day; it never writes.
+  configureDay({
+    getState: () => state,
+    loadHistory: CoreState.loadHistory,
+    getCategoryById,
   });
   Views.initViews({
     onShow: view => { if (view === 'history') mountHistoryPage(document.getElementById('history-view')); },

@@ -62,7 +62,8 @@ that section header and is headed for the named file.
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
 | Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
 | The History page: title, Day / Week / Month tabs | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`: built on first visit, redraws the open tab on each). Each tab's content is its own module in `js/ui/history/`, plugged in through `TABS[].render` |
-| History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`). Read-only |
+| History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`) |
+| History: needs a look, Correct hours (past days) | ✅ the window: `js/ui/history/correct.js` (`openCorrection`); the numbers: `js/core/history.js` (`dayAdjustments`, `correctionPlan`, `itemKey`, `sessionKey`); the writes: app.js `correctPastHours` (through `logHours`) and `recordReview`. data-model.md § Hours record |
 | The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
 | The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
 | Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |

@@ -53,8 +53,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
   `js/ui/history/`; Week and Month still say calmly what they will show. The open tab redraws on every visit.
-- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day,
-  read-only. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
+- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
     counts toward its area, as everywhere, and is also named ("15m of it drifted").
@@ -65,7 +64,18 @@ The app has two views in `#main-content`, and a dock to move between them and to
     scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
   - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
   - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
-  - Fixing a past day's hours (needs review, corrections) is the next step (H4b), through the hours record.
+- **Reviewing and correcting a past day** (H4b, 2026-12-10, `js/ui/history/correct.js`). A past day is never edited;
+  its hours change only through the hours record (data-model.md § Hours record):
+  - **Needs a look:** each session the app closed by itself ("left running and closed automatically, with 2h
+    counted. Does that look right?") is listed above the timeline and ringed on it until reviewed. **Looks right**
+    records a `review` (0h). **Correct it** opens the correction window on that session.
+  - **Correct hours,** tucked away at the end of a past day (never on today, which is edited on the Today page):
+    pick a task, Done Today item, distraction or auto-closed session; set the hours and minutes it should show
+    (0–24h; raising covers time never logged); the window shows exactly what changes ("Tax forms, on this day:
+    3h 30m → 2h 45m. Chores, all time: 10h → 9h 15m.") and saves only with a reason ("What happened?"). Correcting
+    a session corrects the task its time went to as well. Escape or Cancel saves nothing.
+  - History then shows the corrected numbers only (maintainer, 2026-12-10); the record keeps the original and the
+    reason. The area's all-time total follows.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer

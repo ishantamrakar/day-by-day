@@ -38,12 +38,12 @@
   (Today / History views, the dock, the + sheet, Enter opens the area picker).
 - **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
-- **`feature/history-day` (H4a, 2026-12-10, uncommitted):** History → Day, read-only. Any recorded day: hours by
-  area, focus sessions on a timeline (old ones without a start dashed and "approx.", auto-closed ones marked, long
-  gaps folded), the lists. `js/core/history.js` + `js/ui/history/day.js`; suite test-history-day.mjs (8328–8329).
-  0.11.0 entry started (package.json bumped).
-  Also on it: fake clocks start at noon (`noonToday()` in harness.mjs), not the real now: test-touch failed on
-  CI at 23:55 UTC when its skipped minutes crossed midnight and the day-start window blocked a tap.
+- **Merged: H4a History → Day (#51)** and fake clocks starting at noon (`noonToday()`).
+- **`feature/history-review` (H4b, 2026-12-11, uncommitted):** past days change only through the hours record.
+  Auto-closed sessions ask for a look ("Looks right" = a 0h `review` entry; "Correct it"); "Correct hours" at the
+  end of a past day: pick an item, set the time (0–24h, raise or lower), see exactly what changes, give a reason;
+  saved as a `correction` entry (`noItem`, so the archive and live items never move); History shows the corrected
+  numbers only (maintainer). `js/ui/history/correct.js`; suite test-history-review.mjs (8330–8331).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -62,13 +62,14 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-day` (H4a), PR into develop.**
-2. **H4b `feature/history-review`:** "Needs review" (auto-closed sessions: keep or count) and the tucked-away
-   "Correct hours" on past days (explains the change first, needs a reason, stored as `review` / `correction`
-   entries in the hours record, never an edit of the archive). Extends reconcile to past days.
-3. H5 week + History overview card on Today → H6 month → H7 power hours / streaks.
-4. **Icon sprite** (roadmap.md § Backlog).
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Commit `feature/history-review` (H4b), PR into develop.**
+2. **Recover the maintainer's lost midnight hours (2026-12-09)** with Correct hours, once H4b is live: raise that
+   day's task by the time after midnight, with a reason.
+3. **H5 `feature/history-week`:** the Week tab (hours per area by day, tasks done, focused vs drifted, a calm
+   comparison with last week) and the History overview card on Today.
+4. H6 month → H7 power hours / streaks. Release 0.11.0 when the maintainer says.
+5. **Icon sprite** (roadmap.md § Backlog).
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

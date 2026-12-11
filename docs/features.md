@@ -52,7 +52,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   before it starts).
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
-  `js/ui/history/`; Month still says calmly what it will show. The open tab redraws on every visit.
+  `js/ui/history/` (day.js, week.js, month.js). The open tab redraws on every visit.
 - **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
@@ -87,6 +87,17 @@ The app has two views in `#main-content`, and a dock to move between them and to
   - **Day by day:** a column per day, its bar stacked by life area (largest at the bottom), scaled to the busiest day
     but never below 4h. A day's column opens it in the Day tab; days still ahead are faint and closed.
   - **Where the week went:** hours per area, as bars of the largest.
+- **History → Month** (H6, 2026-12-11, `js/ui/history/month.js`; numbers from `monthRecord` / `shadeLevel` in
+  `js/core/history.js`, which share `spanRecord` with the week, so a month always adds up its days). ‹ › step a month
+  (not past the first month with a record, nor past this one).
+  - **Summary:** the month's hours across its life areas ("so far" for this month), "You showed up on N days" (days
+    with any hours: each day counts on its own, no streak), things done, time drifted.
+  - **Calendar:** Monday first, like the Week. Each day is shaded in one hue by its hours against the month's busiest
+    day (`SHADE_LEVELS`, never against less than `MIN_SHADE_SCALE_HOURS`, so a light month stays light); any hours
+    at all get the lightest shade. An empty day is just unshaded, never marked missed. Today is outlined; days ahead
+    are faint and closed; a day opens it in the Day tab. Desktop shows each day's hours; phones show only the shade
+    (the hours are in its label). A small legend: Fewer hours ▢▢▢▢▢ More.
+  - **Where the month went:** hours per area, drawn like the Week's.
 - **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
   marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout

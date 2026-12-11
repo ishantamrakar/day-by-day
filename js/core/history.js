@@ -238,16 +238,16 @@ export function weekStart(date) {
   return addDays(date, -((dow + 6) % 7));
 }
 
-// One week as History shows it, built from the same day records as the Day
-// view (corrections included). `upTo` (inclusive) cuts the week short: the
-// current week counts only to today, and "by this point last week" only to
-// the same weekday.
-export function weekRecord(start, { history = [], today = null, ledger = [], upTo = null } = {}) {
+// Any run of days added up as History shows it, built from the same day
+// records as the Day view (corrections included), so a week or a month can
+// never disagree with its days. `upTo` (inclusive) cuts the run short: the
+// current week or month counts only to today, "by this point last week" only
+// to the same weekday. Days after it are listed but not counted.
+export function spanRecord(dates, { history = [], today = null, ledger = [], upTo = null } = {}) {
   const days = [];
   const areaTotals = {};
   let total100 = 0, drifted100 = 0, tasksDone = 0, sessions = 0, sessionMins = 0;
-  for (let i = 0; i < 7; i++) {
-    const date = addDays(start, i);
+  for (const date of dates) {
     const counted = !upTo || date <= upTo;
     const rec = counted ? dayRecord(date, { history, today, ledger }) : null;
     const areas = rec ? rec.areas : [];
@@ -267,8 +267,6 @@ export function weekRecord(start, { history = [], today = null, ledger = [], upT
     .map(([category, v]) => ({ category, hours: v / 100 }))
     .sort((a, b) => b.hours - a.hours);
   return {
-    start,
-    end: addDays(start, 6),
     days,
     areas,
     totalHours: total100 / 100,
@@ -276,8 +274,16 @@ export function weekRecord(start, { history = [], today = null, ledger = [], upT
     tasksDone,
     sessions,
     sessionMins: Math.round(sessionMins),
+    // Days with any hours in them: "the days you showed up for" (Month).
+    daysWithHours: days.filter(d => d.hours > 0).length,
     empty: days.every(d => !d.rec || d.rec.empty),
   };
+}
+
+// One week, Monday to Sunday.
+export function weekRecord(start, opts = {}) {
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return { start, end: dates[6], ...spanRecord(dates, opts) };
 }
 
 // This week next to last week, worded as a picture, never a score: within
@@ -289,4 +295,41 @@ export function compareWeeks(thisHours, lastHours) {
   const diff = Math.round((thisHours - lastHours) * 100) / 100;
   if (Math.abs(diff) <= Math.max(0.5, lastHours * SAME_WEEK_MARGIN)) return { kind: 'same', diff: Math.abs(diff) };
   return { kind: diff > 0 ? 'more' : 'less', diff: Math.abs(diff) };
+}
+
+// --- Months (H6, 2026-12-11) ------------------------------------------------
+// A month is named by its first day, YYYY-MM-01.
+
+export const monthStart = date => `${date.slice(0, 7)}-01`;
+
+// The first day of the month `n` months after the one holding `date`.
+export function addMonths(date, n) {
+  const d = new Date(`${monthStart(date)}T12:00:00`);
+  d.setMonth(d.getMonth() + n);
+  return ymd(d);
+}
+
+export function monthDates(date) {
+  const first = monthStart(date);
+  const next = addMonths(first, 1);
+  const dates = [];
+  for (let d = first; d < next; d = addDays(d, 1)) dates.push(d);
+  return dates;
+}
+
+export function monthRecord(date, opts = {}) {
+  const dates = monthDates(date);
+  return { start: dates[0], end: dates[dates.length - 1], ...spanRecord(dates, opts) };
+}
+
+// How deeply a day is shaded in the month calendar: 0 for nothing logged,
+// then 1–SHADE_LEVELS against `scale` (the month's busiest day, never below
+// MIN_SHADE_SCALE_HOURS, so a month of short days isn't painted dark). Any
+// hours at all get at least the lightest shade: a small day still shows.
+export const SHADE_LEVELS = 4;
+export const MIN_SHADE_SCALE_HOURS = 4;
+export function shadeLevel(hours, busiest) {
+  if (!(hours > 0)) return 0;
+  const scale = Math.max(MIN_SHADE_SCALE_HOURS, busiest || 0);
+  return Math.min(SHADE_LEVELS, Math.max(1, Math.ceil((hours / scale) * SHADE_LEVELS)));
 }

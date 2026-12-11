@@ -69,6 +69,7 @@ import * as AddSheet from './js/ui/add-sheet.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
 import { configureDay } from './js/ui/history/day.js';
 import { configureWeek } from './js/ui/history/week.js';
+import { configureMonth } from './js/ui/history/month.js';
 import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
 
@@ -929,6 +930,12 @@ if (tab.active) (function () {
     recordReview,
   });
   configureWeek({
+    getState: () => state,
+    loadHistory: CoreState.loadHistory,
+    getLedger: () => ledger,
+    getCategoryById,
+  });
+  configureMonth({
     getState: () => state,
     loadHistory: CoreState.loadHistory,
     getLedger: () => ledger,

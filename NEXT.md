@@ -40,11 +40,11 @@
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
 - **Merged: H4a History → Day (#51)** and fake clocks starting at noon (`noonToday()`).
 - **Merged: H4b review and corrections (#52).**
-- **`feature/history-week` (H5, 2026-12-11, uncommitted):** History → Week (Mon–Sun; hours per day stacked by area,
-  where the week went, last week compared to the same weekday, kindly; a day's column opens it) and a This Week card
-  on Today (after Today's Progress; follows every change via `renderSummary`). Fixed on the way: logging, deleting or
-  undoing a quick win left Today's Progress stale; a card new since a saved layout jumped to the top of its column.
-  Suite test-history-week.mjs (8332–8333).
+- **Merged: H5 week and the This Week card (#53).**
+- **`feature/history-month` (H6, 2026-12-11, uncommitted):** History → Month: a Monday-first calendar, each day
+  shaded by its hours (one hue, against the busiest day, never under 4h), "You showed up on N days", where the month
+  went; a day opens the Day tab. Week and month now share `spanRecord`. The History tabs and day buttons no longer
+  flash a tap highlight on phones. Suite test-history-month.mjs (8334–8335).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -63,13 +63,13 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-week` (H5), PR into develop.**
-2. **Release 0.11.0** when the maintainer says (History Day + corrections + Week; 4 lines so far). Then recover the
+1. **Commit `feature/history-month` (H6), PR into develop.**
+2. **Release 0.11.0** when the maintainer says (History Day + corrections + Week + Month; 5 lines). Then recover the
    lost midnight hours of 2026-12-09 with Correct hours.
-3. **H6 `feature/history-month`:** a month calendar shaded by hours, a day opens the Day view, per-area totals.
-4. H7 power hours / streaks (agree the definitions with the maintainer first).
-5. **Icon sprite** (roadmap.md § Backlog).
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+3. **H7 `feature/day-insights`:** power hours and hot/cold streaks. Agree the definitions with the maintainer first
+   (e.g. a power hour = a clock hour with ≥45 focused minutes), worded as encouragement.
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are now copied in day.js, week.js and month.js.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

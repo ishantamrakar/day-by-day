@@ -178,6 +178,7 @@ function createDoneQuickItem(item, index, isLatest) {
     item.category = newId;
     ctx.saveState();
     ctx.renderSidebar();
+    ctx.renderSummary(); // its hours by area moved
   });
   catPill.classList.add('done-item-cat-pill');
   row.appendChild(catPill);
@@ -219,6 +220,7 @@ function createDoneQuickItem(item, index, isLatest) {
     const hoursTaken = -ctx.logHours({ item, kind: 'quick', delta: -(item.hours || 0), source: 'delete' });
     ctx.undoStack.push({ type: 'quickDone', item, index, kind: 'quick', hoursTaken });
     state.quickDone.splice(index, 1); ctx.saveState(); renderDone();
+    ctx.renderSummary(); // until 2026-12-11 the progress rings kept its hours
   });
 
   row.append(name, hoursBadge, del);
@@ -239,5 +241,8 @@ export function addQuickDone(name, hours, catId) {
   if (quickInputEl && name === undefined) quickInputEl.value = '';
   doneExpanded.quick = false;
   ctx.saveState(); renderDone();
+  // Today's Progress and This Week count its hours. Until 2026-12-11 logging
+  // a quick win left both stale until something else redrew them.
+  ctx.renderSummary();
   pulseBlobEvent('add');
 }

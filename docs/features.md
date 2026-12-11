@@ -52,7 +52,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   before it starts).
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
-  `js/ui/history/`; Week and Month still say calmly what they will show. The open tab redraws on every visit.
+  `js/ui/history/`; Month still says calmly what it will show. The open tab redraws on every visit.
 - **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
@@ -76,6 +76,21 @@ The app has two views in `#main-content`, and a dock to move between them and to
     a session corrects the task its time went to as well. Escape or Cancel saves nothing.
   - History then shows the corrected numbers only (maintainer, 2026-12-10); the record keeps the original and the
     reason. The area's all-time total follows.
+- **History → Week** (H5, 2026-12-11, `js/ui/history/week.js`; numbers from `weekRecord` / `compareWeeks` in
+  `js/core/history.js`, built from the Day view's own day records, corrections included, so the two always agree).
+  Weeks run Monday to Sunday. ‹ › step a week (not past the earliest week with a record, nor past this one).
+  - **Summary:** the week's hours across its life areas ("so far" for this week), things done, focus sessions and
+    their time, time drifted.
+  - **Last week, fairly:** the current week is compared with last week *up to the same weekday* ("by this point last
+    week"), a past week with the whole week before. Within a tenth (and at least half an hour) it reads "About the
+    same"; otherwise "1h more" or "1h less … Lighter weeks count too." Never "better" or "worse".
+  - **Day by day:** a column per day, its bar stacked by life area (largest at the bottom), scaled to the busiest day
+    but never below 4h. A day's column opens it in the Day tab; days still ahead are faint and closed.
+  - **Where the week went:** hours per area, as bars of the largest.
+- **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
+  marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
+  summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout
+  now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer

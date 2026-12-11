@@ -32,6 +32,8 @@ export const RELEASES = [
     items: [
       { kind: 'new', text: 'History → Day: look back at any day. Your focus sessions on a timeline, what got done, and the hours each life area got.' },
       { kind: 'new', text: 'Fix a past day\'s hours: sessions closed automatically ask for a look, and "Correct hours" shows what changes and keeps your reason.' },
+      { kind: 'new', text: 'History → Week, and a This Week card on Today: each day\'s hours by life area, what got done, and how it compares with last week.' },
+      { kind: 'fixed', text: 'Logging, deleting or undoing a Done Today item now updates Today\'s Progress straight away.' },
     ],
   },
   {

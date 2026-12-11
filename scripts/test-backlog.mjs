@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession, noonToday } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -168,7 +168,7 @@ function visibleRows(page) {
 // the clock on, and a press is inside it every time. Don't race it in real
 // time: on a slow CI runner the press missed it.
 await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check }) => {
-  await page.clock.install();
+  await page.clock.install({ time: noonToday() });
   const reset = async () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: 'networkidle' });

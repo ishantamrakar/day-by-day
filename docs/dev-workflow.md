@@ -93,6 +93,8 @@ These guard **data integrity** — the invariants where a regression silently lo
 
 Every page and context the suites create is marked onboarded first (`markOnboarded` in `scripts/harness.mjs`, an init script that sets `daybyday_onboarded` before any app code runs, on every navigation). Without it, a suite's cleared localStorage counts as a brand-new visitor and the app would run in the tour's sandbox. A new suite that makes its own browser context must call it too, unless it is testing the first run.
 
+**A fake clock starts at a fixed hour, never at the real now** (2026-12-10): `clock.install({ time: noonToday() })` (harness.mjs), or a set hour of today when a suite needs one. `clock.install()` alone starts at the real time, and a suite that skips minutes ahead crosses midnight when CI runs just before it: the app starts a new day and its day-start window blocks the next tap (test-touch, CI at 23:55 UTC).
+
 **Randomness is pinned** (2026-12): every context comes from `newContext()` in `scripts/harness.mjs`, which replaces `Math.random` with a seeded generator before any app code runs (`pinRandom`, restarted on each navigation; `window.__seedRandom(n)` picks another sequence). The same test then always sees the same focus quote, nudge and background layout. Never create a context with `browser.newContext()` directly. Where a random choice matters to a check, check **every** choice rather than the one drawn (test-backlog.mjs measures the focus tools with each of the seven quotes). Part of making the suites deterministic: tests wait for a state, never a duration.
 
 **Writing a deterministic test** (2026-12, learned the hard way):

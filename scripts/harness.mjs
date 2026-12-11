@@ -60,6 +60,18 @@ export async function newContext(browser, options = {}) {
   return context;
 }
 
+// Noon today, for a fake clock's start: `clock.install()` with no time starts
+// at the real now, and a suite that then skips minutes ahead crosses midnight
+// when CI happens to run just before it. The app starts a new day, its
+// day-start window covers the page and the next tap times out (test-touch on
+// CI at 23:55 UTC, 2026-12-10). Noon leaves half a day either way. Node and
+// the browser share the machine's time zone, so "today" is the same in both.
+export function noonToday() {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  return d.getTime();
+}
+
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
   // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).

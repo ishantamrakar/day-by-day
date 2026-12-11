@@ -42,6 +42,8 @@
   area, focus sessions on a timeline (old ones without a start dashed and "approx.", auto-closed ones marked, long
   gaps folded), the lists. `js/core/history.js` + `js/ui/history/day.js`; suite test-history-day.mjs (8328–8329).
   0.11.0 entry started (package.json bumped).
+  Also on it: fake clocks start at noon (`noonToday()` in harness.mjs), not the real now: test-touch failed on
+  CI at 23:55 UTC when its skipped minutes crossed midnight and the day-start window blocked a tap.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates

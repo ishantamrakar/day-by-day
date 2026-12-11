@@ -3,25 +3,22 @@
 //
 // DOM. Not portable.
 //
-// Each tab with a module of its own in this folder draws itself through
-// TABS[].render (Day: day.js, 2026-12-10); the others still say, calmly, what
-// they will show. This file stays the frame: heading, tabs, the one panel.
+// Each tab draws itself through TABS[].render, from a module of its own in
+// this folder (day.js, week.js, month.js). A tab without one would show its
+// title and text as a calm placeholder. This file stays the frame: heading,
+// tabs, the one panel.
 //
 // Tabs follow the WAI-ARIA tabs pattern: arrow keys move between them
 // (roving tabindex), the panel is labelled by the selected tab.
 
 import { renderDay, showDay } from './day.js';
 import { renderWeek } from './week.js';
+import { renderMonth } from './month.js';
 
 const TABS = [
   { id: 'day', label: 'Day', render: renderDay },
   { id: 'week', label: 'Week', render: renderWeek },
-  {
-    id: 'month',
-    label: 'Month',
-    title: 'The shape of a month',
-    text: 'Soon: a month at a glance, and the days you showed up for. Every one of them counts.',
-  },
+  { id: 'month', label: 'Month', render: renderMonth },
 ];
 
 let mounted = null; // { tabs: [button], panel }

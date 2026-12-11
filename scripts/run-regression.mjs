@@ -35,6 +35,7 @@ const SUITES = [
   'scripts/test-history-day.mjs',    //   8s (local, 2026-12-10)
   'scripts/test-history-review.mjs', //   7s (local, 2026-12-11)
   'scripts/test-history-week.mjs',   //   6s (local, 2026-12-11)
+  'scripts/test-history-month.mjs',  //   4s (local, 2026-12-11)
   'scripts/test-dock.mjs',           //   8s (6s on a Mac, 2026-12-10)
   'scripts/test-shared-time.mjs',    //   8s
   'scripts/test-rollover.mjs',       //   5s

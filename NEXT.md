@@ -39,11 +39,12 @@
 - **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
 - **Merged: H4a History → Day (#51)** and fake clocks starting at noon (`noonToday()`).
-- **`feature/history-review` (H4b, 2026-12-11, uncommitted):** past days change only through the hours record.
-  Auto-closed sessions ask for a look ("Looks right" = a 0h `review` entry; "Correct it"); "Correct hours" at the
-  end of a past day: pick an item, set the time (0–24h, raise or lower), see exactly what changes, give a reason;
-  saved as a `correction` entry (`noItem`, so the archive and live items never move); History shows the corrected
-  numbers only (maintainer). `js/ui/history/correct.js`; suite test-history-review.mjs (8330–8331).
+- **Merged: H4b review and corrections (#52).**
+- **`feature/history-week` (H5, 2026-12-11, uncommitted):** History → Week (Mon–Sun; hours per day stacked by area,
+  where the week went, last week compared to the same weekday, kindly; a day's column opens it) and a This Week card
+  on Today (after Today's Progress; follows every change via `renderSummary`). Fixed on the way: logging, deleting or
+  undoing a quick win left Today's Progress stale; a card new since a saved layout jumped to the top of its column.
+  Suite test-history-week.mjs (8332–8333).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -62,12 +63,11 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-review` (H4b), PR into develop.**
-2. **Recover the maintainer's lost midnight hours (2026-12-09)** with Correct hours, once H4b is live: raise that
-   day's task by the time after midnight, with a reason.
-3. **H5 `feature/history-week`:** the Week tab (hours per area by day, tasks done, focused vs drifted, a calm
-   comparison with last week) and the History overview card on Today.
-4. H6 month → H7 power hours / streaks. Release 0.11.0 when the maintainer says.
+1. **Commit `feature/history-week` (H5), PR into develop.**
+2. **Release 0.11.0** when the maintainer says (History Day + corrections + Week; 4 lines so far). Then recover the
+   lost midnight hours of 2026-12-09 with Correct hours.
+3. **H6 `feature/history-month`:** a month calendar shaded by hours, a day opens the Day view, per-area totals.
+4. H7 power hours / streaks (agree the definitions with the maintainer first).
 5. **Icon sprite** (roadmap.md § Backlog).
 6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

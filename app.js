@@ -68,6 +68,9 @@ import * as Views from './js/ui/views.js';
 import * as AddSheet from './js/ui/add-sheet.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
 import { configureDay } from './js/ui/history/day.js';
+import { configureWeek } from './js/ui/history/week.js';
+import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
+import * as WeekCard from './js/ui/week-card.js';
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -862,7 +865,8 @@ if (tab.active) (function () {
   // A function declaration, not `const { renderSummary } = Summary`: the
   // FocusMode and DoneToday configure() calls above pass renderSummary by
   // value, and a const here would still be in its temporal dead zone then.
-  function renderSummary() { Summary.renderSummary(); }
+  // The week card follows every change the summary does (hours, done).
+  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); }
 
   function updateAddButtonVisibility() {
     const activeGoalCount = getActiveGoals().length;
@@ -924,6 +928,19 @@ if (tab.active) (function () {
     correctPastHours,
     recordReview,
   });
+  configureWeek({
+    getState: () => state,
+    loadHistory: CoreState.loadHistory,
+    getLedger: () => ledger,
+    getCategoryById,
+  });
+  WeekCard.configure({
+    getState: () => state,
+    loadHistory: CoreState.loadHistory,
+    getLedger: () => ledger,
+    getCategoryById,
+    openWeek: () => { showHistoryTab('week'); Views.showView('history'); },
+  });
   Views.initViews({
     onShow: view => { if (view === 'history') mountHistoryPage(document.getElementById('history-view')); },
   });
@@ -961,13 +978,20 @@ if (tab.active) (function () {
       const raw = storageGet(LAYOUT_KEY);
       if (!raw) return;
       const layout = JSON.parse(raw);
+      const placed = new Set();
       Object.keys(layout).forEach(colId => {
         const col = document.getElementById(colId);
         if (!col) return;
         layout[colId].forEach(cardId => {
           const card = document.querySelector(`[data-card-id="${cardId}"]`);
-          if (card) col.appendChild(card);
+          if (card) { col.appendChild(card); placed.add(cardId); }
         });
+      });
+      // A card newer than the saved layout (This Week, 2026-12-11) goes to the
+      // end of its own column. Left where it was, the saved cards were all
+      // appended after it and it jumped to the top of its column.
+      document.querySelectorAll('.col .draggable-card').forEach(card => {
+        if (!placed.has(card.dataset.cardId)) card.parentElement.appendChild(card);
       });
     } catch (e) {}
   }
@@ -1122,7 +1146,7 @@ if (tab.active) (function () {
       saveBacklog(); renderBacklog(); renderSidebar();
     } else if (type === 'quickDone') {
       state.quickDone.splice(Math.min(index, state.quickDone.length), 0, item);
-      saveState(); renderDone();
+      saveState(); renderDone(); renderSummary(); // its hours count again
     } else if (type === 'demote') {
       // Take the backlog copy out again and put the goal back where it was.
       // If that copy is gone (promoted or deleted since) or Top 5 has filled

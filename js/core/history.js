@@ -218,3 +218,75 @@ export function timelineStretches(sessions) {
   out.forEach(r => { if (r.toHour - r.fromHour < MIN_STRETCH_HOURS) r.toHour = r.fromHour + MIN_STRETCH_HOURS; });
   return out;
 }
+
+// --- Weeks (H5, 2026-12-11) -------------------------------------------------
+// A week runs Monday to Sunday (ISO 8601). Dates are YYYY-MM-DD, local time.
+
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// The date `n` days after `date` (negative: before). Through noon, so a
+// daylight-saving change can't land it on the wrong day.
+export function addDays(date, n) {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return ymd(d);
+}
+
+// The Monday of the week holding `date`.
+export function weekStart(date) {
+  const dow = new Date(`${date}T12:00:00`).getDay(); // 0 = Sunday
+  return addDays(date, -((dow + 6) % 7));
+}
+
+// One week as History shows it, built from the same day records as the Day
+// view (corrections included). `upTo` (inclusive) cuts the week short: the
+// current week counts only to today, and "by this point last week" only to
+// the same weekday.
+export function weekRecord(start, { history = [], today = null, ledger = [], upTo = null } = {}) {
+  const days = [];
+  const areaTotals = {};
+  let total100 = 0, drifted100 = 0, tasksDone = 0, sessions = 0, sessionMins = 0;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(start, i);
+    const counted = !upTo || date <= upTo;
+    const rec = counted ? dayRecord(date, { history, today, ledger }) : null;
+    const areas = rec ? rec.areas : [];
+    const hours = rec ? rec.totalHours : 0;
+    const done = rec ? rec.tasks.filter(t => t.done).length + rec.quick.length : 0;
+    days.push({ date, rec, areas, hours, done, counted });
+    if (!rec) continue;
+    areas.forEach(a => { areaTotals[a.category] = (areaTotals[a.category] || 0) + h100(a.hours); });
+    total100 += h100(rec.totalHours);
+    drifted100 += h100(rec.driftedHours);
+    tasksDone += done;
+    sessions += rec.sessions.length;
+    sessionMins += rec.sessions.reduce((a, s) => a + s.minutes, 0);
+  }
+  const areas = Object.entries(areaTotals)
+    .filter(([, v]) => v > 0)
+    .map(([category, v]) => ({ category, hours: v / 100 }))
+    .sort((a, b) => b.hours - a.hours);
+  return {
+    start,
+    end: addDays(start, 6),
+    days,
+    areas,
+    totalHours: total100 / 100,
+    driftedHours: drifted100 / 100,
+    tasksDone,
+    sessions,
+    sessionMins: Math.round(sessionMins),
+    empty: days.every(d => !d.rec || d.rec.empty),
+  };
+}
+
+// This week next to last week, worded as a picture, never a score: within
+// SAME_WEEK_MARGIN either way reads as "about the same". Returns
+// { kind: 'none' | 'same' | 'more' | 'less', diff } (diff in hours, ≥ 0).
+export const SAME_WEEK_MARGIN = 0.1; // a tenth of last week, and at least half an hour
+export function compareWeeks(thisHours, lastHours) {
+  if (!(lastHours > 0)) return { kind: 'none', diff: 0 };
+  const diff = Math.round((thisHours - lastHours) * 100) / 100;
+  if (Math.abs(diff) <= Math.max(0.5, lastHours * SAME_WEEK_MARGIN)) return { kind: 'same', diff: Math.abs(diff) };
+  return { kind: diff > 0 ? 'more' : 'less', diff: Math.abs(diff) };
+}

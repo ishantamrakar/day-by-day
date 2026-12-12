@@ -9,7 +9,7 @@
 
 import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
-import { strongStretches } from '../../core/insights.js';
+import { goodSpells } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
 
 // Height of one hour on the timeline. A 15-minute session is then 14px, still
@@ -197,11 +197,9 @@ function buildSummary(rec) {
     box.appendChild(chips);
   }
   // Insights (H7): said when they happened, never when they didn't.
-  const strong = strongStretches(rec.sessions);
-  strong.forEach(st => {
-    const p = el('p', 'history-day-insight history-day-strong',
-      `A strong stretch: ${clock(st.start)}–${clock(st.end)}, ${formatHours(st.focusedMins / 60, '0m')} of it focused.`);
-    box.appendChild(p);
+  goodSpells(rec.sessions, rec.marks).forEach(sp => {
+    box.appendChild(el('p', 'history-day-insight history-day-spell',
+      `A good spell: ${clock(sp.start)}–${clock(sp.end)}, ${formatHours(sp.focusedMins / 60, '0m')} focused.`));
   });
   if (rec.intentions && rec.intentions.counted) {
     const { set, met } = rec.intentions;
@@ -217,35 +215,38 @@ function buildSummary(rec) {
 function buildTimeline(rec) {
   const wrap = el('section', 'history-day-section');
   wrap.appendChild(el('h4', 'history-day-section-title', 'Focus sessions'));
-  const stretches = timelineStretches(rec.sessions);
+  // Hours logged by hand and journal entries are ticks (H7b): they join the
+  // stretches so the timeline reaches them, as zero-length items.
+  const ticks = (rec.logs || []).map(l => ({ tick: true, log: l, startMin: l.atMin, endMin: l.atMin }));
+  const stretches = timelineStretches([...rec.sessions, ...ticks]);
   if (!stretches.length) {
     wrap.appendChild(el('p', 'history-day-none', 'No focus sessions this day.'));
     return wrap;
   }
   const dayStart = dayStartMs(rec.date);
-  const strong = strongStretches(rec.sessions);
+  const spells = goodSpells(rec.sessions, rec.marks);
   stretches.forEach((r, i) => {
     if (i > 0) {
       const gap = r.fromHour - stretches[i - 1].toHour;
       wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between sessions`));
     }
-    wrap.appendChild(buildStretch(r, dayStart, strong));
+    wrap.appendChild(buildStretch(r, dayStart, spells));
   });
   return wrap;
 }
 
-function buildStretch(r, dayStart, strong = []) {
+function buildStretch(r, dayStart, spells = []) {
   const tl = el('div', 'history-timeline');
-  // Strong stretches (H7) as a soft band behind the sessions, with an edge
-  // in the gutter; the summary above says when.
+  // Good spells (H7b) as one soft band behind their sessions, breaks
+  // included, labelled at the top.
   const hourOf = ms => (ms - dayStart) / 3600e3;
-  strong.forEach(st => {
-    const from = Math.max(r.fromHour, hourOf(st.start)), to = Math.min(r.toHour, hourOf(st.end));
+  spells.forEach(sp => {
+    const from = Math.max(r.fromHour, hourOf(sp.start)), to = Math.min(r.toHour, hourOf(sp.end));
     if (to <= from) return;
-    const band = el('div', 'history-strong-band');
+    const band = el('div', 'history-spell-band');
     band.style.top = `${(from - r.fromHour) * HOUR_PX}px`;
     band.style.height = `${(to - from) * HOUR_PX}px`;
-    band.title = `A strong stretch: ${clock(st.start)}–${clock(st.end)}`;
+    band.title = `A good spell: ${clock(sp.start)}–${clock(sp.end)}`;
     tl.appendChild(band);
   });
   tl.style.height = `${(r.toHour - r.fromHour) * HOUR_PX}px`;
@@ -258,8 +259,24 @@ function buildStretch(r, dayStart, strong = []) {
     line.appendChild(el('span', 'history-timeline-hour-label', label));
     tl.appendChild(line);
   }
-  r.sessions.forEach(s => tl.appendChild(sessionBlock(s, r.fromHour)));
+  r.sessions.forEach(s => tl.appendChild(s.tick ? logTick(s.log, r.fromHour) : sessionBlock(s, r.fromHour)));
   return tl;
+}
+
+// Hours logged by hand, or a journal entry: a small mark at that moment at
+// the timeline's edge, saying what on hover/focus.
+function logTick(log, fromHour) {
+  const tick = el('span', 'history-log-tick');
+  if (log.kind === 'journal') tick.classList.add('journal');
+  else tick.style.setProperty('--cat-color', ctx.getCategoryById(log.category).color);
+  tick.style.top = `${(log.atMin / 60 - fromHour) * HOUR_PX}px`;
+  const label = log.kind === 'journal'
+    ? `Journal entry at ${clock(log.at)}`
+    : `${formatHours(log.hours, '0m')} logged for ${log.name || 'a task'} at ${clock(log.at)}`;
+  tick.title = label;
+  tick.setAttribute('aria-label', label);
+  tick.setAttribute('role', 'img');
+  return tick;
 }
 
 function sessionBlock(s, fromHour) {

@@ -13,6 +13,7 @@
 
 import { weekRecord, weekStart, addDays, compareWeeks, recordedDays } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { buildBestHours } from './best-hours.js';
 
 let ctx = null;
 let selected = null; // the Monday of the week shown, or null for this week
@@ -77,6 +78,8 @@ export function renderWeek(panel, { goToDay } = {}) {
   root.appendChild(buildSummary(wk, isThisWeek, start, history, state, ledger));
   root.appendChild(buildChart(wk, state.date, goToDay));
   if (wk.areas.length) root.appendChild(buildAreas(wk));
+  const best = buildBestHours(wk.days);
+  if (best) root.appendChild(best);
   panel.appendChild(root);
 }
 

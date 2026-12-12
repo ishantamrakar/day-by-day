@@ -98,22 +98,34 @@ The app has two views in `#main-content`, and a dock to move between them and to
     are faint and closed; a day opens it in the Day tab. Desktop shows each day's hours; phones show only the shade
     (the hours are in its label). A small legend: Fewer hours ▢▢▢▢▢ More.
   - **Where the month went:** hours per area, drawn like the Week's.
-- **Insights** (H7a, 2026-12-11; definitions agreed with the maintainer). Both are said only when they happened:
-  nothing marks a day that didn't count, and there is no run to break.
-  - **Strong stretch** (`strongStretches`, `js/core/insights.js`): any rolling hour with at least
-    `STRONG_FOCUSED_MINS` focused minutes. Rolling, not clock hours, so a 10:30–11:30 spell counts. Focused minutes
-    are a session's length × its focus %, spread over its exact start–end; two sessions at once can't count a minute
-    twice. Left out: hand-typed hours, approximate (pre-start-time) sessions, auto-closed ones (no focus % given).
-    Shown in the Day summary ("A strong stretch: 9:00 AM–10:10 AM, 1h 3m of it focused.") and as a warm band on the
-    timeline; after saving a focus session that is part of one, a quiet toast names it once (`showNoteToast`,
-    `js/ui/undo-toast.js`).
+- **Insights** (H7, 2026-12-11; definitions agreed with the maintainer). Said only when they happened: nothing
+  marks a day that didn't count, and there is no run to break.
+  - **Good spell** (`goodSpells`, `js/core/insights.js`): a run of focus sessions at least `SPELL_MIN_MINS` (2h)
+    from first start to last end, no break over `SPELL_MAX_BREAK_MINS` (20m), at least `SPELL_MIN_FOCUSED` (75%) of
+    the span focused. Breaks are part of it. A run that falls short as a whole may still hold one (a scattered start
+    or tail is left out). Evidence (maintainer): focus sessions, and **journal entries**, whose times split a break
+    (`journalAt` on the day, recorded since 2026-12-11; entries themselves stay plain strings). Focused minutes are
+    a session's length × its focus %, two sessions at once can't count a minute twice. Left out: hand-typed hours
+    (logged when typed, not worked), approximate and auto-closed sessions. Replaced H7a's "strong stretch" (50 of
+    any 60 minutes), which the maintainer found too short to call a good spell.
+  - **In History → Day:** "A good spell: 9:00 AM–11:55 AM, 2h 20m focused." in the summary, one warm band behind the
+    whole spell (breaks included), and small dots at the timeline's edge for hours logged by hand and journal
+    entries (`rec.logs`).
+  - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
+    was no more than the break limit ago), a warm glow breathes slowly along the top of the app, in the background
+    layer (`#blob-layer`, kept when background shapes are off), and "✦ In a good spell since 9:00 AM" shows under
+    the tagline. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
+    After saving the session that makes a spell, a quiet toast names it once (`showNoteToast`).
+  - **Today's rhythm** in the Life Areas panel (`#sidebar-rhythm`): focus per quarter hour (`dayRhythm`), from 6 AM
+    (or earlier) to midnight; a spell's quarters warm. Moved off History → Day, where it was too distracting.
+  - **Your best hours** (`bestHours`, `js/ui/history/best-hours.js`) in Week and Month: when your spells fall, as
+    a strip of the day's hours, with "Your good spells tend to fall between 9 AM and 11 AM." Only once spells
+    happened on at least two days.
   - **Did what you set out to** (`dayIntentionsOutcome`, `js/core/intentions.js`): a day counts when at least
     two-thirds of its area intentions were met (one or two set: all of them), against its tasks' and quick wins'
     corrected hours (not distractions). No intentions: neutral. Day: "You did what you set out to: 2 of 3 intentions
     met."; Week and Month: "on N days" (never "of how many"); a small dot on the day in the Month calendar and on
-    the This Week card. The archive keeps each day's `focusIntentions` from 2026-12-11 (they were dropped at
-    rollover), so earlier days stay neutral.
-  - Still to come (H7b): the focus ring warming during a strong stretch, and a "best hours" time-of-day strip.
+    the This Week card. The archive keeps each day's `focusIntentions` from 2026-12-11.
 - **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
   marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout

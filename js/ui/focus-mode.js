@@ -27,22 +27,28 @@ import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinute
 import { hintWhenShown } from './hints.js';
 import { genId } from '../core/store.js';
 import { dayRecord } from '../core/history.js';
-import { strongStretches } from '../core/insights.js';
+import { goodSpells } from '../core/insights.js';
 import { showNoteToast } from './undo-toast.js';
 
 let _ctx = null;
-// After a session is saved: if it is part of a strong stretch of focus
-// (js/core/insights.js), say so once, quietly. Said only when it happened;
-// a session that wasn't one gets no message (H7, 2026-12-11).
-function noteStrongStretch(session) {
+const shortTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+// After a session is saved: if it made a good spell of focus (js/core/
+// insights.js), say so once, quietly (H7, 2026-12-11). Only the session that
+// makes the spell says it: later sessions that extend it would repeat the
+// same news. A session that wasn't part of one gets no message.
+function noteGoodSpell(session) {
   const rec = dayRecord(ctx.state.date, { today: ctx.state });
   if (!rec) return;
   const end = session.timestamp, start = session.startedAt || end;
-  const st = strongStretches(rec.sessions).find(x => x.end >= start && x.start <= end);
-  if (!st) return;
-  const t = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  showNoteToast(`✦ A strong stretch of focus: ${t(st.start)}–${t(st.end)}`);
+  const within = list => list.find(x => x.end >= start && x.start <= end);
+  const sp = within(goodSpells(rec.sessions, rec.marks));
+  if (!sp) return;
+  const before = goodSpells(rec.sessions.filter(s => s.session !== session), rec.marks);
+  if (before.some(x => x.end >= sp.start && x.start <= sp.end)) return;
+  showNoteToast(`✦ A good spell of focus: ${shortTime(sp.start)}–${shortTime(sp.end)}`);
 }
+
 
 export function configure(c) { _ctx = c; }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
@@ -1353,7 +1359,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       ctx.render(); // refresh goal card hours pill
       overlay.remove();
       activeFocusOverlay = null;
-      noteStrongStretch(session);
+      noteGoodSpell(session);
     });
 
     const skipBtn = document.createElement('button');

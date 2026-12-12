@@ -347,7 +347,8 @@ html.focus-fullscreen-open .blob-layer { visibility: hidden; }
 
 /* Settings → Appearance → background shapes off (js/ui/blobs.js setBlobsOn).
    display:none, not visibility: nothing to keep warm, it may stay off. */
-html.no-blobs .blob-layer { display: none; }
+/* Only the shapes: the good-spell glow shares this layer and stays (H7b). */
+html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 
 /* Reduced motion — blobs stay visible and static; the drift rAF loop is
    stopped in JS, and event swirls are suppressed here. */
@@ -7747,16 +7748,121 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text);
 }
 .history-day-insight::before { margin-right: 6px; }
-.history-day-strong::before { content: '✦'; color: var(--secondary); }
+.history-day-spell::before { content: '✦'; color: var(--secondary); }
 .history-day-counted::before { content: '✓'; color: var(--accent); }
-.history-strong-band {
+.history-spell-band {
   position: absolute;
+  left: -2px;
+  right: -2px;
+  border-radius: 12px;
+  border-left: 3px solid rgba(var(--secondary-rgb), 0.75);
+  background: rgba(var(--secondary-rgb), 0.12);
+  pointer-events: none;
+}
+/* Your best hours (Week, Month): an hour per cell, deeper where good spells
+   fell more often; the peak window warm. */
+.history-best-strip { display: flex; gap: 2px; height: 28px; align-items: stretch; }
+.history-best-hour {
+  flex: 1;
+  border-radius: 4px;
+  background: rgba(var(--primary-rgb), calc(0.06 + 0.5 * var(--level, 0)));
+}
+.history-best-hour.peak { background: rgba(var(--secondary-rgb), calc(0.35 + 0.5 * var(--level, 0))); }
+.history-best-hours .history-day-insight { margin: 0 0 10px; }
+/* An hour logged by hand, or a journal entry: a small dot in the gap
+   between the hour labels and the timeline. */
+.history-log-tick {
+  position: absolute;
+  left: -9px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--cat-color, var(--primary));
+}
+.history-log-tick.journal { background: var(--secondary); }
+/* A rhythm strip (today's, in the sidebar): one thin bar per quarter hour,
+   taller and deeper with more focus; a good spell's quarters warm. */
+.rhythm-strip {
+  display: flex;
+  gap: 1px;
+  height: 22px;
+  align-items: flex-end;
+}
+.rhythm-slot {
+  flex: 1;
+  min-width: 0;
+  height: calc(3px + 19px * var(--level, 0));
+  border-radius: 2px;
+  background: rgba(var(--primary-rgb), calc(0.08 + 0.6 * var(--level, 0)));
+}
+.rhythm-slot.in-spell { background: rgba(var(--secondary-rgb), calc(0.35 + 0.6 * var(--level, 0))); }
+/* Hour labels placed at their own position (left set inline). */
+.rhythm-axis {
+  position: relative;
+  height: 1.4em;
+  margin-top: 4px;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.rhythm-axis > span { position: absolute; top: 0; white-space: nowrap; }
+
+/* Today's rhythm, at the bottom of the Life Areas panel. */
+.sidebar-rhythm { margin: 18px 4px 4px; }
+.sidebar-rhythm[hidden] { display: none; }
+.sidebar-rhythm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.sidebar-rhythm-title { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.sidebar-rhythm-now { font-size: var(--fs-label); font-weight: 600; color: var(--secondary); }
+
+/* In a good spell: a warm glow breathing slowly along the top of the app,
+   like a power-up that's on, and a few words under the tagline. The glow is
+   in the background layer (#blob-layer), behind cards, drawer and modals;
+   it fades in and out over seconds and never takes a tap. */
+.spell-glow {
+  position: absolute;
+  top: 0;
   left: 0;
   right: 0;
-  border-radius: 10px;
-  border-left: 3px solid rgba(var(--secondary-rgb), 0.75);
-  background: rgba(var(--secondary-rgb), 0.1);
-  pointer-events: none;
+  height: 220px;
+  opacity: 0;
+  transition: opacity 4s ease;
+}
+.spell-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: top center;
+  background: radial-gradient(ellipse 70% 100% at 50% 0%, rgba(var(--secondary-rgb), 0.34), rgba(var(--secondary-rgb), 0.1) 45%, transparent 75%);
+  animation: spell-breathe 5s ease-in-out infinite alternate;
+}
+.spell-glow.active { opacity: 1; }
+.spell-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(var(--secondary-rgb), 0.12);
+  box-shadow: 0 0 0 1px rgba(var(--secondary-rgb), 0.3), 0 2px 12px rgba(var(--secondary-rgb), 0.2);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+.spell-status:empty { display: none; }
+.spell-status.active { opacity: 1; }
+@keyframes spell-breathe {
+  from { opacity: 0.45; transform: scaleY(0.8); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spell-glow, .spell-status { transition: none; }
+  .spell-glow::before { animation: none; }
 }
 /* A counted day's mark: a small dot, after the date in the Month calendar
    and under the day's letter on the This Week card. */

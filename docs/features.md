@@ -139,7 +139,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
   along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
   drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
   (maintainer, 2026-12-12): a raised circle in the middle of the bar, and the cards have no add rows there (the space
-  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. The view you're on is marked
+  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
+  title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
@@ -147,7 +148,9 @@ The app has two views in `#main-content`, and a dock to move between them and to
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's
   look, saved through the journal's `addSuccess` / `addFailure`. A full Top 5 says the task will wait in the backlog
   (the task window's own rule); a full 5 to Avoid greys Distraction out. Desktop: a panel beside the rail, level with
-  the +. Phones: a bottom sheet.
+  the +. Phones: a bottom sheet, closed by tapping the + again: it turns into an ✕ in the same place. Every choice
+  opens the keyboard at once: the tap focuses a hidden stand-in field (`primeKeyboard`), since iPhone Safari opens
+  the keyboard only for a field focused during the tap and the task windows focus theirs a moment later.
 - **Adding from History switches to Today first**, then opens the window over the card the item lands in (scrolled
   into view if it isn't), so you see it arrive; Back returns to History. History is for looking back, not adding.
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task

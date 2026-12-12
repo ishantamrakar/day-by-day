@@ -214,7 +214,9 @@ clears it (keep its `bottom` above `--dock-bar-h`).
 **The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
 (`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
 menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
-closes it and returns focus to the +.
+closes it and returns focus to the +. **Opened from the phone's dock** (2026-12-12): the sheet covers the bar, so a
+collapse button (`.add-sheet-collapse`, the + turned to ✕) sits exactly where the + was, and the header's ✕ goes; an
+accidental open closes with a second tap in the same place. The sheet leaves room for it under the tiles.
 
 **Motion:** the sheet slides in (0.18–0.22s) and the hover lifts are off under `prefers-reduced-motion`; a view switch
 has no animation at all.

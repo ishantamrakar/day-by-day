@@ -199,6 +199,10 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
       raised: disc.top < bar.top,
     };
   }), { centred: true, round: true, raised: true });
+  check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
+    title: !!document.querySelector('.app-title').getClientRects().length,
+    height: Math.round(document.querySelector('#header').getBoundingClientRect().height),
+  })), { title: false, height: 0 });
   check('…and no card has an add row', await p.evaluate(() =>
     [...document.querySelectorAll('.add-task-row')].filter((r) => r.getClientRects().length).length), 0);
   check('…each target at least 44px', await p.evaluate(() =>
@@ -226,6 +230,40 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     Math.round(document.querySelector('.add-sheet').getBoundingClientRect().bottom) === innerHeight), true);
   check('…still under reduced motion', await p.evaluate(() =>
     getComputedStyle(document.querySelector('.add-sheet')).animationName), 'none');
+  // Phones: the + becomes a collapse button in the same place, so an
+  // accidental open closes with a second tap there (maintainer, 2026-12-12).
+  check('…where the + was, a button to close it; no ✕ up top', await p.evaluate(() => {
+    const a = document.querySelector('#dock-bar .dock-bar-add-disc').getBoundingClientRect();
+    const b = document.querySelector('.add-sheet-collapse').getBoundingClientRect();
+    const x = document.querySelector('.add-sheet .cat-modal-close');
+    const hit = document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2);
+    return { same: Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1, onTop: !!hit?.closest('.add-sheet-collapse'),
+      noX: !x.getClientRects().length, tilesClear: [...document.querySelectorAll('.add-sheet-item')].every((t) => t.getBoundingClientRect().bottom <= b.top) };
+  }), { same: true, onTop: true, noX: true, tilesClear: true });
+  await p.tap('.add-sheet-collapse');
+  check('…a second tap there closes it', await p.$('.add-sheet'), null);
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.waitForSelector('.add-sheet');
+  // The keyboard (2026-12-12): iPhone Safari opens it only for a field
+  // focused during the tap, and the task windows focus theirs a moment later.
+  // So the tap itself must leave a text field focused, and then the window's
+  // own name field must have it, with the stand-in gone. Every choice.
+  for (const kind of ['task', 'done', 'distraction', 'backlog', 'win', 'lesson']) {
+    const atTap = await p.evaluate((k) => {
+      document.querySelector(`.add-sheet-item[data-add="${k}"]`).click();
+      const a = document.activeElement;
+      return a.tagName === 'INPUT' && a.type === 'text';
+    }, kind);
+    await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+    const after = await p.evaluate(() => ({
+      field: document.activeElement.matches('.quick-add-input, input[type="text"]'),
+      standIn: !!document.querySelector('.keyboard-stand-in'),
+    }));
+    check(`${kind}: a text field is focused during the tap, then the window's own`, { atTap, ...after }, { atTap: true, field: true, standIn: false });
+    await p.evaluate(() => document.querySelector('.quick-add-modal-overlay').remove());
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.waitForSelector('.add-sheet');
+  }
   await p.tap('.add-sheet-item[data-add="lesson"]');
   await p.waitForSelector('.journal-entry-modal');
   await p.fill('.journal-entry-modal .quick-add-input', 'Phone lesson');

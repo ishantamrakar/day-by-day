@@ -6562,6 +6562,16 @@ footer {
     display: none;
   }
 
+  /* No title or tagline on phones either (maintainer, 2026-12-12): the
+     screen goes to the cards. The header stays, empty and flat, as the home
+     of the good-spell status (js/ui/today-spell.js), which shows only while
+     you're in one. */
+  .app-title,
+  .tagline { display: none; }
+  #header { padding: 0; gap: 0; }
+  #header:has(.spell-status.active) { padding: 4px 0 14px; }
+  .spell-status { margin-top: 0; }
+
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
   .sidebar-header-settings {
@@ -8305,6 +8315,56 @@ html:not([data-view="history"]) #history-view { display: none; }
     animation-duration: 0.22s;
   }
   .add-sheet-item { min-height: 76px; padding: 12px 10px; }
+
+  /* Opened from the dock's +: a collapse button sits where the + was
+     (js/ui/add-sheet.js addCollapse places it over the + exactly), the +
+     turned to an ✕, and the header's ✕ goes. */
+  .add-sheet.has-collapse { padding-bottom: var(--add-sheet-collapse-room); }
+  .add-sheet.has-collapse .add-sheet-header .cat-modal-close { display: none; }
+}
+
+.add-sheet-collapse {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--on-color);
+  border: 4px solid var(--bg);
+  background:
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
+    var(--action);
+  box-shadow: 0 6px 16px rgba(var(--action-rgb), 0.35), inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.add-sheet-collapse svg {
+  width: 24px;
+  height: 24px;
+  transform: rotate(45deg);
+  animation: add-sheet-collapse-turn 0.22s ease;
+}
+.add-sheet-collapse:active { transform: scale(0.94); }
+@keyframes add-sheet-collapse-turn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(45deg); }
+}
+
+/* js/ui/add-sheet.js primeKeyboard: an invisible field focused during the
+   tap so iPhone Safari opens the keyboard. Mid-screen, so it doesn't scroll
+   anything into view; 16px on touch like every field (no zoom), by the
+   (hover: none) rule above. */
+.keyboard-stand-in {
+  position: fixed;
+  top: 40%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes add-sheet-up {
@@ -8313,7 +8373,8 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .add-sheet { animation: none; }
+  .add-sheet,
+  .add-sheet-collapse svg { animation: none; }
   .add-sheet-item,
   .dock-btn,
   .history-tab { transition: none; }

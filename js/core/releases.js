@@ -34,7 +34,8 @@ export const RELEASES = [
       { kind: 'new', text: 'Today\'s rhythm in Life Areas, journal entries on History\'s timeline, and your best hours of the day in History → Week and Month.' },
       { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
       { kind: 'better', text: 'History on a computer uses the width: the timeline beside the day\'s lists, the chart or calendar beside where the time went.' },
-      { kind: 'better', text: 'Phones: add anything with the round + in the middle of the bar; the cards drop their add rows and take less space. Settings is on the bar too.' },
+      { kind: 'better', text: 'Phones: add anything with the round + in the middle of the bar. Cards drop their add rows and the title goes, so more of your day fits.' },
+      { kind: 'fixed', text: 'Phones: every choice in the + menu opens the keyboard straight away, not just Win and Lesson.' },
     ],
   },
   {

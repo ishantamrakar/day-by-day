@@ -174,7 +174,9 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // a tap target into view first, so a hard-coded offset broke wherever
   // fonts render a little taller (CI). Measure wherever we actually are.
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
-  await p.evaluate(() => window.scrollBy(0, -150)); // clear of anything pinned at the top
+  // Back up to 150px, clear of anything pinned at the top, but stay scrolled:
+  // with no title on a phone (2026-12-12) the first task sits near the top.
+  await p.evaluate(() => window.scrollBy(0, -Math.min(150, window.scrollY - 40)));
   await settled(p);
   const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
   check('the page is scrolled before opening the menu', scrolledTo > 0, true);

@@ -47,7 +47,9 @@
 - **Phone add via the dock (2026-12-12, uncommitted, stacked on `feature/history-desktop` → `feature/phone-add`):**
   the cards' add rows are hidden ≤800px; the dock bar is Today · History · + · Areas · Settings with + a raised
   58px circle in the middle; the tour's "Add a task" points at the dock's + on a phone, then a new "Choose Task"
-  step (skipped on desktop). test-dock and test-first-run updated. 0.12.0 notes: 5 lines.
+  step (skipped on desktop). With the sheet open, the + turns into an ✕ in the same place (`.add-sheet-collapse`),
+  replacing the header ✕ on phones. Phones also lose the app title and tagline (header flat unless a good spell shows). The sheet's choices
+  open the keyboard at once (`primeKeyboard` stand-in field). 0.12.0 notes: 6 lines, the cap. test-dock, test-first-run and test-touch updated.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates

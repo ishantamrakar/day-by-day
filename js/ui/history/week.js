@@ -122,6 +122,11 @@ function buildSummary(wk, isThisWeek, start, history, state, ledger) {
   if (wk.sessions) bits.push(`${wk.sessions} focus session${wk.sessions === 1 ? '' : 's'} (${hm(wk.sessionMins / 60)})`);
   if (wk.driftedHours > 0) bits.push(`${hm(wk.driftedHours)} drifted`);
   if (bits.length) box.appendChild(el('p', 'history-day-drift', bits.join(' · ')));
+  // Counted days (H7): only ever how many did, never "of how many".
+  if (wk.countedDays) {
+    box.appendChild(el('p', 'history-day-insight history-day-counted',
+      `You did what you set out to on ${wk.countedDays} day${wk.countedDays === 1 ? '' : 's'}.`));
+  }
 
   // Last week, to the same weekday when this week isn't over: comparing a
   // Wednesday with a whole week would always read as "less".

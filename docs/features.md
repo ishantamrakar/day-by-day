@@ -98,6 +98,22 @@ The app has two views in `#main-content`, and a dock to move between them and to
     are faint and closed; a day opens it in the Day tab. Desktop shows each day's hours; phones show only the shade
     (the hours are in its label). A small legend: Fewer hours ▢▢▢▢▢ More.
   - **Where the month went:** hours per area, drawn like the Week's.
+- **Insights** (H7a, 2026-12-11; definitions agreed with the maintainer). Both are said only when they happened:
+  nothing marks a day that didn't count, and there is no run to break.
+  - **Strong stretch** (`strongStretches`, `js/core/insights.js`): any rolling hour with at least
+    `STRONG_FOCUSED_MINS` focused minutes. Rolling, not clock hours, so a 10:30–11:30 spell counts. Focused minutes
+    are a session's length × its focus %, spread over its exact start–end; two sessions at once can't count a minute
+    twice. Left out: hand-typed hours, approximate (pre-start-time) sessions, auto-closed ones (no focus % given).
+    Shown in the Day summary ("A strong stretch: 9:00 AM–10:10 AM, 1h 3m of it focused.") and as a warm band on the
+    timeline; after saving a focus session that is part of one, a quiet toast names it once (`showNoteToast`,
+    `js/ui/undo-toast.js`).
+  - **Did what you set out to** (`dayIntentionsOutcome`, `js/core/intentions.js`): a day counts when at least
+    two-thirds of its area intentions were met (one or two set: all of them), against its tasks' and quick wins'
+    corrected hours (not distractions). No intentions: neutral. Day: "You did what you set out to: 2 of 3 intentions
+    met."; Week and Month: "on N days" (never "of how many"); a small dot on the day in the Month calendar and on
+    the This Week card. The archive keeps each day's `focusIntentions` from 2026-12-11 (they were dropped at
+    rollover), so earlier days stay neutral.
+  - Still to come (H7b): the focus ring warming during a strong stretch, and a "best hours" time-of-day strip.
 - **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
   marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout

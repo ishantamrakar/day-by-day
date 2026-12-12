@@ -109,7 +109,13 @@ function buildSummary(mo, isThisMonth) {
   if (mo.tasksDone) bits.push(`${mo.tasksDone} thing${mo.tasksDone === 1 ? '' : 's'} done`);
   if (mo.driftedHours > 0) bits.push(`${hm(mo.driftedHours)} drifted`);
   if (bits.length) box.appendChild(el('p', 'history-day-drift', bits.join(' · ')));
+  if (mo.countedDays) box.appendChild(countedLine(mo.countedDays));
   return box;
+}
+
+// Counted days (H7): only ever how many did, never "of how many".
+function countedLine(n) {
+  return el('p', 'history-day-insight history-day-counted', `You did what you set out to on ${n} day${n === 1 ? '' : 's'}.`);
 }
 
 // Monday-first, like the Week. Blank cells before the 1st line it up.
@@ -134,9 +140,11 @@ function buildCalendar(mo, todayDate, goToDay) {
     cell.dataset.date = d.date;
     cell.dataset.level = String(shadeLevel(d.hours, busiest));
     if (d.date === todayDate) cell.classList.add('today');
+    if (d.rec && d.rec.intentions && d.rec.intentions.counted) cell.classList.add('met');
     if (!d.counted) cell.classList.add('ahead');
     cell.disabled = !d.counted;
-    cell.setAttribute('aria-label', `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}`);
+    const did = cell.classList.contains('met') ? ', did what you set out to' : '';
+    cell.setAttribute('aria-label', `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}${did}`);
     cell.appendChild(el('span', 'history-month-num', String(at(d.date).getDate())));
     cell.appendChild(el('span', 'history-month-hours', d.hours > 0 ? hm(d.hours) : ''));
     if (goToDay && d.counted) cell.addEventListener('click', () => goToDay(d.date));

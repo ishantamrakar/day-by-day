@@ -27,6 +27,14 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.12.0',
+    date: '2026-12-11',
+    items: [
+      { kind: 'new', text: 'Strong stretches: an hour or more of real focus is marked in History, and named once when the session ends.' },
+      { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-11',
     items: [

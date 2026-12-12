@@ -26,8 +26,24 @@ import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
 import { hintWhenShown } from './hints.js';
 import { genId } from '../core/store.js';
+import { dayRecord } from '../core/history.js';
+import { strongStretches } from '../core/insights.js';
+import { showNoteToast } from './undo-toast.js';
 
 let _ctx = null;
+// After a session is saved: if it is part of a strong stretch of focus
+// (js/core/insights.js), say so once, quietly. Said only when it happened;
+// a session that wasn't one gets no message (H7, 2026-12-11).
+function noteStrongStretch(session) {
+  const rec = dayRecord(ctx.state.date, { today: ctx.state });
+  if (!rec) return;
+  const end = session.timestamp, start = session.startedAt || end;
+  const st = strongStretches(rec.sessions).find(x => x.end >= start && x.start <= end);
+  if (!st) return;
+  const t = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  showNoteToast(`✦ A strong stretch of focus: ${t(st.start)}–${t(st.end)}`);
+}
+
 export function configure(c) { _ctx = c; }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -1337,6 +1353,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       ctx.render(); // refresh goal card hours pill
       overlay.remove();
       activeFocusOverlay = null;
+      noteStrongStretch(session);
     });
 
     const skipBtn = document.createElement('button');

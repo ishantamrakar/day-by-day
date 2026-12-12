@@ -9,6 +9,7 @@
 
 import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { strongStretches } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
 
 // Height of one hour on the timeline. A 15-minute session is then 14px, still
@@ -195,6 +196,19 @@ function buildSummary(rec) {
     });
     box.appendChild(chips);
   }
+  // Insights (H7): said when they happened, never when they didn't.
+  const strong = strongStretches(rec.sessions);
+  strong.forEach(st => {
+    const p = el('p', 'history-day-insight history-day-strong',
+      `A strong stretch: ${clock(st.start)}–${clock(st.end)}, ${formatHours(st.focusedMins / 60, '0m')} of it focused.`);
+    box.appendChild(p);
+  });
+  if (rec.intentions && rec.intentions.counted) {
+    const { set, met } = rec.intentions;
+    box.appendChild(el('p', 'history-day-insight history-day-counted', set === 1
+      ? 'You gave your life area the time you meant to.'
+      : `You did what you set out to: ${met} of ${set} intentions met.`));
+  }
   return box;
 }
 
@@ -209,18 +223,31 @@ function buildTimeline(rec) {
     return wrap;
   }
   const dayStart = dayStartMs(rec.date);
+  const strong = strongStretches(rec.sessions);
   stretches.forEach((r, i) => {
     if (i > 0) {
       const gap = r.fromHour - stretches[i - 1].toHour;
       wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between sessions`));
     }
-    wrap.appendChild(buildStretch(r, dayStart));
+    wrap.appendChild(buildStretch(r, dayStart, strong));
   });
   return wrap;
 }
 
-function buildStretch(r, dayStart) {
+function buildStretch(r, dayStart, strong = []) {
   const tl = el('div', 'history-timeline');
+  // Strong stretches (H7) as a soft band behind the sessions, with an edge
+  // in the gutter; the summary above says when.
+  const hourOf = ms => (ms - dayStart) / 3600e3;
+  strong.forEach(st => {
+    const from = Math.max(r.fromHour, hourOf(st.start)), to = Math.min(r.toHour, hourOf(st.end));
+    if (to <= from) return;
+    const band = el('div', 'history-strong-band');
+    band.style.top = `${(from - r.fromHour) * HOUR_PX}px`;
+    band.style.height = `${(to - from) * HOUR_PX}px`;
+    band.title = `A strong stretch: ${clock(st.start)}–${clock(st.end)}`;
+    tl.appendChild(band);
+  });
   tl.style.height = `${(r.toHour - r.fromHour) * HOUR_PX}px`;
   for (let h = r.fromHour; h <= r.toHour; h++) {
     const line = el('div', 'history-timeline-hour');

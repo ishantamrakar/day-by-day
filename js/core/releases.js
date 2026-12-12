@@ -27,6 +27,17 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.11.0',
+    date: '2026-12-11',
+    items: [
+      { kind: 'new', text: 'History → Day: look back at any day. Your focus sessions on a timeline, what got done, and the hours each life area got.' },
+      { kind: 'new', text: 'Fix a past day\'s hours: sessions closed automatically ask for a look, and "Correct hours" shows what changes and keeps your reason.' },
+      { kind: 'new', text: 'History → Week, and a This Week card on Today: each day\'s hours by life area, what got done, and how it compares with last week.' },
+      { kind: 'new', text: 'History → Month: the month as a calendar, each day shaded by its hours. Tap a day to open it.' },
+      { kind: 'fixed', text: 'Logging, deleting or undoing a Done Today item now updates Today\'s Progress straight away.' },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-10',
     items: [

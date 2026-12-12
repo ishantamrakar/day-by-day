@@ -3,42 +3,33 @@
 //
 // DOM. Not portable.
 //
-// A shell for now (2026-12-10): each tab says, calmly, what it will show.
-// Later branches fill one tab each; give each its own module in this folder
-// (day.js, week.js, month.js) and swap it in through TABS[].render, so this
-// file stays the frame: heading, tabs, the one panel.
+// Each tab draws itself through TABS[].render, from a module of its own in
+// this folder (day.js, week.js, month.js). A tab without one would show its
+// title and text as a calm placeholder. This file stays the frame: heading,
+// tabs, the one panel.
 //
 // Tabs follow the WAI-ARIA tabs pattern: arrow keys move between them
 // (roving tabindex), the panel is labelled by the selected tab.
 
+import { renderDay, showDay } from './day.js';
+import { renderWeek } from './week.js';
+import { renderMonth } from './month.js';
+
 const TABS = [
-  {
-    id: 'day',
-    label: 'Day',
-    title: 'One day at a time',
-    text: 'Soon you can look back at any single day here: what you gave your time to, what got done, what you learned along the way.',
-  },
-  {
-    id: 'week',
-    label: 'Week',
-    title: 'A week, gently',
-    text: 'Soon: how a week\'s hours spread across your life areas. Not a score to beat, just a picture of where your time went.',
-  },
-  {
-    id: 'month',
-    label: 'Month',
-    title: 'The shape of a month',
-    text: 'Soon: a month at a glance, and the days you showed up for. Every one of them counts.',
-  },
+  { id: 'day', label: 'Day', render: renderDay },
+  { id: 'week', label: 'Week', render: renderWeek },
+  { id: 'month', label: 'Month', render: renderMonth },
 ];
 
 let mounted = null; // { tabs: [button], panel }
 let selected = 'day';
 
-// Builds the page into `container` the first time History is shown.
-// Cheap to call on every visit: only the first call builds.
+// Builds the page into `container` the first time History is shown, and
+// redraws the open tab on every later visit: the day may have changed since
+// (a session saved, a task done, a new day begun).
 export function mountHistoryPage(container) {
-  if (!container || mounted) return;
+  if (!container) return;
+  if (mounted) { select(selected); return; }
 
   const head = document.createElement('div');
   head.className = 'history-head';
@@ -88,6 +79,20 @@ export function mountHistoryPage(container) {
   select(selected);
 }
 
+function goToDay(date) {
+  showDay(date);
+  select('day');
+  mounted.tabs.find(b => b.dataset.tab === 'day').focus({ preventScroll: true });
+}
+
+// Which tab History opens on next (the Today page's week card opens Week).
+// Before the page is built it just sets the starting tab.
+export function showTab(id) {
+  if (!TABS.some(t => t.id === id)) return;
+  selected = id;
+  if (mounted) select(id);
+}
+
 function select(id) {
   selected = id;
   const tab = TABS.find(t => t.id === id);
@@ -99,6 +104,8 @@ function select(id) {
   const { panel } = mounted;
   panel.setAttribute('aria-labelledby', `history-tab-${id}`);
   panel.innerHTML = '';
+  // A tab can open another: the Week chart's days open the Day tab.
+  if (tab.render) { tab.render(panel, { goToDay }); return; }
   const box = document.createElement('div');
   box.className = 'history-placeholder';
   const h = document.createElement('h3');

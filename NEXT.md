@@ -36,9 +36,10 @@
   keeps every day and Done Today; sessions get `startedAt`.
 - **Merged: `feature/hours-record` (H2, #47)** (the hours record, `daybyday_ledger`) and **`feature/dock` (H3, #48)**
   (Today / History views, the dock, the + sheet, Enter opens the area picker).
-- **Releasing 0.10.0 (2026-12-10):** notes dated, CHANGELOG up to date (#49). The develop → main PR (#50) failed
-  the commit check on two commits from before the convention; `fix/commit-check-history` skips commits older than
-  the check (`CONVENTION_START`). Then merge #50, tag `v0.10.0`. The next user-visible change starts a 0.11.0 entry (and bumps package.json).
+- **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
+  (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
+- **Merged: H4a Day (#51), H4b corrections (#52), H5 Week (#53), H6 Month (#54).** History is complete for 0.11.0.
+- **Release 0.11.0 (2026-12-11, uncommitted on develop's working tree):** date set in releases.js, CHANGELOG entry.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -57,12 +58,12 @@
 
 ## Next up (agreed plan)
 
-1. **Finish 0.10.0:** commit the release branch, PR into develop, PR develop → main, tag `v0.10.0`.
-2. **H4 `feature/history-day`:** fill History's Day tab from archived days and the hours record
-   (`js/ui/history/day.js`): timeline, needs-review items, tucked-away corrections.
-3. H5 week + overview card on Today → H6 month → H7 power hours / streaks.
-4. **Icon sprite** (roadmap.md § Backlog): every icon from one `icons.svg` of Phosphor symbols, dock icons and the
-   + sheet's emoji included.
+1. **Ship 0.11.0:** `chore/release-0.11.0` → PR into develop → `develop → main` PR → tag `v0.11.0`.
+2. **After it's live:** recover the lost midnight hours of 2026-12-09 with History → Day → Correct hours.
+3. **H7 `feature/day-insights`:** power hours and streaks. Agree the definitions with the maintainer first. Suggested:
+   a power hour = a clock hour with ≥45 focused minutes; a streak = consecutive days with focused time in one area,
+   shown only while it runs (never "lost your streak").
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

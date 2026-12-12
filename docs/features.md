@@ -51,8 +51,57 @@ The app has two views in `#main-content`, and a dock to move between them and to
   scroll position is kept for the way back. The tour always runs on Today (`showView('today', { replace: true })`
   before it starts).
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
-  (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). For now each tab says calmly what it will show;
-  later branches fill one tab each, as their own modules in `js/ui/history/`.
+  (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
+  `js/ui/history/` (day.js, week.js, month.js). The open tab redraws on every visit.
+- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
+  a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
+  - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
+    counts toward its area, as everywhere, and is also named ("15m of it drifted").
+  - **The timeline:** each focus session as a block from its start to its end, tinted with its area. Sessions from
+    before 2026-12-10 have no recorded start: they're placed from their end and length, drawn dashed and marked
+    "approx." (maintainer, 2026-12-10). A session closed automatically says so. A session past midnight runs past
+    the "Midnight" line (it counts on the day it began). Sessions under 3 hours apart share a stretch of the hour
+    scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
+  - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
+  - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+- **Reviewing and correcting a past day** (H4b, 2026-12-10, `js/ui/history/correct.js`). A past day is never edited;
+  its hours change only through the hours record (data-model.md § Hours record):
+  - **Needs a look:** each session the app closed by itself ("left running and closed automatically, with 2h
+    counted. Does that look right?") is listed above the timeline and ringed on it until reviewed. **Looks right**
+    records a `review` (0h). **Correct it** opens the correction window on that session.
+  - **Correct hours,** tucked away at the end of a past day (never on today, which is edited on the Today page):
+    pick a task, Done Today item, distraction or auto-closed session; set the hours and minutes it should show
+    (0–24h; raising covers time never logged); the window shows exactly what changes ("Tax forms, on this day:
+    3h 30m → 2h 45m. Chores, all time: 10h → 9h 15m.") and saves only with a reason ("What happened?"). Correcting
+    a session corrects the task its time went to as well. Escape or Cancel saves nothing.
+  - History then shows the corrected numbers only (maintainer, 2026-12-10); the record keeps the original and the
+    reason. The area's all-time total follows.
+- **History → Week** (H5, 2026-12-11, `js/ui/history/week.js`; numbers from `weekRecord` / `compareWeeks` in
+  `js/core/history.js`, built from the Day view's own day records, corrections included, so the two always agree).
+  Weeks run Monday to Sunday. ‹ › step a week (not past the earliest week with a record, nor past this one).
+  - **Summary:** the week's hours across its life areas ("so far" for this week), things done, focus sessions and
+    their time, time drifted.
+  - **Last week, fairly:** the current week is compared with last week *up to the same weekday* ("by this point last
+    week"), a past week with the whole week before. Within a tenth (and at least half an hour) it reads "About the
+    same"; otherwise "1h more" or "1h less … Lighter weeks count too." Never "better" or "worse".
+  - **Day by day:** a column per day, its bar stacked by life area (largest at the bottom), scaled to the busiest day
+    but never below 4h. A day's column opens it in the Day tab; days still ahead are faint and closed.
+  - **Where the week went:** hours per area, as bars of the largest.
+- **History → Month** (H6, 2026-12-11, `js/ui/history/month.js`; numbers from `monthRecord` / `shadeLevel` in
+  `js/core/history.js`, which share `spanRecord` with the week, so a month always adds up its days). ‹ › step a month
+  (not past the first month with a record, nor past this one).
+  - **Summary:** the month's hours across its life areas ("so far" for this month), "You showed up on N days" (days
+    with any hours: each day counts on its own, no streak), things done, time drifted.
+  - **Calendar:** Monday first, like the Week. Each day is shaded in one hue by its hours against the month's busiest
+    day (`SHADE_LEVELS`, never against less than `MIN_SHADE_SCALE_HOURS`, so a light month stays light); any hours
+    at all get the lightest shade. An empty day is just unshaded, never marked missed. Today is outlined; days ahead
+    are faint and closed; a day opens it in the Day tab. Desktop shows each day's hours; phones show only the shade
+    (the hours are in its label). A small legend: Fewer hours ▢▢▢▢▢ More.
+  - **Where the month went:** hours per area, drawn like the Week's.
+- **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
+  marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
+  summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout
+  now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer

@@ -61,7 +61,12 @@ that section header and is headed for the named file.
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
 | Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
-| The History page: title, Day / Week / Month tabs (placeholders for now) | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`, built on first visit). Each tab's content goes in its own module in `js/ui/history/` |
+| The History page: title, Day / Week / Month tabs | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`: built on first visit, redraws the open tab on each). Each tab's content is its own module in `js/ui/history/`, plugged in through `TABS[].render` |
+| History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`) |
+| History → Week: hours per day by area, last week compared | ✅ `js/core/history.js` (`weekStart`, `addDays`, `weekRecord`, `compareWeeks`); drawn by `js/ui/history/week.js` (`renderWeek`, `configureWeek`). A day's column opens the Day tab through `goToDay`, which history-page.js passes to every tab's render |
+| History → Month: a calendar shaded by hours | ✅ `js/core/history.js` (`monthStart`, `addMonths`, `monthDates`, `monthRecord`, `shadeLevel`; `spanRecord` adds up any run of days for both week and month); drawn by `js/ui/history/month.js` (`renderMonth`, `configureMonth`) |
+| The This Week card on Today | ✅ `js/ui/week-card.js` (`renderWeekCard`, called from app.js `renderSummary`); `index.html` `#week-section`. "See the week" uses history-page.js `showTab('week')` |
+| History: needs a look, Correct hours (past days) | ✅ the window: `js/ui/history/correct.js` (`openCorrection`); the numbers: `js/core/history.js` (`dayAdjustments`, `correctionPlan`, `itemKey`, `sessionKey`); the writes: app.js `correctPastHours` (through `logHours`) and `recordReview`. data-model.md § Hours record |
 | The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
 | The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
 | Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |

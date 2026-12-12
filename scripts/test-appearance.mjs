@@ -9,7 +9,7 @@
 // The drift is a requestAnimationFrame loop and the swirls are timers, so the
 // suite runs on Playwright's fake clock, paused: the shapes move only when
 // the test runs the clock, and "moving or not" is exact, not a race.
-import { runSuite, addGoal, booted } from './harness.mjs';
+import { runSuite, addGoal, booted, noonToday } from './harness.mjs';
 
 const layerShown = (p) => p.evaluate(() => getComputedStyle(document.querySelector('#blob-layer')).display !== 'none');
 // A drift wrapper's transform, before and after a second of (fake) time.
@@ -28,7 +28,7 @@ const openSettings = async (p) => {
 const closeSettings = (p) => p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
 await runSuite('Appearance: background shapes', 8321, async ({ page, check }) => {
-  await page.clock.install();
+  await page.clock.install({ time: noonToday() });
   await page.reload();
   await booted(page);
   await pause(page);

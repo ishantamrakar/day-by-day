@@ -10,6 +10,11 @@
 > 3. Hand over commit commands; the maintainer commits, pushes, and opens a PR into `develop`.
 > 4. After it merges to `develop`, a `develop → main` PR ships it (push to `main` auto-deploys to Pages).
 >
+> **One exception (maintainer, 2026-12-10):** a small change that touches only CI, `scripts/`, or docs (no app code:
+> nothing in `index.html`, `style.css`, `app.js` or `js/`) may be committed straight to `develop`. CI doesn't run on a
+> direct push, so still run `npm run check` first; the next `develop → main` PR runs full CI over it. App code always
+> goes through a PR. `main` is never committed to directly. See [docs/dev-workflow.md](docs/dev-workflow.md) § Branches.
+>
 > **Release notes (required for anything a user can notice).** In the same change, add a line to the newest entry in
 > [js/core/releases.js](js/core/releases.js): a new feature, a visible improvement, or a fix a user could have hit.
 > Write it for users, in plain words ("Phones: tasks take half the space"), tagged `new` / `better` / `fixed`; never a

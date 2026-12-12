@@ -39,7 +39,13 @@
 - **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
 - **Merged: H4a Day (#51), H4b corrections (#52), H5 Week (#53), H6 Month (#54).** History is complete for 0.11.0.
-- **Release 0.11.0 (2026-12-11, uncommitted on develop's working tree):** date set in releases.js, CHANGELOG entry.
+- **Released 0.11.0 (2026-12-11, #56, tag `v0.11.0`).** The release merge used `--delete-branch` and deleted
+  `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
+- **`feature/day-insights` (H7a, 2026-12-11, uncommitted):** strong stretches (any rolling hour with ≥50 focused
+  min; Day summary + timeline band; a quiet toast after the session) and days that did what they set out to (≥⅔ of
+  the day's intentions; Day line, dots on Month and the This Week card, "on N days" in Week/Month; never a shortfall
+  mark). The archive now keeps `focusIntentions`. New 0.12.0 release entry; package.json 0.12.0. Suite
+  test-history-insights.mjs (8336–8337).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -58,11 +64,10 @@
 
 ## Next up (agreed plan)
 
-1. **Ship 0.11.0:** `chore/release-0.11.0` → PR into develop → `develop → main` PR → tag `v0.11.0`.
-2. **After it's live:** recover the lost midnight hours of 2026-12-09 with History → Day → Correct hours.
-3. **H7 `feature/day-insights`:** power hours and streaks. Agree the definitions with the maintainer first. Suggested:
-   a power hour = a clock hour with ≥45 focused minutes; a streak = consecutive days with focused time in one area,
-   shown only while it runs (never "lost your streak").
+1. **Commit `feature/day-insights` (H7a), PR into develop.**
+2. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
+3. **H7b:** the focus ring warms after 45 focused minutes (ambient, no popup), and a "best hours" time-of-day strip
+   in Week/Month ("You focus best 9–11 AM").
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

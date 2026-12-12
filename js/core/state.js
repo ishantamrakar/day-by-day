@@ -184,6 +184,10 @@ export function archiveDay(ds) {
         successes: ds.successes || [],
         failures: ds.failures || [],
         focusSessions: ds.focusSessions || [],
+        // The day's area intentions, so History can tell which days you did
+        // what you set out to (H7). Until 2026-12-11 they were dropped here.
+        ...(ds.focusIntentions && Object.keys(ds.focusIntentions).length
+          ? { focusIntentions: { ...ds.focusIntentions } } : {}),
       });
       storageSet(HISTORY_KEY, JSON.stringify(h));
     }

@@ -153,7 +153,7 @@ function buildSummary(wk, isThisWeek, start, history, state, ledger) {
 // One column per day: a bar stacked by life area, the day's hours above it.
 function buildChart(wk, todayDate, goToDay) {
   currentGoToDay = goToDay;
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-main');
   sec.appendChild(el('h4', 'history-day-section-title', 'Day by day'));
   const chart = el('div', 'history-week-chart');
   const scale = Math.max(MIN_SCALE_HOURS, ...wk.days.map(d => d.hours));
@@ -190,7 +190,7 @@ function buildChart(wk, todayDate, goToDay) {
 
 // Hours per area for the week, as bars of the week's total.
 function buildAreas(wk) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-side');
   sec.appendChild(el('h4', 'history-day-section-title', 'Where the week went'));
   const ul = el('ul', 'history-week-areas');
   const top = wk.areas[0].hours;

@@ -69,7 +69,7 @@ export function renderDay(panel) {
   const toReview = rec.sessions.filter(s => s.needsReview);
   if (toReview.length) root.appendChild(buildReview(rec, toReview));
   root.appendChild(buildTimeline(rec));
-  const lists = el('div', 'history-day-lists');
+  const lists = el('div', 'history-day-lists history-col-side');
   addList(lists, 'Top 5', rec.tasks, t => taskRow(t));
   addList(lists, 'Done Today', rec.quick, q => itemRow(q));
   addList(lists, '5 to Avoid', rec.distractions, d => itemRow(d));
@@ -213,7 +213,7 @@ function buildSummary(rec) {
 // Focus sessions as blocks on an hour scale: one stretch per cluster of
 // sessions, with long empty gaps between them folded into a line.
 function buildTimeline(rec) {
-  const wrap = el('section', 'history-day-section');
+  const wrap = el('section', 'history-day-section history-col-main');
   wrap.appendChild(el('h4', 'history-day-section-title', 'Focus sessions'));
   // Hours logged by hand and journal entries are ticks (H7b): they join the
   // stretches so the timeline reaches them, as zero-length items.

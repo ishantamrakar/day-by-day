@@ -131,4 +131,17 @@ await runSuite('History week: the page and the card', 8333, async ({ page, check
   check('› back to this week, and › stops there', [
     await page.evaluate(() => document.querySelector('#history-week-title').textContent), await page.isDisabled('.history-week [data-step="next"]'),
   ], ['December 7 – 13', true]);
+
+  // On a computer History uses the width (maintainer, 2026-12-12: one narrow
+  // column left the right side empty and the area bars below the fold); a
+  // phone keeps one column. Measured, since it's a layout rule.
+  const layout = () => page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const main = box('.history-week .history-col-main'), side = box('.history-week .history-col-side');
+    const title = box('.history-head'), tabs = box('.history-tabs');
+    return { sideBy: side.left >= main.right && side.top < main.bottom, titleRow: tabs.top < title.bottom };
+  });
+  check('wide: where the week went sits beside the chart; title and tabs on one row', await layout(), { sideBy: true, titleRow: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  check('phone: one column, title above the tabs', await layout(), { sideBy: false, titleRow: false });
 });

@@ -7358,13 +7358,58 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */
-/* Left-aligned with the header above it, at a reading width. */
+/* Left-aligned with the header above it. On a wide screen it uses the width
+   (maintainer, 2026-12-12: a 760px column left most of a desktop empty). */
 .history-view {
-  max-width: 760px;
+  max-width: 1240px;
   margin: 8px 0 40px;
 }
 
 .history-head { margin-bottom: 20px; }
+
+/* Heading and tabs: stacked on a phone, one row on a wide screen, so the
+   day starts higher up the page. */
+@media (min-width: 900px) {
+  /* History has no banner under the header, so the header's own bottom
+     padding and the view's top margin left a gap (maintainer, 2026-12-12). */
+  html[data-view="history"] #header { padding-bottom: 20px; }
+  html[data-view="history"] .history-view { margin-top: 0; }
+  .history-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+  }
+  .history-top .history-head,
+  .history-top .history-tabs { margin-bottom: 0; }
+}
+
+/* Two columns inside a tab once the panel is wide enough: the chart,
+   calendar or timeline (.history-col-main) beside where the time went or
+   the day's lists (.history-col-side); everything else spans both. A
+   container query, so it follows the panel's own width whether the
+   sidebar is open or not. Phones keep one column. */
+.history-panel { container-type: inline-size; }
+@container (min-width: 820px) {
+  .history-day,
+  .history-week,
+  .history-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .history-day > *,
+  .history-week > *,
+  .history-month > * { grid-column: 1 / -1; }
+  .history-day > .history-col-main,
+  .history-week > .history-col-main,
+  .history-month > .history-col-main { grid-column: 1; }
+  .history-day > .history-col-side,
+  .history-week > .history-col-side,
+  .history-month > .history-col-side { grid-column: 2; }
+}
 
 .history-title {
   font-size: 1.6rem;

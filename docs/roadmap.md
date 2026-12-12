@@ -71,11 +71,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
   recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
   by default; (4) a screenshot check of every screen in both modes. Then, if wanted, a user's own palette: it
   only needs to set the five palette channels; the derived colours follow.
-- **History on desktop** (maintainer, 2026-12-11). Phones look fine, but on desktop the History panel is one narrow
-  column: a lot of empty space to its right, and you scroll past the chart or calendar to reach the per-area bars
-  ("Where the week/month went"). Use the width: e.g. the chart or calendar and the area bars side by side in Week
-  and Month, and the timeline beside the lists in Day. Phone layout stays as it is. Screenshots at both sizes
-  before and after.
 - **Icon sprite** (maintainer, 2026-12-10). The ~56 inline SVG icons are pasted per use across 12 files, and the
   dock's are hand-drawn rather than Phosphor (docs/design-system.md § Icons). Move every icon into one `icons.svg`
   of named Phosphor `<symbol>`s, used as `<svg><use href="icons.svg#sun"/></svg>` (an `icon(name)` helper in

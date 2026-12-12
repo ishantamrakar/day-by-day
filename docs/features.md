@@ -53,6 +53,10 @@ The app has two views in `#main-content`, and a dock to move between them and to
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
   `js/ui/history/` (day.js, week.js, month.js). The open tab redraws on every visit.
+  **On a wide screen** (2026-12-12): the title and tabs share one row (from 900px), and once the panel itself is
+  820px wide (a container query, so it follows the sidebar) each tab becomes two columns: `.history-col-main` (the
+  timeline, chart or calendar, and best hours) beside `.history-col-side` (the day's lists, or where the week/month
+  went); everything else spans both. Phones keep one column.
 - **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time

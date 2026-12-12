@@ -42,12 +42,10 @@
 - **Released 0.11.0 (2026-12-11, #56, tag `v0.11.0`).** The release merge used `--delete-branch` and deleted
   `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
 - **Merged: H7a insights (#57).**
-- **H7b (2026-12-11, uncommitted on develop's working tree → `feature/good-spells`):** the H7a "strong stretch" became
-  a **good spell** (≥2h, breaks ≤20m, ≥75% focused; sessions and journal entries are evidence). Day: band + ticks
-  (hand-logged hours, journal entries). Live: a breathing glow at the top of the app (in `#blob-layer`) and a
-  header status while in a spell; fades when the break runs out. Today's rhythm in the Life Areas panel. Best hours
-  in Week/Month. Journal entries' times recorded as `journalAt` and archived. Nothing on the focus screen
-  (maintainer: Ultra Focus is there). 0.12.0 notes now 3 lines.
+- **Merged: H7b good spells (#58).**
+- **History on desktop (2026-12-12, uncommitted on develop's working tree → `feature/history-desktop`):** title and
+  tabs share a row from 900px, with less gap under the header; each tab becomes two columns once the panel is ≥820px
+  (container query): `.history-col-main` beside `.history-col-side`. Phones unchanged. Roadmap item removed.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -66,13 +64,11 @@
 
 ## Next up (agreed plan)
 
-1. **Commit H7b on `feature/good-spells`, PR into develop.**
-2. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
-3. **Release 0.12.0** when the maintainer says.
-4. **History on desktop** (roadmap.md § Backlog): use the width, e.g. chart/calendar and area bars side by side;
-   phones unchanged.
-5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Commit `feature/history-desktop`, PR into develop.**
+2. **Release 0.12.0** when the maintainer says.
+3. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

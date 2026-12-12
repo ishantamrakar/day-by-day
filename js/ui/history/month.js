@@ -123,7 +123,7 @@ function countedLine(n) {
 
 // Monday-first, like the Week. Blank cells before the 1st line it up.
 function buildCalendar(mo, todayDate, goToDay) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-main');
   sec.appendChild(el('h4', 'history-day-section-title', 'Day by day'));
   const grid = el('div', 'history-month-grid');
   const monday = weekStart(mo.start);
@@ -171,7 +171,7 @@ function buildCalendar(mo, todayDate, goToDay) {
 
 // Hours per area for the month, drawn like the Week's.
 function buildAreas(mo) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-side');
   sec.appendChild(el('h4', 'history-day-section-title', 'Where the month went'));
   const ul = el('ul', 'history-week-areas');
   const top = mo.areas[0].hours;

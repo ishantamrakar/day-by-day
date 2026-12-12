@@ -11,7 +11,10 @@
 // the test runs the clock, and "moving or not" is exact, not a race.
 import { runSuite, addGoal, booted, noonToday } from './harness.mjs';
 
-const layerShown = (p) => p.evaluate(() => getComputedStyle(document.querySelector('#blob-layer')).display !== 'none');
+// The shapes, not their layer: the good-spell glow shares the layer and stays
+// when the shapes are off (H7b, 2026-12-11).
+const layerShown = (p) => p.evaluate(() => [...document.querySelectorAll('#blob-layer .blob-drift')]
+  .some((b) => getComputedStyle(b).display !== 'none'));
 // A drift wrapper's transform, before and after a second of (fake) time.
 const drifting = async (p) => {
   const read = () => p.evaluate(() => document.querySelector('#blob1-drift').style.transform);

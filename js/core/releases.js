@@ -30,7 +30,8 @@ export const RELEASES = [
     version: '0.12.0',
     date: '2026-12-11',
     items: [
-      { kind: 'new', text: 'Strong stretches: an hour or more of real focus is marked in History, and named once when the session ends.' },
+      { kind: 'new', text: 'Good spells: two hours or more of steady focus, short breaks included. A warm glow at the top of the app while you\'re in one; marked in History.' },
+      { kind: 'new', text: 'Today\'s rhythm in Life Areas, journal entries on History\'s timeline, and your best hours of the day in History → Week and Month.' },
       { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
     ],
   },

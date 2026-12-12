@@ -11,6 +11,7 @@
 
 import { monthRecord, monthStart, addMonths, weekStart, recordedDays, shadeLevel, SHADE_LEVELS } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { buildBestHours } from './best-hours.js';
 
 let ctx = null;
 let selected = null; // the first day of the month shown, or null for this month
@@ -62,6 +63,8 @@ export function renderMonth(panel, { goToDay } = {}) {
   root.appendChild(buildSummary(mo, isThisMonth));
   root.appendChild(buildCalendar(mo, state.date, goToDay));
   if (mo.areas.length) root.appendChild(buildAreas(mo));
+  const best = buildBestHours(mo.days);
+  if (best) root.appendChild(best);
   panel.appendChild(root);
 }
 

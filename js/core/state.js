@@ -188,6 +188,8 @@ export function archiveDay(ds) {
         // what you set out to (H7). Until 2026-12-11 they were dropped here.
         ...(ds.focusIntentions && Object.keys(ds.focusIntentions).length
           ? { focusIntentions: { ...ds.focusIntentions } } : {}),
+        // When its journal entries were written (H7b, since 2026-12-11).
+        ...(Array.isArray(ds.journalAt) && ds.journalAt.length ? { journalAt: [...ds.journalAt] } : {}),
       });
       storageSet(HISTORY_KEY, JSON.stringify(h));
     }

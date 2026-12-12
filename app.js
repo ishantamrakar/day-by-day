@@ -72,6 +72,7 @@ import { configureWeek } from './js/ui/history/week.js';
 import { configureMonth } from './js/ui/history/month.js';
 import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
+import * as TodaySpell from './js/ui/today-spell.js';
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -841,6 +842,7 @@ if (tab.active) (function () {
   // js/core/journal.js.
   Journal.configure({
     get state() { return state; },
+    onJournalWritten: () => TodaySpell.renderTodaySpell(),
     successesListEl, failuresListEl, successInputEl, failureInputEl,
     addSuccessBtn, addFailureBtn, undoStack,
     saveState, getCategoryById, makeEditable, logHours, render,
@@ -867,7 +869,7 @@ if (tab.active) (function () {
   // FocusMode and DoneToday configure() calls above pass renderSummary by
   // value, and a const here would still be in its temporal dead zone then.
   // The week card follows every change the summary does (hours, done).
-  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); }
+  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); }
 
   function updateAddButtonVisibility() {
     const activeGoalCount = getActiveGoals().length;
@@ -941,6 +943,7 @@ if (tab.active) (function () {
     getLedger: () => ledger,
     getCategoryById,
   });
+  TodaySpell.configure({ getState: () => state, getLedger: () => ledger });
   WeekCard.configure({
     getState: () => state,
     loadHistory: CoreState.loadHistory,

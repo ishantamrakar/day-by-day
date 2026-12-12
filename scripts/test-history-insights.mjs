@@ -1,42 +1,79 @@
-// Day insights (H7): strong stretches of focus, and days that did what they
-// set out to.
+// Day insights (H7): good spells of focus (in History and live, as a glow at
+// the top of the app), today's rhythm, your best hours, and days that did
+// what they set out to.
 //
-// Why this exists: both are encouragement, so both must be earned and never
-// turn into a score. A strong stretch must need a real hour of focus (not a
-// long half-focused session, not two tabs counting one minute twice, not a
-// guessed or auto-closed session). A day counts at two-thirds of its
-// intentions; a day with none is neutral; a day that didn't count gets no
-// mark at all. The archive must keep each day's intentions (until 2026-12-11
-// they were dropped at midnight, so no past day could count).
+// Why this exists: all of it is encouragement, so it must be earned and
+// never turn into a score. A good spell needs a real run of work (two hours,
+// short breaks, mostly focused: maintainer, 2026-12-11, after an hour was
+// judged too short), not one half-focused session, not two tabs counting a
+// minute twice, not guessed, auto-closed or hand-typed time. Journal entries
+// are evidence too: one written in a break splits it. Its note after a
+// session comes once, from the session that made it; the glow stays through
+// short breaks and fades when the break runs out. A day counts at
+// two-thirds of its intentions; a day with none is neutral; a day that didn't
+// count gets no mark at all. The archive must keep each day's intentions
+// (until 2026-12-11 they were dropped at midnight).
 //
 // The rules are checked directly, then the page on Thursday 10 December 2026.
 import { runSuite, booted, addGoal, startFocusSession } from './harness.mjs';
-import { strongStretches } from '../js/core/insights.js';
+import { goodSpells, dayRhythm, bestHours, activeSpell } from '../js/core/insights.js';
 import { dayIntentionsOutcome } from '../js/core/intentions.js';
-import { dayRecord, weekRecord } from '../js/core/history.js';
+import { dayRecord, weekRecord, dayStartMs } from '../js/core/history.js';
 
-const at = (hm) => new Date(`2026-12-10T${hm}:00`).getTime();
+const at = (hm, date = '2026-12-10') => new Date(`${date}T${hm}:00`).getTime();
 const ses = (hm, mins, focusPct, extra = {}) => ({
   start: at(hm), end: at(hm) + mins * 60000, approximate: false,
   session: { focusPct, totalMins: mins, ...extra },
 });
-const span = (st) => st.map((x) => [new Date(x.start).toTimeString().slice(0, 5), new Date(x.end).toTimeString().slice(0, 5), x.focusedMins]);
+const hhmm = (ms) => new Date(ms).toTimeString().slice(0, 5);
+const span = (list) => list.map((x) => [hhmm(x.start), hhmm(x.end), x.focusedMins]);
 
 await runSuite('Day insights: the rules', 8336, async ({ check }) => {
-  check('an hour and ten minutes at 90%: one strong stretch, the session\'s own times', span(strongStretches([ses('09:00', 70, 90)])), [['09:00', '10:10', 63]]);
-  check('55 minutes fully focused counts: the hour holding it has 55 focused', span(strongStretches([ses('09:00', 55, 100)])), [['09:00', '09:55', 55]]);
-  check('a stretch starts and ends in focus, not in the idle minutes its hour reaches into',
-    span(strongStretches([ses('08:40', 15, 0), ses('09:00', 55, 100)])), [['09:00', '09:55', 55]]);
-  check('a long session at 80% never reaches 50 in any hour', strongStretches([ses('09:00', 150, 80)]), []);
-  check('two sessions close together make one stretch across the break',
-    span(strongStretches([ses('09:00', 30, 100), ses('09:35', 30, 100)])), [['09:00', '10:05', 60]]);
-  check('…but not with hours between them', strongStretches([ses('09:00', 30, 100), ses('12:00', 30, 100)]), []);
-  check('two sessions at once (two tabs) can\'t count a minute twice', strongStretches([ses('09:00', 40, 100), ses('09:00', 40, 100)]), []);
+  check('sessions with short breaks make one good spell, breaks included',
+    span(goodSpells([ses('09:00', 50, 100), ses('09:55', 50, 100), ses('10:55', 30, 100)])), [['09:00', '11:25', 130]]);
+  check('one long session at 80% is one too (2½ hours, 80% focused)', span(goodSpells([ses('09:00', 150, 80)])), [['09:00', '11:30', 120]]);
+  check('not under two hours, however focused', goodSpells([ses('09:00', 55, 100), ses('10:00', 45, 100)]), []);
+  check('not under three-quarters focused', goodSpells([ses('09:00', 130, 70)]), []);
+  check('a break longer than 20 minutes ends it', goodSpells([ses('09:00', 60, 100), ses('10:25', 60, 100)]), []);
+  check('a scattered start doesn\'t spoil the rest: the part that qualifies is the spell',
+    span(goodSpells([ses('08:00', 60, 20), ses('09:05', 60, 100), ses('10:10', 60, 100)])), [['09:05', '11:10', 120]]);
+  check('a scattered tail doesn\'t spoil the morning: the part that qualifies is the spell',
+    span(goodSpells([ses('09:00', 60, 100), ses('10:05', 60, 100), ses('11:10', 60, 20)])), [['09:00', '11:05', 120]]);
+  check('two sessions at once (two tabs) can\'t count a minute twice',
+    goodSpells([ses('09:00', 60, 100), ses('09:00', 60, 100), ses('10:15', 45, 20)]), []);
+  check('a journal entry in a 30-minute break shows you were still at it: the break is two of 15',
+    [goodSpells([ses('09:00', 60, 100), ses('10:30', 60, 100)]).length, span(goodSpells([ses('09:00', 60, 100), ses('10:30', 60, 100)], [at('10:15')]))],
+    [0, [['09:00', '11:30', 120]]]);
   check('left out: approximate, closed automatically, no focus % given', [
-    strongStretches([{ ...ses('09:00', 70, 100), approximate: true }]),
-    strongStretches([ses('09:00', 70, 100, { unattended: true })]),
-    strongStretches([ses('09:00', 70, undefined)]),
+    goodSpells([{ ...ses('09:00', 130, 100), approximate: true }]),
+    goodSpells([ses('09:00', 130, 100, { unattended: true })]),
+    goodSpells([ses('09:00', 130, undefined)]),
   ], [[], [], []]);
+
+  const rhythm = dayRhythm([ses('09:00', 30, 100), ses('09:30', 15, 40)], dayStartMs('2026-12-10'));
+  check('the rhythm: focused minutes per quarter hour', [rhythm.length, rhythm[35], rhythm[36], rhythm[37], rhythm[38], rhythm[39]], [96, 0, 15, 15, 6, 0]);
+
+  const spellDay = (date) => ({ dayStart: dayStartMs(date), spells: [{ start: at('09:00', date), end: at('11:10', date) }] });
+  check('best hours: the two-hour window your spells fall in most', bestHours([spellDay('2026-12-07'), spellDay('2026-12-08')]).peak, { from: 9, to: 11 });
+  check('…said only once spells happened on two days', bestHours([spellDay('2026-12-07'), { dayStart: 0, spells: [] }]).peak, null);
+
+  const morning = [ses('09:00', 60, 100), ses('10:10', 60, 100)]; // a spell, 9:00–11:10
+  check('still in the spell during a short break; out once the break runs past 20 minutes', [
+    hhmm(activeSpell(morning, [], at('11:25')).spell.start), hhmm(activeSpell(morning, [], at('11:25')).until), activeSpell(morning, [], at('11:31')),
+  ], ['09:00', '11:30', null]);
+  check('…a journal entry in the break keeps it going', hhmm(activeSpell(morning, [at('11:25')], at('11:40')).until), '11:45');
+  check('…and no spell, no glow', activeSpell([ses('09:00', 60, 100)], [], at('10:05')), null);
+
+  const ticks = dayRecord('2026-12-10', {
+    history: [{ date: '2026-12-10', goals: [{ name: 'Essay', category: 'career', hours: 1 }], journalAt: [at('11:00')] }],
+    ledger: [
+      { day: '2026-12-10', at: at('14:00'), source: 'hand', kind: 'task', name: 'Essay', category: 'career', delta100: 50 },
+      { day: '2026-12-10', at: at('15:00'), source: 'hand', kind: 'distraction', name: 'News', category: 'career', delta100: 50 },
+      { day: '2026-12-10', at: at('16:00'), source: 'timer', kind: 'task', name: 'Essay', category: 'career', delta100: 50 },
+    ],
+  }).logs;
+  check('ticks: journal entries, and hours logged by hand for tasks, at their moment (not drift, not timed)',
+    ticks.map((l) => [l.atMin, l.kind, l.hours ?? null]), [[660, 'journal', null], [840, 'task', 0.5]]);
 
   check('no intentions: neutral, neither counted nor missed', [dayIntentionsOutcome({}, { a: 5 }), dayIntentionsOutcome(undefined, {})], [null, null]);
   check('one or two set: all of them', [
@@ -61,29 +98,39 @@ await runSuite('Day insights: the rules', 8336, async ({ check }) => {
 });
 
 await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
-  await page.clock.install({ time: new Date('2026-12-10T08:00:00').getTime() });
-  await page.evaluate(({ strongStart }) => {
+  await page.clock.install({ time: new Date('2026-12-10T09:00:00').getTime() });
+  // Two mornings with a good spell, 9:00–11:10 (two hours at 90%, a 10-minute break).
+  const spell = (date) => {
+    const s = new Date(`${date}T09:00:00`).getTime();
+    return [
+      { id: `${date}a`, goalName: 'Report', category: 'career', startedAt: s, timestamp: s + 60 * 60000, totalMins: 60, focusPct: 90 },
+      { id: `${date}b`, goalName: 'Report', category: 'career', startedAt: s + 70 * 60000, timestamp: s + 130 * 60000, totalMins: 60, focusPct: 90 },
+    ];
+  };
+  await page.evaluate(({ s7, s8 }) => {
     localStorage.clear();
     localStorage.setItem('daybyday_sidebar', 'collapsed');
     const day = (date, x) => ({ date, goals: [], quickDone: [], distractions: [], successes: [], failures: [], focusSessions: [], ...x });
     localStorage.setItem('daybyday_history', JSON.stringify([
-      day('2026-12-07', { goals: [{ name: 'Report', category: 'career', hours: 1, progress: 100 }] }), // no intentions: neutral
+      day('2026-12-07', { goals: [{ name: 'Report', category: 'career', hours: 1.8, progress: 100 }], focusSessions: s7 }), // no intentions: neutral
       day('2026-12-08', {
         focusIntentions: { career: 1, fitness: 1 },
-        goals: [{ name: 'Report', category: 'career', hours: 1.25, progress: 100 }],
+        goals: [{ name: 'Report', category: 'career', hours: 1.8, progress: 100 }],
         quickDone: [{ name: 'Run', category: 'fitness', hours: 1 }],
-        focusSessions: [{ id: 's1', goalName: 'Report', category: 'career', startedAt: strongStart, timestamp: strongStart + 70 * 60000, totalMins: 70, focusPct: 90 }],
+        focusSessions: s8,
       }),
     ]));
     // Yesterday's day, still open: booting today archives it.
     localStorage.setItem('daybyday_data', JSON.stringify({
-      date: '2026-12-09', focusIntentions: { career: 2 }, goals: [], distractions: [], successes: [], failures: [], quickDone: [], focusSessions: [],
+      date: '2026-12-09', focusIntentions: { career: 2 }, journalAt: [1765300000000], goals: [], distractions: [], successes: ['A win'], failures: [], quickDone: [], focusSessions: [],
     }));
-  }, { strongStart: new Date('2026-12-08T09:00:00').getTime() });
+  }, { s7: spell('2026-12-07'), s8: spell('2026-12-08') });
   await page.reload({ waitUntil: 'networkidle' });
   await booted(page);
-  check('midnight archives the day with its intentions (dropped until 2026-12-11)', await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('daybyday_history')).find((d) => d.date === '2026-12-09')?.focusIntentions), { career: 2 });
+  check('midnight archives the day with its intentions and journal times (both dropped until 2026-12-11)', await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('daybyday_history')).find((x) => x.date === '2026-12-09');
+    return [d?.focusIntentions, d?.journalAt];
+  }), [{ career: 2 }, [1765300000000]]);
   // Give that Wednesday 1h of its 2h intention (set, not met), and start today clean.
   await page.evaluate(() => {
     const h = JSON.parse(localStorage.getItem('daybyday_history')).filter((d) => d.date !== '2026-12-09');
@@ -102,33 +149,41 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   // History → Day, Tuesday.
   await page.click('.dock-rail [data-view-link="history"]');
   await page.waitForSelector('.history-day');
-  const insights = () => page.evaluate(() => [...document.querySelectorAll('.history-day-insight')].map((p) => p.textContent));
+  const insights = () => page.evaluate(() => [...document.querySelectorAll('.history-day .history-day-insight')].map((p) => p.textContent));
   await page.fill('.history-day-pick', '2026-12-08');
   await page.dispatchEvent('.history-day-pick', 'change');
   await page.waitForFunction(() => document.querySelector('.history-day-title')?.textContent.includes('December 8'));
-  check('Day: the strong stretch and the day that counted, said plainly', await insights(), [
-    'A strong stretch: 9:00 AM–10:10 AM, 1h 3m of it focused.', 'You did what you set out to: 2 of 2 intentions met.',
+  check('Day: the good spell and the day that counted, said plainly', await insights(), [
+    'A good spell: 9:00 AM–11:10 AM, 1h 48m focused.', 'You did what you set out to: 2 of 2 intentions met.',
   ]);
-  check('…and the stretch shown on the timeline', await page.locator('.history-strong-band').count(), 1);
+  check('…one band over the whole spell, break included', await page.locator('.history-spell-band').count(), 1);
   await page.click('.history-day [data-step="next"]');
   await page.waitForFunction(() => document.querySelector('.history-day-title')?.textContent.includes('December 9'));
   check('a day that fell short of its intentions gets no line at all', await insights(), []);
 
   await page.click('#history-tab-week');
-  check('Week: how many days did, never "of how many"', await page.evaluate(() =>
-    document.querySelector('.history-week .history-day-counted')?.textContent), 'You did what you set out to on 1 day.');
+  check('Week: how many days did (never "of how many"), and your best hours', await page.evaluate(() => [
+    document.querySelector('.history-week .history-day-counted')?.textContent,
+    document.querySelector('.history-week .history-best-hours .history-day-insight')?.textContent,
+    [...document.querySelectorAll('.history-week .history-best-hour.peak')].map((h) => h.dataset.hour),
+  ]), ['You did what you set out to on 1 day.', 'Your good spells tend to fall between 9 AM and 11 AM.', ['9', '10']]);
   await page.click('#history-tab-month');
-  check('Month: the same dot, and the count', await page.evaluate(() => [
+  check('Month: the same dot, the count, the best hours', await page.evaluate(() => [
     [...document.querySelectorAll('.history-month-day.met')].map((d) => d.dataset.date), document.querySelector('.history-month .history-day-counted')?.textContent,
-  ]), [['2026-12-08'], 'You did what you set out to on 1 day.']);
+    !!document.querySelector('.history-month .history-best-hours'),
+  ]), [['2026-12-08'], 'You did what you set out to on 1 day.', true]);
 
-  // A focus session today: a short one says nothing, a strong one says so once.
+  // Today, live: a 55-minute session, a 10-minute break, then a second one.
+  // Finishing it makes a good spell: a note names it once, the glow breathes
+  // at the top of the app, today's rhythm warms. It stays through a short
+  // break (longer with a journal entry) and fades when the break runs out.
   await page.click('.dock-rail [data-view-link="today"]');
   await addGoal(page, 'Write the essay');
-  const focusFor = async (mins, pct) => {
-    await page.click('#goals-list .task-focus-btn');
-    await startFocusSession(page);
-    await page.clock.fastForward(mins * 60000);
+  const glow = () => page.evaluate(() => [
+    !!document.querySelector('.spell-glow.active'), document.querySelector('.spell-status')?.textContent || '',
+  ]);
+  const begin = async () => { await page.click('#goals-list .task-focus-btn'); await startFocusSession(page); };
+  const finish = async (pct) => {
     await page.click('.focus-done-btn');
     await page.waitForSelector('.focus-pct-slider');
     await page.evaluate((v) => {
@@ -139,10 +194,49 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
     await page.click('.focus-exit-actions .focus-entry-start');
     await page.waitForSelector('.focus-modal-overlay', { state: 'detached' });
   };
-  await focusFor(20, 100);
-  check('a short session: no note', await page.locator('.note-toast').count(), 0);
-  await page.clock.fastForward(3 * 3600e3);
-  await focusFor(55, 100);
-  check('55 minutes fully focused: a quiet note naming the stretch', await page.evaluate(() =>
-    /^✦ A strong stretch of focus: \d{1,2}:\d{2} [AP]M–\d{1,2}:\d{2} [AP]M$/.test(document.querySelector('.note-toast')?.textContent || '')), true);
+  await begin();
+  await page.clock.fastForward(55 * 60000);
+  await finish(100);
+  check('under two hours: no note, no glow', [await page.locator('.note-toast').count(), (await glow())[0]], [0, false]);
+  await page.clock.fastForward(10 * 60000);
+  await begin();
+  await page.clock.fastForward(57 * 60000);
+  await finish(90);
+  check('two hours in: a quiet note naming the spell', await page.evaluate(() =>
+    /^✦ A good spell of focus: \d{1,2}:\d{2} AM–\d{1,2}:\d{2} (AM|PM)$/.test(document.querySelector('.note-toast')?.textContent || '')), true);
+  const [on, pill] = await glow();
+  check('…the glow at the top of the app, saying since when', [on, /^✦ In a good spell since \d{1,2}:\d{2} AM$/.test(pill)], [true, true]);
+  check('…and today\'s rhythm in the sidebar, the spell warm', await page.evaluate(() => [
+    !document.getElementById('sidebar-rhythm').hidden, document.querySelectorAll('#sidebar-rhythm .rhythm-slot.in-spell').length > 0,
+    document.querySelector('.sidebar-rhythm-now')?.textContent,
+  ]), [true, true, '✦ good spell']);
+  await page.clock.fastForward(10 * 60000); // the note fades; the glow stays through the break
+  check('the note fades; the glow stays through a short break', [await page.locator('.note-toast').count(), (await glow())[0]], [0, true]);
+  await begin();
+  await page.clock.fastForward(20 * 60000);
+  await finish(100);
+  check('a session that extends the same spell doesn\'t say it again', await page.locator('.note-toast').count(), 0);
+  await page.clock.fastForward(15 * 60000);
+  await page.fill('#success-input', 'Finished the outline');
+  await page.click('#add-success-btn');
+  await page.clock.fastForward(15 * 60000);
+  check('a journal entry in the break keeps it going (30 minutes since the session)', (await glow())[0], true);
+  await page.clock.fastForward(6 * 60000);
+  check('…and once the break runs out, the glow fades by itself', await glow(), [false, '']);
+
+  // Hours logged by hand today: a tick on today's timeline.
+  await page.fill('#quick-input', 'Tidied the desk');
+  await page.press('#quick-input', 'Enter');
+  await page.waitForSelector('.quick-add-hours-input');
+  await page.fill('.quick-add-hours-input', '1');
+  await page.click('.quick-add-modal .btn-primary');
+  await page.click('.dock-rail [data-view-link="history"]');
+  await page.click('#history-tab-day');
+  await page.fill('.history-day-pick', '2026-12-10');
+  await page.dispatchEvent('.history-day-pick', 'change');
+  await page.waitForFunction(() => document.querySelector('.history-day-title')?.textContent.includes('December 10'));
+  check('an hour logged by hand and the journal entry: ticks on the timeline, not blocks', await page.evaluate(() => [
+    document.querySelectorAll('.history-log-tick:not(.journal)').length, document.querySelectorAll('.history-log-tick.journal').length,
+    document.querySelectorAll('.history-session').length,
+  ]), [1, 1, 3]);
 });

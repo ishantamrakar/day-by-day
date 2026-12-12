@@ -41,11 +41,13 @@
 - **Merged: H4a Day (#51), H4b corrections (#52), H5 Week (#53), H6 Month (#54).** History is complete for 0.11.0.
 - **Released 0.11.0 (2026-12-11, #56, tag `v0.11.0`).** The release merge used `--delete-branch` and deleted
   `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
-- **`feature/day-insights` (H7a, 2026-12-11, uncommitted):** strong stretches (any rolling hour with ≥50 focused
-  min; Day summary + timeline band; a quiet toast after the session) and days that did what they set out to (≥⅔ of
-  the day's intentions; Day line, dots on Month and the This Week card, "on N days" in Week/Month; never a shortfall
-  mark). The archive now keeps `focusIntentions`. New 0.12.0 release entry; package.json 0.12.0. Suite
-  test-history-insights.mjs (8336–8337).
+- **Merged: H7a insights (#57).**
+- **H7b (2026-12-11, uncommitted on develop's working tree → `feature/good-spells`):** the H7a "strong stretch" became
+  a **good spell** (≥2h, breaks ≤20m, ≥75% focused; sessions and journal entries are evidence). Day: band + ticks
+  (hand-logged hours, journal entries). Live: a breathing glow at the top of the app (in `#blob-layer`) and a
+  header status while in a spell; fades when the break runs out. Today's rhythm in the Life Areas panel. Best hours
+  in Week/Month. Journal entries' times recorded as `journalAt` and archived. Nothing on the focus screen
+  (maintainer: Ultra Focus is there). 0.12.0 notes now 3 lines.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -64,10 +66,9 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/day-insights` (H7a), PR into develop.**
+1. **Commit H7b on `feature/good-spells`, PR into develop.**
 2. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
-3. **H7b:** the focus ring warms after 45 focused minutes (ambient, no popup), and a "best hours" time-of-day strip
-   in Week/Month ("You focus best 9–11 AM").
+3. **Release 0.12.0** when the maintainer says.
 4. **History on desktop** (roadmap.md § Backlog): use the width, e.g. chart/calendar and area bars side by side;
    phones unchanged.
 5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.

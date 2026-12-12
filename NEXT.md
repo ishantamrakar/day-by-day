@@ -43,9 +43,11 @@
   `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
 - **Merged: H7a insights (#57).**
 - **Merged: H7b good spells (#58).**
-- **History on desktop (2026-12-12, uncommitted on develop's working tree → `feature/history-desktop`):** title and
-  tabs share a row from 900px, with less gap under the header; each tab becomes two columns once the panel is ≥820px
-  (container query): `.history-col-main` beside `.history-col-side`. Phones unchanged. Roadmap item removed.
+- **History on desktop (2026-12-12, committed on `feature/history-desktop`, a0a14b5, PR pending).**
+- **Phone add via the dock (2026-12-12, uncommitted, stacked on `feature/history-desktop` → `feature/phone-add`):**
+  the cards' add rows are hidden ≤800px; the dock bar is Today · History · + · Areas · Settings with + a raised
+  58px circle in the middle; the tour's "Add a task" points at the dock's + on a phone, then a new "Choose Task"
+  step (skipped on desktop). test-dock and test-first-run updated. 0.12.0 notes: 5 lines.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -64,7 +66,7 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-desktop`, PR into develop.**
+1. **PR `feature/history-desktop` into develop, then commit `feature/phone-add` (stacked on it) and PR it after.**
 2. **Release 0.12.0** when the maintainer says.
 3. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.

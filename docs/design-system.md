@@ -199,10 +199,13 @@ Today, History and the dock).
 liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
-**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · Add ·
-Areas**, each a column of icon and `--fs-label` label, at least 44px each way. `--dock-bar-h` (64px) plus
+**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
+Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
+to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a 58px circle in the middle that rises
+out of the bar, ringed in the bar's own colour (`--surface-solid`) so the bar seems to curve round it, no visible
+label (`aria-label="Add"`). Five items keep it centred. `--dock-bar-h` (64px) plus
 `env(safe-area-inset-bottom)` for the iPhone home indicator; frosted (`--glass-rgb` at 0.94 + blur) with a hairline on
-top. Icons sit in a 28px box, the height of the Add disc, so the labels line up; the current view gets a soft pill
+top. Icons sit in a 28px box so the labels line up; the current view gets a soft pill
 behind its icon. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
 area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
 scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast

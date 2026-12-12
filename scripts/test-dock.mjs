@@ -183,11 +183,24 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
   await p.goto(url, { waitUntil: 'networkidle' });
   await booted(p);
 
-  check('the dock is a bar along the bottom: Today, History, Add, Areas; the rail is gone', await p.evaluate(() => ({
-    bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.textContent.trim()),
+  check('the dock is a bar along the bottom: Today, History, Add, Areas, Settings; the rail is gone', await p.evaluate(() => ({
+    bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()),
     rail: !!document.querySelector('.sidebar-rail')?.getClientRects().length,
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
-  })), { bar: ['Today', 'History', 'Add', 'Areas'], rail: false, atBottom: true });
+  })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
+  // + is how a phone adds (maintainer, 2026-12-12): in the middle, a circle,
+  // rising out of the bar; the cards' add rows are gone.
+  check('…+ is a circle in the middle that rises out of the bar', await p.evaluate(() => {
+    const disc = document.querySelector('#dock-bar .dock-bar-add-disc').getBoundingClientRect();
+    const bar = document.querySelector('#dock-bar').getBoundingClientRect();
+    return {
+      centred: Math.abs((disc.left + disc.right) / 2 - innerWidth / 2) <= 1,
+      round: Math.round(disc.width) === Math.round(disc.height) && getComputedStyle(document.querySelector('#dock-bar .dock-bar-add-disc')).borderRadius === '50%',
+      raised: disc.top < bar.top,
+    };
+  }), { centred: true, round: true, raised: true });
+  check('…and no card has an add row', await p.evaluate(() =>
+    [...document.querySelectorAll('.add-task-row')].filter((r) => r.getClientRects().length).length), 0);
   check('…each target at least 44px', await p.evaluate(() =>
     [...document.querySelectorAll('#dock-bar .dock-bar-btn')].every((b) => {
       const r = b.getBoundingClientRect();

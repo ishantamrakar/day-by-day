@@ -3417,7 +3417,9 @@ footer {
   }
 
   /* ── Dock bar (phones; style.css § Dock has the why) ──
-     Today, History, +, Areas along the bottom, above the home indicator.
+     Today, History, +, Areas, Settings along the bottom, above the home
+     indicator. + is the way to add on a phone (the cards' add rows are
+     hidden, below), so it sits in the middle as a raised circle.
      Under the drawer's scrim (99) and the drawer (100), so an open drawer
      covers it like the rest of the page. */
   .dock-bar {
@@ -3459,8 +3461,8 @@ footer {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Every icon sits in a 28px box, the + disc's height, so the four
-     labels line up. */
+  /* Every icon sits in a 28px box, so the labels line up (the raised +
+     has none). */
   .dock-bar-btn > svg { position: relative; margin: 4px 0; }
 
   /* Where you are: a soft pill behind the icon, the label in green. */
@@ -3479,26 +3481,45 @@ footer {
 
   .dock-bar-btn:active { background: rgba(var(--primary-rgb), 0.06); }
 
-  .dock-bar-add { color: var(--primary); }
-
+  /* The raised +: a circle that rises out of the bar, ringed in the bar's
+     own colour so the bar seems to curve round it. No label (aria-label
+     says Add): the circle is the call. */
+  .dock-bar-add { color: var(--primary); overflow: visible; }
+  .dock-bar-add .dock-bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .dock-bar-add-disc {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 28px;
-    border-radius: 14px;
+    width: 58px;
+    height: 58px;
+    margin-top: -30px;
+    border-radius: 50%;
     color: var(--on-color);
+    border: 4px solid var(--surface-solid);
     background:
       linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
       var(--action);
-    box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12),
-                0 3px 10px rgba(var(--action-rgb), 0.3),
+    box-shadow: 0 -2px 8px rgba(var(--shadow-rgb), 0.08),
+                0 6px 16px rgba(var(--action-rgb), 0.35),
                 inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+    transition: transform 0.15s ease;
   }
+  .dock-bar-add-disc svg { width: 24px; height: 24px; }
 
   .dock-bar-add:active { background: none; }
-  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.95); }
+  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.94); }
+
+  /* Phones add through the dock's + (maintainer, 2026-12-12): each card's
+     add row goes, which gives the cards back their space. Desktop keeps
+     them. Same width as the dock bar, so wherever a row is hidden, + is
+     there. */
+  .add-task-row { display: none; }
 
   /* The last card ends above the bar, never under it. */
   #main-content,

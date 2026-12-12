@@ -206,10 +206,10 @@ export function openSettingsModal() {
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) overlay.remove(); });
 }
 
-// Two ways in: the rail's gear (desktop) and the drawer header's gear (phones,
-// where the rail is hidden; without it Settings, and so export, was
-// unreachable on a phone).
-['settings-btn', 'sidebar-settings-btn'].forEach(id => {
+// Three ways in: the rail's gear (desktop), the dock bar's and the drawer
+// header's (phones, where the rail is hidden; without one Settings, and so
+// export, was unreachable on a phone).
+['settings-btn', 'dock-settings-btn', 'sidebar-settings-btn'].forEach(id => {
   const btn = document.getElementById(id);
   if (btn) btn.addEventListener('click', openSettingsModal);
 });

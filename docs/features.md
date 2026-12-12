@@ -136,8 +136,10 @@ The app has two views in `#main-content`, and a dock to move between them and to
   now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
-  along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer
-  (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). The view you're on is marked
+  along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
+  drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
+  (maintainer, 2026-12-12): a raised circle in the middle of the bar, and the cards have no add rows there (the space
+  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
@@ -151,7 +153,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task
   window pre-filled with what was typed; Done Today opens Log completed task (area and hours). Before, Enter filed the
   item under General without asking, and time logged on it went to the wrong area. Wins and lessons have no area, so
-  Enter there still adds at once. The rows stay on desktop and phones (typing straight into a card is good).
+  Enter there still adds at once. The rows are desktop only since 2026-12-12 (phones add through the dock's +).
   Distractions gained the window too (title "Add to 5 to Avoid", no Repeatable: a distraction never carries forward).
 
 ## First run (2026-12)

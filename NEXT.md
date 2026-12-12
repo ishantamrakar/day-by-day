@@ -68,8 +68,10 @@
 2. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
 3. **H7b:** the focus ring warms after 45 focused minutes (ambient, no popup), and a "best hours" time-of-day strip
    in Week/Month ("You focus best 9–11 AM").
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+4. **History on desktop** (roadmap.md § Backlog): use the width, e.g. chart/calendar and area bars side by side;
+   phones unchanged.
+5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

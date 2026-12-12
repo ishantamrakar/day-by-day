@@ -3417,7 +3417,9 @@ footer {
   }
 
   /* ── Dock bar (phones; style.css § Dock has the why) ──
-     Today, History, +, Areas along the bottom, above the home indicator.
+     Today, History, +, Areas, Settings along the bottom, above the home
+     indicator. + is the way to add on a phone (the cards' add rows are
+     hidden, below), so it sits in the middle as a raised circle.
      Under the drawer's scrim (99) and the drawer (100), so an open drawer
      covers it like the rest of the page. */
   .dock-bar {
@@ -3459,8 +3461,8 @@ footer {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Every icon sits in a 28px box, the + disc's height, so the four
-     labels line up. */
+  /* Every icon sits in a 28px box, so the labels line up (the raised +
+     has none). */
   .dock-bar-btn > svg { position: relative; margin: 4px 0; }
 
   /* Where you are: a soft pill behind the icon, the label in green. */
@@ -3479,26 +3481,45 @@ footer {
 
   .dock-bar-btn:active { background: rgba(var(--primary-rgb), 0.06); }
 
-  .dock-bar-add { color: var(--primary); }
-
+  /* The raised +: a circle that rises out of the bar, ringed in the bar's
+     own colour so the bar seems to curve round it. No label (aria-label
+     says Add): the circle is the call. */
+  .dock-bar-add { color: var(--primary); overflow: visible; }
+  .dock-bar-add .dock-bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .dock-bar-add-disc {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 28px;
-    border-radius: 14px;
+    width: 58px;
+    height: 58px;
+    margin-top: -30px;
+    border-radius: 50%;
     color: var(--on-color);
+    border: 4px solid var(--surface-solid);
     background:
       linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
       var(--action);
-    box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12),
-                0 3px 10px rgba(var(--action-rgb), 0.3),
+    box-shadow: 0 -2px 8px rgba(var(--shadow-rgb), 0.08),
+                0 6px 16px rgba(var(--action-rgb), 0.35),
                 inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+    transition: transform 0.15s ease;
   }
+  .dock-bar-add-disc svg { width: 24px; height: 24px; }
 
   .dock-bar-add:active { background: none; }
-  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.95); }
+  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.94); }
+
+  /* Phones add through the dock's + (maintainer, 2026-12-12): each card's
+     add row goes, which gives the cards back their space. Desktop keeps
+     them. Same width as the dock bar, so wherever a row is hidden, + is
+     there. */
+  .add-task-row { display: none; }
 
   /* The last card ends above the bar, never under it. */
   #main-content,
@@ -6541,6 +6562,16 @@ footer {
     display: none;
   }
 
+  /* No title or tagline on phones either (maintainer, 2026-12-12): the
+     screen goes to the cards. The header stays, empty and flat, as the home
+     of the good-spell status (js/ui/today-spell.js), which shows only while
+     you're in one. */
+  .app-title,
+  .tagline { display: none; }
+  #header { padding: 0; gap: 0; }
+  #header:has(.spell-status.active) { padding: 4px 0 14px; }
+  .spell-status { margin-top: 0; }
+
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
   .sidebar-header-settings {
@@ -7358,13 +7389,58 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */
-/* Left-aligned with the header above it, at a reading width. */
+/* Left-aligned with the header above it. On a wide screen it uses the width
+   (maintainer, 2026-12-12: a 760px column left most of a desktop empty). */
 .history-view {
-  max-width: 760px;
+  max-width: 1240px;
   margin: 8px 0 40px;
 }
 
 .history-head { margin-bottom: 20px; }
+
+/* Heading and tabs: stacked on a phone, one row on a wide screen, so the
+   day starts higher up the page. */
+@media (min-width: 900px) {
+  /* History has no banner under the header, so the header's own bottom
+     padding and the view's top margin left a gap (maintainer, 2026-12-12). */
+  html[data-view="history"] #header { padding-bottom: 20px; }
+  html[data-view="history"] .history-view { margin-top: 0; }
+  .history-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+  }
+  .history-top .history-head,
+  .history-top .history-tabs { margin-bottom: 0; }
+}
+
+/* Two columns inside a tab once the panel is wide enough: the chart,
+   calendar or timeline (.history-col-main) beside where the time went or
+   the day's lists (.history-col-side); everything else spans both. A
+   container query, so it follows the panel's own width whether the
+   sidebar is open or not. Phones keep one column. */
+.history-panel { container-type: inline-size; }
+@container (min-width: 820px) {
+  .history-day,
+  .history-week,
+  .history-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .history-day > *,
+  .history-week > *,
+  .history-month > * { grid-column: 1 / -1; }
+  .history-day > .history-col-main,
+  .history-week > .history-col-main,
+  .history-month > .history-col-main { grid-column: 1; }
+  .history-day > .history-col-side,
+  .history-week > .history-col-side,
+  .history-month > .history-col-side { grid-column: 2; }
+}
 
 .history-title {
   font-size: 1.6rem;
@@ -8239,6 +8315,56 @@ html:not([data-view="history"]) #history-view { display: none; }
     animation-duration: 0.22s;
   }
   .add-sheet-item { min-height: 76px; padding: 12px 10px; }
+
+  /* Opened from the dock's +: a collapse button sits where the + was
+     (js/ui/add-sheet.js addCollapse places it over the + exactly), the +
+     turned to an ✕, and the header's ✕ goes. */
+  .add-sheet.has-collapse { padding-bottom: var(--add-sheet-collapse-room); }
+  .add-sheet.has-collapse .add-sheet-header .cat-modal-close { display: none; }
+}
+
+.add-sheet-collapse {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--on-color);
+  border: 4px solid var(--bg);
+  background:
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
+    var(--action);
+  box-shadow: 0 6px 16px rgba(var(--action-rgb), 0.35), inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.add-sheet-collapse svg {
+  width: 24px;
+  height: 24px;
+  transform: rotate(45deg);
+  animation: add-sheet-collapse-turn 0.22s ease;
+}
+.add-sheet-collapse:active { transform: scale(0.94); }
+@keyframes add-sheet-collapse-turn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(45deg); }
+}
+
+/* js/ui/add-sheet.js primeKeyboard: an invisible field focused during the
+   tap so iPhone Safari opens the keyboard. Mid-screen, so it doesn't scroll
+   anything into view; 16px on touch like every field (no zoom), by the
+   (hover: none) rule above. */
+.keyboard-stand-in {
+  position: fixed;
+  top: 40%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes add-sheet-up {
@@ -8247,7 +8373,8 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .add-sheet { animation: none; }
+  .add-sheet,
+  .add-sheet-collapse svg { animation: none; }
   .add-sheet-item,
   .dock-btn,
   .history-tab { transition: none; }

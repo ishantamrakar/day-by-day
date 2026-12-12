@@ -26,7 +26,7 @@ const hourName = (h) => {
 export function buildBestHours(days) {
   const best = bestHours(days.filter(d => d.rec).map(d => ({ dayStart: dayStartMs(d.date), spells: goodSpells(d.rec.sessions) })));
   if (!best.peak) return null;
-  const sec = el('section', 'history-day-section history-best-hours');
+  const sec = el('section', 'history-day-section history-best-hours history-col-main');
   sec.appendChild(el('h4', 'history-day-section-title', 'Your best hours'));
   sec.appendChild(el('p', 'history-day-insight history-day-spell',
     `Your good spells tend to fall between ${hourName(best.peak.from)} and ${hourName(best.peak.to)}.`));

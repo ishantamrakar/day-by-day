@@ -199,10 +199,13 @@ Today, History and the dock).
 liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
-**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · Add ·
-Areas**, each a column of icon and `--fs-label` label, at least 44px each way. `--dock-bar-h` (64px) plus
+**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
+Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
+to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a 58px circle in the middle that rises
+out of the bar, ringed in the bar's own colour (`--surface-solid`) so the bar seems to curve round it, no visible
+label (`aria-label="Add"`). Five items keep it centred. `--dock-bar-h` (64px) plus
 `env(safe-area-inset-bottom)` for the iPhone home indicator; frosted (`--glass-rgb` at 0.94 + blur) with a hairline on
-top. Icons sit in a 28px box, the height of the Add disc, so the labels line up; the current view gets a soft pill
+top. Icons sit in a 28px box so the labels line up; the current view gets a soft pill
 behind its icon. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
 area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
 scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast
@@ -211,7 +214,9 @@ clears it (keep its `bottom` above `--dock-bar-h`).
 **The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
 (`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
 menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
-closes it and returns focus to the +.
+closes it and returns focus to the +. **Opened from the phone's dock** (2026-12-12): the sheet covers the bar, so a
+collapse button (`.add-sheet-collapse`, the + turned to ✕) sits exactly where the + was, and the header's ✕ goes; an
+accidental open closes with a second tap in the same place. The sheet leaves room for it under the tiles.
 
 **Motion:** the sheet slides in (0.18–0.22s) and the hover lifts are off under `prefers-reduced-motion`; a view switch
 has no animation at all.

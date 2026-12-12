@@ -42,12 +42,14 @@
 - **Released 0.11.0 (2026-12-11, #56, tag `v0.11.0`).** The release merge used `--delete-branch` and deleted
   `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
 - **Merged: H7a insights (#57).**
-- **H7b (2026-12-11, uncommitted on develop's working tree → `feature/good-spells`):** the H7a "strong stretch" became
-  a **good spell** (≥2h, breaks ≤20m, ≥75% focused; sessions and journal entries are evidence). Day: band + ticks
-  (hand-logged hours, journal entries). Live: a breathing glow at the top of the app (in `#blob-layer`) and a
-  header status while in a spell; fades when the break runs out. Today's rhythm in the Life Areas panel. Best hours
-  in Week/Month. Journal entries' times recorded as `journalAt` and archived. Nothing on the focus screen
-  (maintainer: Ultra Focus is there). 0.12.0 notes now 3 lines.
+- **Merged: H7b good spells (#58).**
+- **History on desktop (2026-12-12, committed on `feature/history-desktop`, a0a14b5, PR pending).**
+- **Phone add via the dock (2026-12-12, uncommitted, stacked on `feature/history-desktop` → `feature/phone-add`):**
+  the cards' add rows are hidden ≤800px; the dock bar is Today · History · + · Areas · Settings with + a raised
+  58px circle in the middle; the tour's "Add a task" points at the dock's + on a phone, then a new "Choose Task"
+  step (skipped on desktop). With the sheet open, the + turns into an ✕ in the same place (`.add-sheet-collapse`),
+  replacing the header ✕ on phones. Phones also lose the app title and tagline (header flat unless a good spell shows). The sheet's choices
+  open the keyboard at once (`primeKeyboard` stand-in field). 0.12.0 notes: 6 lines, the cap. test-dock, test-first-run and test-touch updated.
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -66,13 +68,11 @@
 
 ## Next up (agreed plan)
 
-1. **Commit H7b on `feature/good-spells`, PR into develop.**
-2. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
-3. **Release 0.12.0** when the maintainer says.
-4. **History on desktop** (roadmap.md § Backlog): use the width, e.g. chart/calendar and area bars side by side;
-   phones unchanged.
-5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **PR `feature/history-desktop` into develop, then commit `feature/phone-add` (stacked on it) and PR it after.**
+2. **Release 0.12.0** when the maintainer says.
+3. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

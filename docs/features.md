@@ -53,6 +53,10 @@ The app has two views in `#main-content`, and a dock to move between them and to
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
   `js/ui/history/` (day.js, week.js, month.js). The open tab redraws on every visit.
+  **On a wide screen** (2026-12-12): the title and tabs share one row (from 900px), and once the panel itself is
+  820px wide (a container query, so it follows the sidebar) each tab becomes two columns: `.history-col-main` (the
+  timeline, chart or calendar, and best hours) beside `.history-col-side` (the day's lists, or where the week/month
+  went); everything else spans both. Phones keep one column.
 - **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
@@ -132,8 +136,11 @@ The app has two views in `#main-content`, and a dock to move between them and to
   now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
-  along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer
-  (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). The view you're on is marked
+  along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
+  drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
+  (maintainer, 2026-12-12): a raised circle in the middle of the bar, and the cards have no add rows there (the space
+  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
+  title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
@@ -141,13 +148,15 @@ The app has two views in `#main-content`, and a dock to move between them and to
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's
   look, saved through the journal's `addSuccess` / `addFailure`. A full Top 5 says the task will wait in the backlog
   (the task window's own rule); a full 5 to Avoid greys Distraction out. Desktop: a panel beside the rail, level with
-  the +. Phones: a bottom sheet.
+  the +. Phones: a bottom sheet, closed by tapping the + again: it turns into an ✕ in the same place. Every choice
+  opens the keyboard at once: the tap focuses a hidden stand-in field (`primeKeyboard`), since iPhone Safari opens
+  the keyboard only for a field focused during the tap and the task windows focus theirs a moment later.
 - **Adding from History switches to Today first**, then opens the window over the card the item lands in (scrolled
   into view if it isn't), so you see it arrive; Back returns to History. History is for looking back, not adding.
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task
   window pre-filled with what was typed; Done Today opens Log completed task (area and hours). Before, Enter filed the
   item under General without asking, and time logged on it went to the wrong area. Wins and lessons have no area, so
-  Enter there still adds at once. The rows stay on desktop and phones (typing straight into a card is good).
+  Enter there still adds at once. The rows are desktop only since 2026-12-12 (phones add through the dock's +).
   Distractions gained the window too (title "Add to 5 to Avoid", no Repeatable: a distraction never carries forward).
 
 ## First run (2026-12)

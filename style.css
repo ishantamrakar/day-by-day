@@ -151,6 +151,99 @@
   }
 }
 
+/* ── Dark theme (2026-12-12) ─────────────────────────────────────────────
+   Palette "Evergreen night, green halved" (maintainer chose A2 from
+   mock-ups): a near-neutral charcoal with a hint of green; green stays where
+   it means something (buttons, progress, highlights). Set on <html> by the
+   head script in index.html (before first paint) and js/ui/theme.js.
+   Only roles change here, plus the palette greens lifted so they read on
+   dark. The night surfaces (focus mode, the undo toast) are already dark
+   and stay as they are. Life-area colours are content, not theme: fixed. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Palette: lighter greens, so text and fills in green read on charcoal */
+  --primary-rgb: 104, 196, 150;
+  --accent-rgb: 92, 180, 136;
+  --action-rgb: 64, 130, 100;
+
+  /* Derived: pale tints mix toward the page, not toward white */
+  --primary-light: color-mix(in srgb, var(--primary) 18%, var(--bg));
+  --accent-light: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  --secondary-light: color-mix(in srgb, var(--secondary) 16%, var(--bg));
+  --secondary-deep: var(--secondary);   /* amber text: the bright orange reads on dark */
+  --ring-distraction-light: color-mix(in srgb, var(--ring-distraction) 16%, var(--bg));
+  --tile-blue: color-mix(in srgb, #6E8BFF 18%, var(--bg));
+  --tile-lilac: color-mix(in srgb, #B48CFF 18%, var(--bg));
+
+  /* Roles */
+  --bg-rgb: 17, 21, 19;
+  --glass-rgb: 31, 37, 34;              /* dark glass: panels a step above the page */
+  --surface: rgba(var(--glass-rgb), 0.8);
+  --surface-solid: #1D2320;
+  --ink-rgb: 255, 255, 255;             /* washes go lighter on dark */
+  --text-rgb: 228, 234, 230;
+  --text-muted: #949E98;
+  --grey-faint-rgb: 45, 51, 48;
+  --grey-light-rgb: 94, 101, 97;
+  --placeholder: rgba(var(--text-rgb), 0.35);
+  --note-danger-text: #F2A9A6;
+  --note-warm-text: #F3C680;
+  --border: rgba(var(--ink-rgb), 0.07);
+  --border-subtle: rgba(var(--ink-rgb), 0.04);
+  --scrim-rgb: 0, 0, 0;
+
+  /* Shadows: deeper, and a faint light top edge instead of a white sheen */
+  --shadow-sm:    0 1px 2px rgba(var(--shadow-rgb), 0.3),
+                  0 1px 4px rgba(var(--shadow-rgb), 0.2);
+  --shadow:       0 1px 1px rgba(var(--shadow-rgb), 0.25),
+                  0 4px 10px rgba(var(--shadow-rgb), 0.25),
+                  0 12px 28px rgba(var(--shadow-rgb), 0.3),
+                  inset 0 1px 0 rgba(var(--ink-rgb), 0.06);
+  --shadow-hover: 0 2px 4px rgba(var(--shadow-rgb), 0.3),
+                  0 8px 18px rgba(var(--shadow-rgb), 0.3),
+                  0 20px 40px rgba(var(--shadow-rgb), 0.35),
+                  inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
+}
+@supports not (color: color-mix(in srgb, red 50%, white)) {
+  :root[data-theme="dark"] {
+    --primary-light: #1F3329;
+    --accent-light: #1E3128;
+    --secondary-light: #33291A;
+    --action-hover: #4A9272;
+    --secondary-deep-hover: #CC7F16;
+    --secondary-deep-lift: #FFAD40;
+    --distraction-hover: #E06E6E;
+    --ring-distraction-light: #352525;
+    --tile-blue: #1F2536;
+    --tile-lilac: #2A2336;
+  }
+}
+
+/* Dark theme: the few places a role alone can't carry. */
+/* The shapes drift in full colour on a light page; on dark they'd haze the
+   whole screen, so they're dimmed (the drift wrappers, not the layer: the
+   good-spell glow shares the layer and keeps its strength). */
+:root[data-theme="dark"] .blob-drift { opacity: 0.45; }
+/* Light rims where the light theme used white sheens: on dark glass a
+   rim the colour of the glass disappears. */
+:root[data-theme="dark"] .card-chip {
+  border-color: rgba(var(--ink-rgb), 0.09);
+  box-shadow: 0 4px 14px rgba(var(--shadow-rgb), 0.4), inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
+}
+/* White text on a green fill: on dark the palette greens are lifted for
+   green text, too light under white, so these fills use the button green. */
+:root[data-theme="dark"] .card-encouragement {
+  background: linear-gradient(135deg, var(--action), color-mix(in srgb, var(--action) 65%, var(--bg)));
+}
+:root[data-theme="dark"] .whats-new-tag-new { background: var(--action); }
+/* "+ hrs" sits on the page colour in light (a recessed slot); on dark that
+   read as a black hole. */
+:root[data-theme="dark"] .goal-hours-pill--empty {
+  background: rgba(var(--ink-rgb), 0.03);
+  border-color: rgba(var(--ink-rgb), 0.14);
+}
+
 
 /* === Reset === */
 *, *::before, *::after {
@@ -6004,6 +6097,42 @@ footer {
 }
 
 /* A setting with a switch: label and hint on the left, switch on the right. */
+/* Theme: System / Light / Dark, a small segmented control (the History
+   tabs' look), with the shapes switch below it. */
+.settings-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.settings-segment {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.settings-segment-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-segment-btn[aria-checked="true"] {
+  background: var(--surface-solid);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.12);
+}
+.settings-segment-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .settings-toggle-row {
   display: flex;
   align-items: center;

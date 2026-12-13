@@ -43,13 +43,15 @@
   `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
 - **Merged: H7a insights (#57).**
 - **Merged: H7b good spells (#58).**
-- **History on desktop (2026-12-12, committed on `feature/history-desktop`, a0a14b5, PR pending).**
-- **Phone add via the dock (2026-12-12, uncommitted, stacked on `feature/history-desktop` → `feature/phone-add`):**
-  the cards' add rows are hidden ≤800px; the dock bar is Today · History · + · Areas · Settings with + a raised
-  58px circle in the middle; the tour's "Add a task" points at the dock's + on a phone, then a new "Choose Task"
-  step (skipped on desktop). With the sheet open, the + turns into an ✕ in the same place (`.add-sheet-collapse`),
-  replacing the header ✕ on phones. Phones also lose the app title and tagline (header flat unless a good spell shows). The sheet's choices
-  open the keyboard at once (`primeKeyboard` stand-in field). 0.12.0 notes: 6 lines, the cap. test-dock, test-first-run and test-touch updated.
+- **Merged: History on desktop + the phone dock's + (#59, 2026-12-12).** Phones: no add rows or title, a raised +
+  that closes its sheet, the keyboard opens at once from every choice.
+- **Not recovered, by choice (maintainer, 2026-12-12):** days before 2026-11-10 (the old 30-day trim). Backups hold
+  14 Jun–13 Jul and 7 Aug–1 Oct; the maintainer decided to leave them. Area totals still include them.
+- **Dark mode step 2+3 (2026-12-12, uncommitted on `feature/dark-mode`):** palette A2 "Evergreen night, green halved"
+  (picked from mock-ups) in style.css § Dark theme; Settings → Appearance → Theme (System / Light / Dark, key
+  `daybyday_theme`); head script in index.html sets it before first paint; `js/core/theme.js` + `js/ui/theme.js`.
+  Swept every screen dark (Today, History D/W/M, Settings, + sheet, task window, focus window, focus mode, day modal,
+  tour, phone menu and drawer). test-appearance covers it. 0.12.0 notes: dark mode added, phone lines merged (6).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -68,9 +70,9 @@
 
 ## Next up (agreed plan)
 
-1. **PR `feature/history-desktop` into develop, then commit `feature/phone-add` (stacked on it) and PR it after.**
+1. **Commit `feature/dark-mode`, PR into develop.** Then try it on the phone (System follows iOS dark mode).
 2. **Release 0.12.0** when the maintainer says.
-3. **Recover the lost midnight hours of 2026-12-09** with History → Day → Correct hours (0.11.0 is live).
+3. **History timeline:** a 30-minute session's label is clipped (light and dark alike; seen in the dark sweep).
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

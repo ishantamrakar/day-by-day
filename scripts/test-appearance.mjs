@@ -1,4 +1,5 @@
-// Settings → Appearance: the background shapes can be turned off.
+// Settings → Appearance: the background shapes can be turned off, and the
+// theme is System / Light / Dark.
 //
 // Why this exists (2026-12): the drifting background shapes (js/ui/blobs.js)
 // are the app's signature look, but some people want a plain, still page,
@@ -9,7 +10,8 @@
 // The drift is a requestAnimationFrame loop and the swirls are timers, so the
 // suite runs on Playwright's fake clock, paused: the shapes move only when
 // the test runs the clock, and "moving or not" is exact, not a race.
-import { runSuite, addGoal, booted, noonToday } from './harness.mjs';
+import { runSuite, addGoal, booted, noonToday, newContext, markOnboarded } from './harness.mjs';
+import { themeChoice, resolveTheme } from '../js/core/theme.js';
 
 // The shapes, not their layer: the good-spell glow shares the layer and stays
 // when the shapes are off (H7b, 2026-12-11).
@@ -72,4 +74,75 @@ await runSuite('Appearance: background shapes', 8321, async ({ page, check }) =>
     shown: await layerShown(page), moving: await drifting(page),
     key: await page.evaluate(() => localStorage.getItem('daybyday_background')),
   }, { shown: true, moving: true, key: null });
+});
+
+// ── Theme (2026-12-12) ───────────────────────────────────────────────────
+// Why this exists: dark mode must follow the device by default (and as it
+// switches, without a reload), a choice must stick, the page must never flash
+// light on a dark device (the theme is set by index.html's head script before
+// the app's own code runs), and choosing a theme must never touch data.
+await runSuite('Appearance: theme, the rule', 8338, async ({ check }) => {
+  check('stored value → choice: anything but light or dark follows the device',
+    [themeChoice('light'), themeChoice('dark'), themeChoice(null), themeChoice('blue')], ['light', 'dark', 'system', 'system']);
+  check('choice + device → theme', [resolveTheme('system', true), resolveTheme('system', false), resolveTheme('light', true), resolveTheme('dark', false)],
+    ['dark', 'light', 'light', 'dark']);
+});
+
+await runSuite('Appearance: theme', 8339, async ({ page, check }) => {
+  const url = page.url().split('#')[0];
+  const theme = (p) => p.evaluate(() => ({
+    attr: document.documentElement.getAttribute('data-theme'),
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+  const DARK = { attr: 'dark', bg: 'rgb(17, 21, 19)' };
+  const LIGHT = { attr: null, bg: 'rgb(238, 242, 238)' };
+  const ctx = await newContext(page.context().browser(), { viewport: { width: 1400, height: 1000 }, colorScheme: 'dark' });
+  const p = await ctx.newPage();
+  await markOnboarded(p);
+  await p.goto(url);
+  await booted(p);
+  check('a dark device: dark by default', await theme(p), DARK);
+  // The device's change event arrives a moment later: wait for its effect
+  // (bounded by the default timeout), then check.
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
+  check('…and follows the device as it switches, no reload', await theme(p), LIGHT);
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark');
+
+  await openSettings(p);
+  const pressed = () => p.evaluate(() => [...document.querySelectorAll('.settings-segment-btn')]
+    .filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.theme));
+  check('Settings shows System chosen', await pressed(), ['system']);
+  const storeBefore = await p.evaluate(() => localStorage.getItem('daybyday_store'));
+  await p.click('.settings-segment-btn[data-theme="light"]');
+  check('Light on a dark device: light at once, behind Settings, and remembered', {
+    ...(await theme(p)), key: await p.evaluate(() => localStorage.getItem('daybyday_theme')), pressed: await pressed(),
+  }, { ...LIGHT, key: 'light', pressed: ['light'] });
+  check('…data byte-for-byte as it was', await p.evaluate(() => localStorage.getItem('daybyday_store')), storeBefore);
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.waitForFunction(() => matchMedia('(prefers-color-scheme: light)').matches);
+  await p.click('.settings-segment-btn[data-theme="dark"]');
+  check('Dark on a light device: dark, remembered', {
+    ...(await theme(p)), key: await p.evaluate(() => localStorage.getItem('daybyday_theme')),
+  }, { ...DARK, key: 'dark' });
+  await closeSettings(p);
+
+  // Before first paint: with the app's own code blocked, only the head
+  // script can have set it. Without it a dark choice flashed light first.
+  await p.route('**/app.js', (r) => r.abort());
+  await p.reload();
+  await p.waitForLoadState('domcontentloaded');
+  check('set before the app runs (no light flash on load)', await theme(p), DARK);
+  await p.unroute('**/app.js');
+  await p.reload();
+  await booted(p);
+
+  await openSettings(p);
+  await p.click('.settings-segment-btn[data-theme="system"]');
+  check('System again: follows the device (light now), the key gone', {
+    ...(await theme(p)), key: await p.evaluate(() => localStorage.getItem('daybyday_theme')),
+  }, { ...LIGHT, key: null });
+  await closeSettings(p);
+  await ctx.close();
 });

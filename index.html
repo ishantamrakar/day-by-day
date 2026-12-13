@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Day by Day</title>
+  <!-- The theme before first paint, so a dark device never flashes white.
+       Same rule as js/core/theme.js and the key THEME_KEY (js/core/keys.js);
+       js/ui/theme.js takes over at boot. Light is the default: no attribute. -->
+  <script>
+    try {
+      var t = localStorage.getItem('daybyday_theme');
+      if (t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) { /* storage blocked: light */ }
+  </script>
   <!-- Favicon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%232D6A4F'/><text x='50' y='62' font-size='40' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>D</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">

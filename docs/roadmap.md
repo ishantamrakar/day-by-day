@@ -65,12 +65,9 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 
 ## Backlog
 
-- **Dark mode** (maintainer, 2026-12-09). Its own project, in steps: (1) DONE 2026-12-10: every colour is a token in three
-  layers (palette → derived → roles, docs/design-system.md § Colour tokens), guarded by `npm run check:colors`;
-  (2) design the dark palette with the maintainer, mock-ups first (dark glass needs its own
-  recipe, and the title's gradient text redone); (3) Settings → Appearance: System / Light / Dark, following the phone
-  by default; (4) a screenshot check of every screen in both modes. Then, if wanted, a user's own palette: it
-  only needs to set the five palette channels; the derived colours follow.
+- **Dark mode** (maintainer, 2026-12-09). Steps 1–4 DONE (2026-12-10 tokens; 2026-12-12 palette A2 from mock-ups,
+  Settings → Appearance → Theme, a screenshot sweep of every screen): features.md § Dark mode. Left, if wanted: a
+  user's own palette (it only needs to set the five palette channels; the derived colours follow).
 - **Icon sprite** (maintainer, 2026-12-10). The ~56 inline SVG icons are pasted per use across 12 files, and the
   dock's are hand-drawn rather than Phosphor (docs/design-system.md § Icons). Move every icon into one `icons.svg`
   of named Phosphor `<symbol>`s, used as `<svg><use href="icons.svg#sun"/></svg>` (an `icon(name)` helper in

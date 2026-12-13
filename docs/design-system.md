@@ -48,7 +48,7 @@ same in every theme: `js/core/palette.js` (with `DEFAULT_AREA_COLOR`, `ULTRA_FOC
 - A translucent one is `rgba(var(--x-rgb), 0.5)`: the alpha says how see-through, and that reads the same in any theme.
 - A translucent derived colour is `color-mix(in srgb, var(--x) 30%, transparent)`.
 - Pick by role, not by look. White text on a green button is `--on-color`, not `--glass-rgb`, even though both are
-  white today. Dark mode will tell them apart.
+  white today. Dark mode tells them apart.
 - JavaScript uses the same variables (`'var(--text)'`, `rgba(var(--primary-rgb),0.25)`).
 
 **Enforced:** `npm run check:colors` (`scripts/check-colors.mjs`, also in CI) fails on:
@@ -58,6 +58,24 @@ same in every theme: `js/core/palette.js` (with `DEFAULT_AREA_COLOR`, `ULTRA_FOC
 - a `var()` with no fallback naming a variable defined nowhere.
 
 A theme block like `:root[data-theme="dark"]` counts as `:root`.
+
+### Dark theme (2026-12-12)
+
+`:root[data-theme="dark"]` in style.css, right after the colour-mix fallbacks. Palette "Evergreen night, green
+halved" (the maintainer picked it from mock-ups): page `rgb(17, 21, 19)`, glass `rgb(31, 37, 34)`, text
+`rgb(228, 234, 230)`, muted `#949E98`.
+
+- **Only roles move**, plus the palette greens lifted (`--primary` `rgb(104, 196, 150)`) so green text and fills read
+  on charcoal. `--action` stays a deep green: white text sits on it.
+- **Inverted roles:** `--ink-rgb` is white (washes and dividers go lighter), `--glass-rgb` is the dark glass, pale
+  tints (`--*-light`, tiles) mix toward the page instead of white, `--secondary-deep` is plain orange.
+- **Shadows** are deeper and end in a faint light top edge (`--ink-rgb` 0.06) instead of a white sheen.
+- **Component touches**, all in the same section: the background shapes dimmed (the drift wrappers, so the
+  good-spell glow keeps its strength), a light rim on the card chips, the empty "+ hrs" pill, and white text on a
+  green fill (the encouragement card, What's new's "New" tag) moved onto `--action`.
+- **Unchanged:** the night surfaces (focus mode, the undo toast) and life-area colours.
+- **Rule for new code:** white text on a fill uses `--action`, never `--primary` (light on dark), and a highlight that
+  must stay light on dark uses `--ink-rgb`, not `--glass-rgb`.
 
 ## Depth & Glass System
 

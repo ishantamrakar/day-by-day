@@ -32,8 +32,10 @@ import {
 } from './js/core/day.js';
 import {
   STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
-  BACKGROUND_KEY,
+  BACKGROUND_KEY, THEME_KEY,
 } from './js/core/keys.js';
+import { themeChoice } from './js/core/theme.js';
+import { setThemeChoice, getThemeChoice } from './js/ui/theme.js';
 import * as CoreState from './js/core/state.js';
 import * as CoreStore from './js/core/store.js';
 import {
@@ -73,6 +75,12 @@ import { configureMonth } from './js/ui/history/month.js';
 import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
 import * as TodaySpell from './js/ui/today-spell.js';
+
+// Settings → Appearance: the theme. Before the tab lock, so a second tab
+// (which boots nothing else) still follows the device's light and dark; and
+// before the tour's sandbox, so the tour shows your theme. Read only: it's
+// written from Settings in the active tab.
+setThemeChoice(themeChoice(storageGet(THEME_KEY)));
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -147,6 +155,10 @@ if (tab.active) (function () {
   function setBackgroundShapes(on) {
     setBlobsOn(on);
     if (on) storageRemove(BACKGROUND_KEY); else storageSet(BACKGROUND_KEY, 'plain');
+  }
+  function setTheme(choice) {
+    setThemeChoice(choice);
+    if (choice === 'system') storageRemove(THEME_KEY); else storageSet(THEME_KEY, choice);
   }
 
   // =========================================================
@@ -1036,6 +1048,7 @@ if (tab.active) (function () {
     replayTour,
     openWhatsNew: openWhatsNewModal,
     blobsOn, setBackgroundShapes,
+    getThemeChoice, setTheme,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },

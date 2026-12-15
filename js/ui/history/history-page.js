@@ -84,6 +84,11 @@ export function mountHistoryPage(container) {
   select(selected);
 }
 
+// Redraws the open tab if the page is built (an undo changed a past day).
+export function refreshHistory() {
+  if (mounted) select(selected);
+}
+
 function goToDay(date) {
   showDay(date);
   select('day');

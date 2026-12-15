@@ -19,6 +19,7 @@ const LABELS = {
   successes: 'Entry deleted',
   failures: 'Entry deleted',
   focusSession: 'Session deleted',
+  pastProgress: 'Progress updated',
 };
 
 let current = null; // { el, timer }
@@ -41,7 +42,7 @@ export function showUndoToast(entry, { undo, isTop }) {
 
   const text = document.createElement('span');
   text.className = 'undo-toast-text';
-  text.textContent = LABELS[entry.type] || 'Done';
+  text.textContent = entry.label || LABELS[entry.type] || 'Done';
 
   const btn = document.createElement('button');
   btn.type = 'button';

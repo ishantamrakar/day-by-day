@@ -70,12 +70,19 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-progress`, PR into develop.** A past day's task progress in History → Day (Mark done
-   takes its leftover off the backlog, undoable) and short sessions on one line. Dark mode merged (#60).
+1. **PR #62 `feature/polish-glow-dock` into develop** (2026-12-15; CI failed on a too-long subject, reworded):
+   good-spell glow is a full-width neon line in the colour of the spell's current life area (`spellArea`), light
+   and dark tuned; History full width; Today's columns equal (`minmax(0,1fr)`) and stacked below 760px of page
+   width; phone dock 80px with a rounded-square + standing ~10px proud. History progress merged (#61).
 2. **Release 0.12.0** when the maintainer says.
-3. **Phone check:** dark mode following iOS, and the History progress editor at phone width.
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+3. **Fixed on the same branch (2026-12-15):** every reload at phone width painted the Life Areas drawer open and slid
+   it away. index.html's head script sets `html.booting` until initSidebar() has run: no sidebar transitions, and
+   on phones the drawer hidden (test-touch watches every frame of a reload).
+4. **Possibly flaky (2026-12-15, seen once):** test-touch "focus mode scrolls itself to the text box, close stays in
+   reach" failed once in a full parallel run (closeOnScreen false), then passed 3× alone and in a full rerun. If it
+   recurs, it probably measures before the check-in screen's text box has settled; wait for that state.
+5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

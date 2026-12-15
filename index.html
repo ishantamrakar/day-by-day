@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Day by Day</title>
-  <!-- The theme before first paint, so a dark device never flashes white.
+  <!-- The theme before first paint, so a dark device never flashes white;
+       and the 'booting' class, so the life areas panel doesn't animate in.
        Same rule as js/core/theme.js and the key THEME_KEY (js/core/keys.js);
        js/ui/theme.js takes over at boot. Light is the default: no attribute. -->
   <script>
@@ -14,6 +15,11 @@
         document.documentElement.setAttribute('data-theme', 'dark');
       }
     } catch (e) { /* storage blocked: light */ }
+    // Until boot has placed the life areas panel: no sidebar animation, and
+    // on a phone no drawer. The page starts with it open, so every reload
+    // showed the drawer sliding away (2026-12-15). app.js removes this
+    // once initSidebar() has run (style.css § booting).
+    document.documentElement.classList.add('booting');
   </script>
   <!-- Favicon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%232D6A4F'/><text x='50' y='62' font-size='40' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>D</text></svg>">

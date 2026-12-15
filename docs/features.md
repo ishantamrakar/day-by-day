@@ -19,7 +19,10 @@
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
 - **Drag & drop** — card reorder + task row reorder + cross-card goal↔backlog (see [drag-drop.md](drag-drop.md))
-- **Responsive** — two-col desktop, single-col at 800px
+- **Responsive** — two equal columns on a computer, one on a phone (800px) and whenever the page is too narrow for
+  two (under 760px of page width, a container query: a smaller display, a narrow window, the life areas panel open).
+  The columns are `minmax(0, 1fr)`, never `1fr`: a `1fr` column can't shrink below its content, so after a display
+  switch one stayed wider (maintainer, 2026-12-14).
 - **Ambient background blobs** — three blurred colour fields drift slowly behind the cards in wandering arcs (`js/ui/blobs.js`). They wear today's focus areas' colours, padded by a date-seeded shuffle of the other active areas so the palette holds steady for the day (`js/core/blob-colors.js`). Adding a goal or quick win plays a short swirl on all three, adding a distraction swirls only the third, and completing a goal plays a longer convergent swirl. Motion stops while the tab is hidden or a focus session is fullscreen, and entirely under `prefers-reduced-motion` (the shapes stay, still). **Settings → Appearance → Background shapes** turns them off for a plain background (2026-12-09): the layer is hidden (`html.no-blobs`), the drift loop and swirls stop, and the choice is kept in `daybyday_background` (`'plain'`; absent = on). The tour always shows them (its sandbox has no such key). See [design-system.md](design-system.md) § Depth & Glass for the performance rules
 - **Dark mode** (2026-12-12; palette chosen by the maintainer from mock-ups: "Evergreen night, green halved", a
   near-neutral charcoal with a hint of green; green only where it means something). Settings → Appearance → Theme:
@@ -131,9 +134,13 @@ The app has two views in `#main-content`, and a dock to move between them and to
     whole spell (breaks included), and small dots at the timeline's edge for hours logged by hand and journal
     entries (`rec.logs`).
   - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
-    was no more than the break limit ago), a warm glow breathes slowly along the top of the app, in the background
-    layer (`#blob-layer`, kept when background shapes are off), and "✦ In a good spell since 9:00 AM" shows under
-    the tagline. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
+    was no more than the break limit ago), a neon line glows across the full width of the top of the screen, its
+    light breathing down over the page, in the background layer (`#blob-layer`, kept when background shapes are
+    off), and "✦ In a good spell since 9:00 AM" shows under the tagline in a matching neon pill (maintainer,
+    2026-12-15: the soft orange patch was too quiet). **Its colour is the life area the spell is in now**: that of
+    its latest session (`spellArea` in js/core/insights.js), so switching areas mid-spell moves the glow with you.
+    The area's hue is lifted to neon (style.css § good spell), so a dark or muted area colour still glows; light and
+    dark mode tune it separately. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
     After saving the session that makes a spell, a quiet toast names it once (`showNoteToast`).
   - **Today's rhythm** in the Life Areas panel (`#sidebar-rhythm`): focus per quarter hour (`dayRhythm`), from 6 AM
     (or earlier) to midnight; a spell's quarters warm. Moved off History → Day, where it was too distracting.
@@ -153,7 +160,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
   drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
-  (maintainer, 2026-12-12): a raised circle in the middle of the bar, and the cards have no add rows there (the space
+  (maintainer, 2026-12-12): a rounded square in the middle of the bar, standing just above it (2026-12-14), and the cards have no add rows there (the space
   goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
   title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
@@ -335,7 +342,7 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 - **Swipe to open and close** (`js/ui/swipe.js`, 2026-12; phones with touch only): swipe right from anywhere in the left 40% of the screen to open, swipe left on the open drawer or the scrim to close. The drawer follows the finger and the scrim fades in with it; on release it settles open past 35% of its width or on a flick (faster than 500px/s), and snaps back otherwise. Vertical swipes, sliders, text fields, modals and the tour's other steps are left alone. The rules and why are in design-system.md § Touch. The FAB still opens it.
 - The panel gets a **solid** `--bg` background on mobile — the desktop glass gradient is designed to sit on the app background and is unreadable floating over content.
 - Collapsed state is `visibility: hidden` + `pointer-events: none`, so nothing in the off-canvas drawer is tabbable or tappable.
-- **The drawer always starts closed on a phone**, ignoring a saved `open` preference — restoring it would bury the app behind a drawer on load. Mobile drawer toggles pass `persist: false`, so opening the drawer on a phone never rewrites the desktop preference.
+- **The drawer always starts closed on a phone**, ignoring a saved `open` preference — restoring it would bury the app behind a drawer on load. It's hidden from the very first paint, not painted open and slid away (every reload showed that until 2026-12-15): index.html's head script sets `html.booting`, which hides the drawer on phones and turns sidebar transitions off everywhere, and app.js removes it two frames after `initSidebar()`. Mobile drawer toggles pass `persist: false`, so opening the drawer on a phone never rewrites the desktop preference.
 - `setSidebarOpen(open, { persist })` is the single path for every open/close (rail button, Areas, scrim, ×, Escape, swipe, resize), so the scrim, Areas' `aria-expanded`, and the growth toast can't drift apart. A resize across the breakpoint closes the drawer and clears the scrim.
 - Quick-add lives inside the drawer: tap a category card there (the rail's one-tap emoji buttons are a desktop affordance).
 - Opening sidebar: `#main-content` gets `.sidebar-open` → padding-left transitions, content slides right

@@ -16,7 +16,7 @@
 //
 // The rules are checked directly, then the page on Thursday 10 December 2026.
 import { runSuite, booted, addGoal, startFocusSession } from './harness.mjs';
-import { goodSpells, dayRhythm, bestHours, activeSpell } from '../js/core/insights.js';
+import { goodSpells, dayRhythm, bestHours, activeSpell, spellArea } from '../js/core/insights.js';
 import { dayIntentionsOutcome } from '../js/core/intentions.js';
 import { dayRecord, weekRecord, dayStartMs } from '../js/core/history.js';
 
@@ -63,6 +63,13 @@ await runSuite('Day insights: the rules', 8336, async ({ check }) => {
   ], ['09:00', '11:30', null]);
   check('…a journal entry in the break keeps it going', hhmm(activeSpell(morning, [at('11:25')], at('11:40')).until), '11:45');
   check('…and no spell, no glow', activeSpell([ses('09:00', 60, 100)], [], at('10:05')), null);
+  // The glow takes the colour of the area you're in now (maintainer, 2026-12-15).
+  const switched = [ses('08:00', 30, 100, { category: 'chores' }), ses('09:00', 60, 100, { category: 'career' }), ses('10:10', 60, 100, { category: 'fitness' })];
+  const sp = goodSpells(switched)[0];
+  check('the spell\'s area is its latest session\'s, not one before the spell; none means General', [
+    spellArea(switched, sp), spellArea(switched.slice(0, 2), goodSpells([...switched.slice(1, 2), ses('10:10', 60, 100)])[0]),
+    spellArea([ses('09:00', 60, 100), ses('10:10', 60, 100)], goodSpells([ses('09:00', 60, 100), ses('10:10', 60, 100)])[0]), spellArea(switched, null),
+  ], ['fitness', 'career', 'general', null]);
 
   const ticks = dayRecord('2026-12-10', {
     history: [{ date: '2026-12-10', goals: [{ name: 'Essay', category: 'career', hours: 1 }], journalAt: [at('11:00')] }],
@@ -206,16 +213,29 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
     /^✦ A good spell of focus: \d{1,2}:\d{2} AM–\d{1,2}:\d{2} (AM|PM)$/.test(document.querySelector('.note-toast')?.textContent || '')), true);
   const [on, pill] = await glow();
   check('…the glow at the top of the app, saying since when', [on, /^✦ In a good spell since \d{1,2}:\d{2} AM$/.test(pill)], [true, true]);
+  const areaColor = (id) => page.evaluate((cid) => JSON.parse(localStorage.getItem('daybyday_categories')).find((c) => c.id === cid).color, id);
+  const glowColor = () => page.evaluate(() => [document.querySelector('.spell-glow').style.getPropertyValue('--spell-color'),
+    document.querySelector('.spell-status').style.getPropertyValue('--spell-color')]);
+  const general = await areaColor('general');
+  check('…in the colour of the spell\'s life area', await glowColor(), [general, general]);
   check('…and today\'s rhythm in the sidebar, the spell warm', await page.evaluate(() => [
     !document.getElementById('sidebar-rhythm').hidden, document.querySelectorAll('#sidebar-rhythm .rhythm-slot.in-spell').length > 0,
     document.querySelector('.sidebar-rhythm-now')?.textContent,
   ]), [true, true, '✦ good spell']);
   await page.clock.fastForward(10 * 60000); // the note fades; the glow stays through the break
   check('the note fades; the glow stays through a short break', [await page.locator('.note-toast').count(), (await glow())[0]], [0, true]);
-  await begin();
+  // The spell carries on in another area: the glow follows it.
+  await page.fill('#goal-input', 'Plan the week');
+  await page.press('#goal-input', 'Enter');
+  await page.click('.quick-add-modal .task-modal-cat-chip:has-text("Career")');
+  await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
+  await page.click('#goals-list .task-item:has-text("Plan the week") .task-focus-btn');
+  await startFocusSession(page);
   await page.clock.fastForward(20 * 60000);
   await finish(100);
   check('a session that extends the same spell doesn\'t say it again', await page.locator('.note-toast').count(), 0);
+  const career = await areaColor('career');
+  check('…and continued in another area, the glow takes that area\'s colour', [await glowColor(), career !== general], [[career, career], true]);
   await page.clock.fastForward(15 * 60000);
   await page.fill('#success-input', 'Finished the outline');
   await page.click('#add-success-btn');

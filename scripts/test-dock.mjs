@@ -10,7 +10,7 @@
 //   item under General without asking (time logged to the wrong area);
 // - on a phone the bar never covers the last card, its targets are big
 //   enough for a thumb, and Areas opens the drawer.
-import { runSuite, markOnboarded, newContext, booted, settled, getBacklog } from './harness.mjs';
+import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal } from './harness.mjs';
 import { devices } from 'playwright';
 
 const view = (p) => p.evaluate(() => ({
@@ -54,6 +54,24 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     [true, true, true, false]);
   check('Today is the view at first, marked in the dock', [await view(page), await current(page)],
     [{ view: 'today', hash: '', today: true, history: false }, ['today']]);
+
+  // Today's two columns (maintainer, 2026-12-14): after moving the window to
+  // a smaller display and back, one column stayed wider (a 1fr track can't
+  // shrink below its content). Equal at every width; stacked when too narrow
+  // for two.
+  await addGoal(page, 'A task with a name long enough to push its column');
+  const cols = () => page.evaluate(() => [...document.querySelectorAll('#today-view > .col')].map((c) => {
+    const r = c.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.width)];
+  }));
+  const laidOut = {};
+  for (const w of [2560, 1280, 1100, 1512]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    const [a, b] = await cols();
+    laidOut[w] = a[1] === b[1] ? (a[0] === b[0] ? 'stacked' : 'equal') : `unequal ${a[1]}/${b[1]}`;
+  }
+  check('Today\'s columns: equal, stacked when too narrow, equal again after', laidOut,
+    { 2560: 'equal', 1280: 'equal', 1100: 'stacked', 1512: 'equal' });
 
   await page.click('.sidebar-rail [data-view-link="history"]');
   check('History: the hash, the page, the dock', [await view(page), await current(page)],
@@ -188,17 +206,23 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     rail: !!document.querySelector('.sidebar-rail')?.getClientRects().length,
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
   })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
-  // + is how a phone adds (maintainer, 2026-12-12): in the middle, a circle,
-  // rising out of the bar; the cards' add rows are gone.
-  check('…+ is a circle in the middle that rises out of the bar', await p.evaluate(() => {
-    const disc = document.querySelector('#dock-bar .dock-bar-add-disc').getBoundingClientRect();
+  // + is how a phone adds (maintainer, 2026-12-12): in the middle, the
+  // cards' add rows gone. A rounded square standing just proud of the bar,
+  // not a circle rising far out of it, and the bar a native tab bar's
+  // height (maintainer, 2026-12-14).
+  check('…+ is a rounded square in the middle, just above the bar; the bar 80px', await p.evaluate(() => {
+    const el = document.querySelector('#dock-bar .dock-bar-add-disc');
+    const disc = el.getBoundingClientRect();
     const bar = document.querySelector('#dock-bar').getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
     return {
       centred: Math.abs((disc.left + disc.right) / 2 - innerWidth / 2) <= 1,
-      round: Math.round(disc.width) === Math.round(disc.height) && getComputedStyle(document.querySelector('#dock-bar .dock-bar-add-disc')).borderRadius === '50%',
-      raised: disc.top < bar.top,
+      square: Math.round(disc.width) === Math.round(disc.height),
+      notRound: radius > 0 && radius < disc.width / 3,
+      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 14,
+      bar: Math.round(bar.height),
     };
-  }), { centred: true, round: true, raised: true });
+  }), { centred: true, square: true, notRound: true, rise: true, bar: 80 });
   check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
     title: !!document.querySelector('.app-title').getClientRects().length,
     height: Math.round(document.querySelector('#header').getBoundingClientRect().height),

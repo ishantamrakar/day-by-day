@@ -980,7 +980,7 @@ if (tab.active) (function () {
     getLedger: () => ledger,
     getCategoryById,
   });
-  TodaySpell.configure({ getState: () => state, getLedger: () => ledger });
+  TodaySpell.configure({ getState: () => state, getLedger: () => ledger, getCategoryById });
   WeekCard.configure({
     getState: () => state,
     loadHistory: CoreState.loadHistory,

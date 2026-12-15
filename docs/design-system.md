@@ -219,12 +219,12 @@ bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a
 
 **Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
 Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
-to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a 58px circle in the middle that rises
-out of the bar, ringed in the bar's own colour (`--surface-solid`) so the bar seems to curve round it, no visible
-label (`aria-label="Add"`). Five items keep it centred. `--dock-bar-h` (64px) plus
-`env(safe-area-inset-bottom)` for the iPhone home indicator; frosted (`--glass-rgb` at 0.94 + blur) with a hairline on
-top. Icons sit in a 28px box so the labels line up; the current view gets a soft pill
-behind its icon. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
+to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a rounded square in the middle
+(`--dock-add-size`, `--dock-add-radius`) standing about 10px above the bar, no visible label (`aria-label="Add"`).
+Until 2026-12-14 it was a 58px circle rising half out of the bar; the maintainer found it too round and too much.
+Five items keep it centred. **A native tab bar's height** (2026-12-14, so it sits like the store apps' bars):
+`--dock-bar-h` (80px) plus `env(safe-area-inset-bottom)` for the iPhone home indicator; solid `--surface-solid` with a
+hairline on top. The current view gets a 60×32 pill behind its icon, the label under it. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
 area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
 scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast
 clears it (keep its `bottom` above `--dock-bar-h`).

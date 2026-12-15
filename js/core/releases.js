@@ -31,11 +31,11 @@ export const RELEASES = [
     date: '2026-12-11',
     items: [
       { kind: 'new', text: 'Dark mode: Settings → Appearance → Theme. System follows your phone or computer, even as it switches at night.' },
-      { kind: 'new', text: 'Good spells: two hours or more of steady focus, short breaks included. A warm glow at the top of the app while you\'re in one; marked in History.' },
+      { kind: 'new', text: 'Good spells: two hours or more of steady focus, breaks included. A neon glow across the top in your life area\'s colour while you\'re in one.' },
       { kind: 'new', text: 'Today\'s rhythm in Life Areas, journal entries on History\'s timeline, and your best hours of the day in History → Week and Month.' },
       { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
       { kind: 'better', text: 'History: uses a computer\'s width, shows short sessions\' whole names, and lets you set a past task\'s progress (done leaves the backlog).' },
-      { kind: 'better', text: 'Phones: add anything with the round + in the middle of the bar, keyboard ready. Cards drop their add rows and the title, so more fits.' },
+      { kind: 'better', text: 'Phones: a taller bar like your other apps, with + in the middle (keyboard ready). Computers: Today\'s two columns stay equal.' },
     ],
   },
   {

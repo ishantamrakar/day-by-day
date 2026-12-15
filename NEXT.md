@@ -70,10 +70,13 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/history-progress`, PR into develop.** A past day's task progress in History → Day (Mark done
-   takes its leftover off the backlog, undoable) and short sessions on one line. Dark mode merged (#60).
+1. **Commit `feature/polish-glow-dock`, PR into develop** (2026-12-15, uncommitted, on develop's working copy):
+   good-spell glow is a full-width neon line in the colour of the spell's current life area (`spellArea`), light
+   and dark tuned; History full width; Today's columns equal (`minmax(0,1fr)`) and stacked below 760px of page
+   width; phone dock 80px with a rounded-square + standing ~10px proud. History progress merged (#61).
 2. **Release 0.12.0** when the maintainer says.
-3. **Phone check:** dark mode following iOS, and the History progress editor at phone width.
+3. **Phone load flash (found 2026-12-15, not fixed):** on a fresh load at phone width the Life Areas drawer starts
+   open and slides away (~0.3s). Pre-existing; seen in screenshots, not yet on a real phone.
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

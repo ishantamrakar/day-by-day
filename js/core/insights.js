@@ -151,6 +151,20 @@ export function bestHours(days) {
   return { byHour: byHour.map(m => Math.round(m)), days: withSpells, peak };
 }
 
+// The life area a good spell is in right now: that of its latest session
+// (by when it ended), so switching areas mid-spell moves the glow with you
+// (maintainer, 2026-12-15). `sessions` as for goodSpells. 'general' if a
+// session has none.
+export function spellArea(sessions, spell) {
+  if (!spell) return null;
+  let latest = null;
+  (sessions || []).forEach(s => {
+    if (!s || s.start < spell.start || s.start > spell.end) return;
+    if (!latest || s.end >= latest.end) latest = s;
+  });
+  return latest ? ((latest.session && latest.session.category) || 'general') : null;
+}
+
 // The good spell you're still in, between sessions: its last session (or a
 // journal entry after it) was no more than SPELL_MAX_BREAK_MINS ago, so the
 // next session would continue it. For the glow at the top of the app.

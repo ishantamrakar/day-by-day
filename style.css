@@ -123,7 +123,17 @@
   --sidebar-panel-w: calc(var(--sidebar-w) - var(--sidebar-rail-w));
   /* The phone dock bar's height above the home indicator (style.css § Dock);
      the page's bottom padding is worked out from it. */
-  --dock-bar-h: 64px;
+  --dock-bar-h: 80px; /* the native tab bar's (Android's is 80dp; iOS's with labels about as tall), 2026-12-14 */
+  /* The phone dock's +: a rounded square, not a circle (maintainer, 2026-12-14). */
+  --dock-add-size: 52px;
+  --dock-add-radius: 16px;
+  /* The good-spell glow (§ good spell), light: more colour, a coloured core. */
+  --spell-wash-top: 55%;
+  --spell-wash-mid: 24%;
+  --spell-wash-low: 7%;
+  --spell-core: white;
+  --spell-core-mix: 0%;
+  --spell-l: 0.68;
 
   /* Shape */
   --radius: 16px;
@@ -161,6 +171,13 @@
    and stay as they are. Life-area colours are content, not theme: fixed. */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  /* The good-spell glow on dark: less wash (it carries on its own), the
+     line's core burning toward white. */
+  --spell-wash-top: 45%;
+  --spell-wash-mid: 16%;
+  --spell-wash-low: 4%;
+  --spell-core-mix: 45%;
+  --spell-l: 0.8;
 
   /* Palette: lighter greens, so text and fills in green read on charcoal */
   --primary-rgb: 104, 196, 150;
@@ -457,6 +474,10 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 #main-content {
+  /* Today's two columns stack when the page is too narrow for them (below),
+     however that happens: a smaller display, a narrower window, the life
+     areas panel open. A query on the page's own width, not the screen's. */
+  container: main-content / inline-size;
   padding: 24px 40px 16px;
   padding-left: calc(var(--sidebar-rail-w) + 40px);
   transition: padding-left 0.3s cubic-bezier(0.4,0,0.2,1);
@@ -550,7 +571,10 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 /* === Two-Column Layout === */
 .two-col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …), not 1fr: a 1fr track can't shrink below its widest
+     content, so after moving the window to a smaller display and back one
+     column stayed wider (maintainer, 2026-12-14). Equal, always. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px;
   align-items: start;
 }
@@ -560,6 +584,13 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   flex-direction: column;
   gap: 36px;
   padding-top: 24px;
+}
+
+/* Two columns need about 360px each; narrower, a task name wrapped a word a
+   line. Stacked like a phone instead (maintainer, 2026-12-14). */
+@container main-content (max-width: 760px) {
+  .two-col { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .col { gap: 30px; }
 }
 
 /* === Cards === */
@@ -3524,7 +3555,7 @@ footer {
     bottom: 0;
     z-index: 98;
     height: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px));
-    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     /* Solid, not glass: through a translucent bar the card text below read as
        a faint second line under the labels (2026-12-10). */
     background: var(--surface-solid);
@@ -3536,12 +3567,12 @@ footer {
     position: relative;
     flex: 1;
     min-width: 44px;
-    height: calc(var(--dock-bar-h) - 12px);
+    height: calc(var(--dock-bar-h) - 16px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     border: none;
     background: none;
     border-radius: 12px;
@@ -3554,8 +3585,8 @@ footer {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Every icon sits in a 28px box, so the labels line up (the raised +
-     has none). */
+  /* Every icon sits in a 32px-high box (the pill's), so the labels line up
+     (the raised + has none). */
   .dock-bar-btn > svg { position: relative; margin: 4px 0; }
 
   /* Where you are: a soft pill behind the icon, the label in green. */
@@ -3563,21 +3594,23 @@ footer {
   .dock-bar-btn[aria-current="page"]::before {
     content: '';
     position: absolute;
-    top: 4px;
+    top: 6px;
     left: 50%;
-    width: 52px;
-    height: 28px;
-    margin-left: -26px;
-    border-radius: 14px;
+    width: 60px;
+    height: 32px;
+    margin-left: -30px;
+    border-radius: 16px;
     background: rgba(var(--primary-rgb), 0.1);
   }
 
   .dock-bar-btn:active { background: rgba(var(--primary-rgb), 0.06); }
 
-  /* The raised +: a circle that rises out of the bar, ringed in the bar's
-     own colour so the bar seems to curve round it. No label (aria-label
-     says Add): the circle is the call. */
-  .dock-bar-add { color: var(--primary); overflow: visible; }
+  /* The +: a rounded square standing just proud of the bar (maintainer,
+     2026-12-14: the circle rising far out of it was too round and too
+     much). No label (aria-label says Add): the button is the call. */
+  /* From the top of its slot, not centred: centring halves a negative
+     margin, which left it sitting inside the bar. */
+  .dock-bar-add { color: var(--primary); overflow: visible; justify-content: flex-start; }
   .dock-bar-add .dock-bar-label {
     position: absolute;
     width: 1px;
@@ -3589,16 +3622,15 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 58px;
-    height: 58px;
-    margin-top: -30px;
-    border-radius: 50%;
+    width: var(--dock-add-size);
+    height: var(--dock-add-size);
+    margin-top: -18px; /* the bar's 8px top padding + 10px above its edge */
+    border-radius: var(--dock-add-radius);
     color: var(--on-color);
-    border: 4px solid var(--surface-solid);
     background:
       linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
       var(--action);
-    box-shadow: 0 -2px 8px rgba(var(--shadow-rgb), 0.08),
+    box-shadow: 0 -1px 6px rgba(var(--shadow-rgb), 0.08),
                 0 6px 16px rgba(var(--action-rgb), 0.35),
                 inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
     transition: transform 0.15s ease;
@@ -7518,10 +7550,10 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */
-/* Left-aligned with the header above it. On a wide screen it uses the width
-   (maintainer, 2026-12-12: a 760px column left most of a desktop empty). */
+/* Left-aligned with the header above it, and as wide as Today's cards
+   (maintainer: a 760px column left most of a desktop empty, 2026-12-12;
+   a 1240px cap still left a strip on the right, 2026-12-14). */
 .history-view {
-  max-width: 1240px;
   margin: 8px 0 40px;
 }
 
@@ -8056,16 +8088,24 @@ html:not([data-view="history"]) #history-view { display: none; }
 .sidebar-rhythm-title { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
 .sidebar-rhythm-now { font-size: var(--fs-label); font-weight: 600; color: var(--secondary); }
 
-/* In a good spell: a warm glow breathing slowly along the top of the app,
-   like a power-up that's on, and a few words under the tagline. The glow is
-   in the background layer (#blob-layer), behind cards, drawer and modals;
-   it fades in and out over seconds and never takes a tap. */
+/* In a good spell: a neon line across the top of the screen, glowing down
+   over the page, in the colour of the life area the spell is in now
+   (--spell-color, set by js/ui/today-spell.js; maintainer, 2026-12-15: the
+   soft orange patch was too quiet). Behind cards, drawer and modals, in the
+   background layer; fixed, so it stays at the top as the page scrolls; it
+   fades in and out over seconds and never takes a tap. Light and dark tune
+   it separately (--spell-* in :root and the dark theme): on a light page a
+   glow needs more colour to show; on dark the line burns white at its core.
+   The neon is the area's hue at a set lightness and at least neon chroma
+   (--spell-neon), so a dark or muted area colour still glows. */
 .spell-glow {
-  position: absolute;
+  --spell-color: var(--secondary);
+  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 220px;
+  height: 320px;
   opacity: 0;
   transition: opacity 4s ease;
 }
@@ -8074,17 +8114,40 @@ html:not([data-view="history"]) #history-view { display: none; }
   position: absolute;
   inset: 0;
   transform-origin: top center;
-  background: radial-gradient(ellipse 70% 100% at 50% 0%, rgba(var(--secondary-rgb), 0.34), rgba(var(--secondary-rgb), 0.1) 45%, transparent 75%);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-top), transparent) 0%,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-mid), transparent) 30%,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-low), transparent) 65%,
+    transparent 100%);
   animation: spell-breathe 5s ease-in-out infinite alternate;
+}
+/* The line itself: a hot core and three layers of glow. */
+.spell-glow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--spell-neon), var(--spell-core) var(--spell-core-mix));
+  box-shadow:
+    0 0 6px 1px var(--spell-neon),
+    0 0 18px 4px color-mix(in srgb, var(--spell-neon) 85%, transparent),
+    0 0 48px 10px color-mix(in srgb, var(--spell-neon) 50%, transparent);
 }
 .spell-glow.active { opacity: 1; }
 .spell-status {
+  --spell-color: var(--secondary);
+  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
   display: inline-block;
   margin-top: 8px;
   padding: 3px 12px;
   border-radius: 999px;
-  background: rgba(var(--secondary-rgb), 0.12);
-  box-shadow: 0 0 0 1px rgba(var(--secondary-rgb), 0.3), 0 2px 12px rgba(var(--secondary-rgb), 0.2);
+  background: color-mix(in srgb, var(--spell-neon) 16%, transparent);
+  box-shadow:
+    0 0 0 1px var(--spell-neon),
+    0 0 12px color-mix(in srgb, var(--spell-neon) 75%, transparent),
+    0 0 28px color-mix(in srgb, var(--spell-neon) 40%, transparent);
   color: var(--text);
   font-size: var(--fs-small);
   font-weight: 600;
@@ -8093,6 +8156,16 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 .spell-status:empty { display: none; }
 .spell-status.active { opacity: 1; }
+/* Without relative colours the neon is the area colour as it is. */
+@supports not (color: oklch(from red l c h)) {
+  .spell-glow, .spell-status { --spell-neon: var(--spell-color); }
+}
+/* Without color-mix the glow would vanish: the plain warm one instead. */
+@supports not (color: color-mix(in srgb, red 50%, white)) {
+  .spell-glow::before { background: linear-gradient(180deg, rgba(var(--secondary-rgb), 0.45), rgba(var(--secondary-rgb), 0.12) 35%, transparent); }
+  .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
+  .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
+}
 @keyframes spell-breathe {
   from { opacity: 0.45; transform: scaleY(0.8); }
   to { opacity: 1; transform: scaleY(1); }
@@ -8490,9 +8563,9 @@ html:not([data-view="history"]) #history-view { display: none; }
   align-items: center;
   justify-content: center;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--dock-add-radius);
   color: var(--on-color);
-  border: 4px solid var(--bg);
+  border: none;
   background:
     linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
     var(--action);

@@ -14,7 +14,7 @@
 // once more when the spell would end.
 
 import { dayRecord, dayStartMs } from '../core/history.js';
-import { activeSpell, goodSpells, dayRhythm, RHYTHM_SLOT_MINS } from '../core/insights.js';
+import { activeSpell, goodSpells, dayRhythm, spellArea, RHYTHM_SLOT_MINS } from '../core/insights.js';
 
 let ctx = null;
 let endTimer = null;
@@ -39,7 +39,7 @@ export function renderTodaySpell() {
   const marks = rec ? rec.marks : [];
   const now = Date.now();
   const active = activeSpell(sessions, marks, now);
-  paintGlow(active);
+  paintGlow(active, active ? spellArea(sessions, active.spell) : null);
   paintRhythm(state.date, sessions, goodSpells(sessions, marks), active);
   clearTimeout(endTimer);
   // Fade out on time even if nothing else redraws.
@@ -49,8 +49,10 @@ export function renderTodaySpell() {
 // The glow lives in the background layer, behind every card, drawer and
 // modal; the words live in the header under the tagline, so neither can sit
 // on top of anything (on a phone a floating pill covered the title).
+// It's a neon line across the top of the screen in the colour of the life
+// area the spell is in now (maintainer, 2026-12-15; style.css § good spell).
 let status = null;
-function paintGlow(active) {
+function paintGlow(active, areaId) {
   if (!glow) {
     glow = el('div', 'spell-glow');
     glow.setAttribute('aria-hidden', 'true');
@@ -64,6 +66,13 @@ function paintGlow(active) {
   }
   const text = active ? `✦ In a good spell since ${clock(active.spell.start)}` : '';
   if (status.textContent !== text) status.textContent = text;
+  // Kept when it fades, so it fades out in the colour it had.
+  if (areaId) {
+    const color = ctx.getCategoryById(areaId).color;
+    glow.style.setProperty('--spell-color', color);
+    status.style.setProperty('--spell-color', color);
+    glow.dataset.area = areaId;
+  }
   glow.classList.toggle('active', !!active);
   status.classList.toggle('active', !!active);
 }

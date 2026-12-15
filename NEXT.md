@@ -70,11 +70,10 @@
 
 ## Next up (agreed plan)
 
-1. **0.12.0 released 2026-12-15** (#63, #64, tag v0.12.0). Its Pages deploy failed on a flaky test-touch check and
-   was rerun: the code was fine.
-2. **`fix/focus-close-pinned` (0.12.1, uncommitted):** the flaky check was real: on a phone each focus-mode screen
-   slid in with a transform, which carried the fixed close button with it; screens now only fade there. The test
-   waits for the next screen's text box (it measured in the 280ms gap) and checks screens never slide.
+1. **0.12.0 and 0.12.1 live (2026-12-15):** #64 and #66 to main, deployed together (0.12.0's own deploy failed on
+   the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
+   commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
+2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
 3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).

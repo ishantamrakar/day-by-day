@@ -4,6 +4,14 @@ The developer record of each release. What users read is in `js/core/releases.js
 new"); how to cut a release is in [docs/dev-workflow.md](docs/dev-workflow.md) § Releasing. Versions follow
 major.minor.patch: minor for features, patch for fixes only. Earlier history: `git log`.
 
+## 0.12.1 — 2026-12-15
+
+### Fixed
+- On a phone, each focus-mode screen slid in with a transform, which carried the pinned close button with it for a
+  third of a second (#65). Phones fade between screens now. The test-touch check that measured it waited in the
+  280ms gap before the next screen and failed under load: it blocked the 0.12.0 Pages deploy, which went out with
+  this release. It now waits for the next screen's text box, and a new check fails if a phone screen ever slides.
+
 ## 0.12.0 — 2026-12-15
 
 Insights on top of History (good spells, your best hours, days you did what you set out to), dark mode, History

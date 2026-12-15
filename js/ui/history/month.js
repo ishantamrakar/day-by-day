@@ -11,6 +11,7 @@
 
 import { monthRecord, monthStart, addMonths, weekStart, recordedDays, shadeLevel, SHADE_LEVELS } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { buildBestHours } from './best-hours.js';
 
 let ctx = null;
 let selected = null; // the first day of the month shown, or null for this month
@@ -62,6 +63,8 @@ export function renderMonth(panel, { goToDay } = {}) {
   root.appendChild(buildSummary(mo, isThisMonth));
   root.appendChild(buildCalendar(mo, state.date, goToDay));
   if (mo.areas.length) root.appendChild(buildAreas(mo));
+  const best = buildBestHours(mo.days);
+  if (best) root.appendChild(best);
   panel.appendChild(root);
 }
 
@@ -109,12 +112,18 @@ function buildSummary(mo, isThisMonth) {
   if (mo.tasksDone) bits.push(`${mo.tasksDone} thing${mo.tasksDone === 1 ? '' : 's'} done`);
   if (mo.driftedHours > 0) bits.push(`${hm(mo.driftedHours)} drifted`);
   if (bits.length) box.appendChild(el('p', 'history-day-drift', bits.join(' · ')));
+  if (mo.countedDays) box.appendChild(countedLine(mo.countedDays));
   return box;
+}
+
+// Counted days (H7): only ever how many did, never "of how many".
+function countedLine(n) {
+  return el('p', 'history-day-insight history-day-counted', `You did what you set out to on ${n} day${n === 1 ? '' : 's'}.`);
 }
 
 // Monday-first, like the Week. Blank cells before the 1st line it up.
 function buildCalendar(mo, todayDate, goToDay) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-main');
   sec.appendChild(el('h4', 'history-day-section-title', 'Day by day'));
   const grid = el('div', 'history-month-grid');
   const monday = weekStart(mo.start);
@@ -134,9 +143,11 @@ function buildCalendar(mo, todayDate, goToDay) {
     cell.dataset.date = d.date;
     cell.dataset.level = String(shadeLevel(d.hours, busiest));
     if (d.date === todayDate) cell.classList.add('today');
+    if (d.rec && d.rec.intentions && d.rec.intentions.counted) cell.classList.add('met');
     if (!d.counted) cell.classList.add('ahead');
     cell.disabled = !d.counted;
-    cell.setAttribute('aria-label', `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}`);
+    const did = cell.classList.contains('met') ? ', did what you set out to' : '';
+    cell.setAttribute('aria-label', `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}${did}`);
     cell.appendChild(el('span', 'history-month-num', String(at(d.date).getDate())));
     cell.appendChild(el('span', 'history-month-hours', d.hours > 0 ? hm(d.hours) : ''));
     if (goToDay && d.counted) cell.addEventListener('click', () => goToDay(d.date));
@@ -160,7 +171,7 @@ function buildCalendar(mo, todayDate, goToDay) {
 
 // Hours per area for the month, drawn like the Week's.
 function buildAreas(mo) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-side');
   sec.appendChild(el('h4', 'history-day-section-title', 'Where the month went'));
   const ul = el('ul', 'history-week-areas');
   const top = mo.areas[0].hours;

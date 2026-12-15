@@ -131,6 +131,7 @@ export function openAddSheet(anchor) {
     b.addEventListener('click', () => {
       // The chosen flow takes focus; don't pull it back to the +.
       restoreFocus = false;
+      primeKeyboard();
       close();
       // After the modal observer in app.js has seen the sheet go and let the
       // page scroll again (its callback is a microtask queued by the
@@ -152,8 +153,55 @@ export function openAddSheet(anchor) {
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
   document.body.appendChild(overlay);
   placeBeside(sheet, anchor);
+  addCollapse(overlay, sheet, anchor, close);
   const first = grid.querySelector('button:not(:disabled)');
   if (first) first.focus({ preventScroll: true });
+}
+
+// iPhone Safari opens the keyboard only for a field focused during the tap
+// itself. The task windows focus their name a moment after they open
+// (modals.js focusFirstField), so from the sheet the keyboard came up for
+// Win and Lesson (focused at once) but not Task, Done, Distraction or Backlog
+// (maintainer, 2026-12-12). So the tap focuses a hidden field first, which
+// brings the keyboard up; the window's own field takes focus from it a
+// moment later and the keyboard stays. The stand-in goes once it loses
+// focus, or after a second if nothing took it.
+function primeKeyboard() {
+  const stand = document.createElement('input');
+  stand.type = 'text';
+  stand.className = 'keyboard-stand-in';
+  stand.setAttribute('aria-hidden', 'true');
+  stand.tabIndex = -1;
+  document.body.appendChild(stand);
+  stand.focus({ preventScroll: true });
+  const drop = () => {
+    if (document.activeElement === stand) stand.blur();
+    stand.remove();
+  };
+  stand.addEventListener('blur', () => stand.remove(), { once: true });
+  setTimeout(drop, 1000);
+}
+
+// Phones: the sheet covers the dock, so the + turns into a collapse button
+// in the very same place (maintainer, 2026-12-12): an accidental open closes
+// with a second tap where the thumb already is. It replaces the header's ✕
+// (CSS hides it when the sheet has one). Desktop keeps the ✕: its sheet
+// sits beside the rail and the + stays visible.
+function addCollapse(overlay, sheet, anchor, close) {
+  const disc = anchor && anchor.closest('#dock-bar') && anchor.querySelector('.dock-bar-add-disc');
+  if (!disc || !disc.getClientRects().length) return;
+  const r = disc.getBoundingClientRect();
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'add-sheet-collapse';
+  btn.setAttribute('aria-label', 'Close');
+  btn.innerHTML = disc.innerHTML;
+  Object.assign(btn.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  btn.addEventListener('click', close);
+  overlay.appendChild(btn);
+  sheet.classList.add('has-collapse');
+  // Room under the tiles for the button, so it never covers one.
+  sheet.style.setProperty('--add-sheet-collapse-room', `${Math.ceil(window.innerHeight - r.top + 12)}px`);
 }
 
 // Desktop: the sheet floats beside the rail, level with the + that opened

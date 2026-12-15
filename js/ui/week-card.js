@@ -48,13 +48,16 @@ export function renderWeekCard() {
   const strip = el('div', 'week-card-strip');
   strip.setAttribute('role', 'img');
   strip.setAttribute('aria-label', wk.days.map(d =>
-    `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}`).join(', '));
+    `${longDay(d.date)}: ${d.counted ? (d.hours > 0 ? hm(d.hours) : 'nothing logged') : 'still ahead'}${
+      d.rec && d.rec.intentions && d.rec.intentions.counted ? ', did what you set out to' : ''}`).join(', '));
   const scale = Math.max(MIN_SCALE_HOURS, ...wk.days.map(d => d.hours));
   wk.days.forEach(d => {
     const col = el('div', 'week-card-day');
     col.dataset.date = d.date;
     if (d.date === state.date) col.classList.add('today');
     if (!d.counted) col.classList.add('ahead');
+    // A dot under a day that did what it set out to (H7); nothing otherwise.
+    if (d.rec && d.rec.intentions && d.rec.intentions.counted) col.classList.add('met');
     const track = el('span', 'week-card-bar');
     track.style.height = `${STRIP_PX}px`;
     d.areas.forEach(a => {

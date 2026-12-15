@@ -32,8 +32,10 @@ import {
 } from './js/core/day.js';
 import {
   STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
-  BACKGROUND_KEY,
+  BACKGROUND_KEY, THEME_KEY,
 } from './js/core/keys.js';
+import { themeChoice } from './js/core/theme.js';
+import { setThemeChoice, getThemeChoice } from './js/ui/theme.js';
 import * as CoreState from './js/core/state.js';
 import * as CoreStore from './js/core/store.js';
 import {
@@ -63,15 +65,22 @@ import {
 import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
-import { showUndoToast, dismissUndoToast } from './js/ui/undo-toast.js';
+import { showUndoToast, showNoteToast, dismissUndoToast } from './js/ui/undo-toast.js';
 import * as Views from './js/ui/views.js';
 import * as AddSheet from './js/ui/add-sheet.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
 import { configureDay } from './js/ui/history/day.js';
 import { configureWeek } from './js/ui/history/week.js';
 import { configureMonth } from './js/ui/history/month.js';
-import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
+import { showTab as showHistoryTab, refreshHistory } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
+import * as TodaySpell from './js/ui/today-spell.js';
+
+// Settings → Appearance: the theme. Before the tab lock, so a second tab
+// (which boots nothing else) still follows the device's light and dark; and
+// before the tour's sandbox, so the tour shows your theme. Read only: it's
+// written from Settings in the active tab.
+setThemeChoice(themeChoice(storageGet(THEME_KEY)));
 
 // =========================================================
 // ONE ACTIVE TAB — js/platform/tab-lock.js
@@ -146,6 +155,10 @@ if (tab.active) (function () {
   function setBackgroundShapes(on) {
     setBlobsOn(on);
     if (on) storageRemove(BACKGROUND_KEY); else storageSet(BACKGROUND_KEY, 'plain');
+  }
+  function setTheme(choice) {
+    setThemeChoice(choice);
+    if (choice === 'system') storageRemove(THEME_KEY); else storageSet(THEME_KEY, choice);
   }
 
   // =========================================================
@@ -433,6 +446,30 @@ if (tab.active) (function () {
   function correctPastHours({ day, item, kind, delta100, reason, sessionId }) {
     if (!day || day >= state.date) return 0; // today is edited directly
     return logHours({ item, kind, delta100, source: 'correction', day, category: item.category, sessionId, note: reason, noItem: true });
+  }
+
+  // A past day's task progress, from History → Day (maintainer, 2026-12-14).
+  // Marking it done takes its leftover out of the backlog, so a task finished
+  // that day doesn't wait there; today's Top 5 is left alone (the rule:
+  // CoreCarryover.finishedLeftoverIndex). Hours don't move. Undoable; the
+  // note says when the backlog changed, since it's out of sight.
+  function setPastProgress({ day, index, name, category, progress }) {
+    if (!day || day >= state.date) return; // today is edited on Today
+    const from = CoreState.setArchivedProgress(day, index, name, progress);
+    if (from == null || from === progress) return;
+    let backlogItem = null;
+    let backlogIndex = -1;
+    if (progress >= 100 && from < 100) {
+      backlogIndex = CoreCarryover.finishedLeftoverIndex(backlog, name, category);
+      if (backlogIndex !== -1) {
+        backlogItem = backlog.splice(backlogIndex, 1)[0];
+        saveBacklog(); renderBacklog(); renderSidebar();
+      }
+    }
+    const label = backlogItem ? 'Marked done · taken off your backlog' : 'Progress updated';
+    undoStack.push({ type: 'pastProgress', day, index, name, from, item: backlogItem, backlogIndex, label });
+    // Touch screens already show it, with Undo (the undoStack.push hook).
+    if (!isTouchScreen()) showNoteToast(label);
   }
 
   // "Looks right" on an auto-closed session: a 0h entry, so the review is
@@ -841,6 +878,7 @@ if (tab.active) (function () {
   // js/core/journal.js.
   Journal.configure({
     get state() { return state; },
+    onJournalWritten: () => TodaySpell.renderTodaySpell(),
     successesListEl, failuresListEl, successInputEl, failureInputEl,
     addSuccessBtn, addFailureBtn, undoStack,
     saveState, getCategoryById, makeEditable, logHours, render,
@@ -867,7 +905,7 @@ if (tab.active) (function () {
   // FocusMode and DoneToday configure() calls above pass renderSummary by
   // value, and a const here would still be in its temporal dead zone then.
   // The week card follows every change the summary does (hours, done).
-  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); }
+  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); }
 
   function updateAddButtonVisibility() {
     const activeGoalCount = getActiveGoals().length;
@@ -928,6 +966,7 @@ if (tab.active) (function () {
     getCategoryById,
     correctPastHours,
     recordReview,
+    setPastProgress,
   });
   configureWeek({
     getState: () => state,
@@ -941,6 +980,7 @@ if (tab.active) (function () {
     getLedger: () => ledger,
     getCategoryById,
   });
+  TodaySpell.configure({ getState: () => state, getLedger: () => ledger, getCategoryById });
   WeekCard.configure({
     getState: () => state,
     loadHistory: CoreState.loadHistory,
@@ -1033,6 +1073,7 @@ if (tab.active) (function () {
     replayTour,
     openWhatsNew: openWhatsNewModal,
     blobsOn, setBackgroundShapes,
+    getThemeChoice, setTheme,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },
     get applyImportPayload() { return applyImportPayload; },
@@ -1127,7 +1168,8 @@ if (tab.active) (function () {
   function undoLast() {
     if (!undoStack.length) return;
     dismissUndoToast();
-    const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = undoStack.pop();
+    const entry = undoStack.pop();
+    const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = entry;
     // Deletes that took hours away recorded what they took: exactly that goes
     // back, on the item and its area, recorded as an 'undo'.
     if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
@@ -1164,6 +1206,13 @@ if (tab.active) (function () {
         state.goals.splice(Math.min(index, state.goals.length), 0, item);
         saveState(); saveBacklog(); render();
       }
+    } else if (type === 'pastProgress') {
+      CoreState.setArchivedProgress(entry.day, index, entry.name, entry.from);
+      if (item) {
+        backlog.splice(Math.min(entry.backlogIndex, backlog.length), 0, item);
+        saveBacklog(); renderBacklog(); renderSidebar();
+      }
+      refreshHistory();
     } else if (type === 'focusSession') {
       if (!state.focusSessions) state.focusSessions = [];
       state.focusSessions.splice(Math.min(index, state.focusSessions.length), 0, item);
@@ -1302,6 +1351,9 @@ if (tab.active) (function () {
   initCardDragHandles();
   checkForCrashedFocusSession();
   initSidebar();
+  // The panel has its place: animations back on, after a frame has painted
+  // it there (removed at once, the closing slide could still start).
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
   // Last: nothing in the boot render may reach the nudge global (see
   // js/ui/nudges.js).
   initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });

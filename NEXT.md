@@ -39,7 +39,19 @@
 - **Released 0.10.0 (2026-12-10, tag `v0.10.0`).** The commit check now skips commits older than itself
   (`CONVENTION_START`). Small CI/scripts/docs-only changes may go straight to develop (CLAUDE.md).
 - **Merged: H4a Day (#51), H4b corrections (#52), H5 Week (#53), H6 Month (#54).** History is complete for 0.11.0.
-- **Release 0.11.0 (2026-12-11, uncommitted on develop's working tree):** date set in releases.js, CHANGELOG entry.
+- **Released 0.11.0 (2026-12-11, #56, tag `v0.11.0`).** The release merge used `--delete-branch` and deleted
+  `develop`; recreated from `main`. Release PRs merge with `gh pr merge --merge` only.
+- **Merged: H7a insights (#57).**
+- **Merged: H7b good spells (#58).**
+- **Merged: History on desktop + the phone dock's + (#59, 2026-12-12).** Phones: no add rows or title, a raised +
+  that closes its sheet, the keyboard opens at once from every choice.
+- **Not recovered, by choice (maintainer, 2026-12-12):** days before 2026-11-10 (the old 30-day trim). Backups hold
+  14 Jun–13 Jul and 7 Aug–1 Oct; the maintainer decided to leave them. Area totals still include them.
+- **Dark mode (merged #60, 2026-12-13):** palette A2 "Evergreen night, green halved"
+  (picked from mock-ups) in style.css § Dark theme; Settings → Appearance → Theme (System / Light / Dark, key
+  `daybyday_theme`); head script in index.html sets it before first paint; `js/core/theme.js` + `js/ui/theme.js`.
+  Swept every screen dark (Today, History D/W/M, Settings, + sheet, task window, focus window, focus mode, day modal,
+  tour, phone menu and drawer). test-appearance covers it. 0.12.0 notes: dark mode added, phone lines merged (6).
 - **Parallel work:** agents in worktrees; their base is stale local `main` unless told otherwise. `TEST_PORT_OFFSET`
   shifts all test ports (dev-workflow.md).
 - **Lighter CI (2026-12-09, same branch):** CI runs on PRs only (no re-run on the merge push; deploy.yml gates
@@ -58,13 +70,16 @@
 
 ## Next up (agreed plan)
 
-1. **Ship 0.11.0:** `chore/release-0.11.0` → PR into develop → `develop → main` PR → tag `v0.11.0`.
-2. **After it's live:** recover the lost midnight hours of 2026-12-09 with History → Day → Correct hours.
-3. **H7 `feature/day-insights`:** power hours and streaks. Agree the definitions with the maintainer first. Suggested:
-   a power hour = a clock hour with ≥45 focused minutes; a streak = consecutive days with focused time in one area,
-   shown only while it runs (never "lost your streak").
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **Release 0.12.0 (2026-12-15, in progress):** `chore/release-0.12.0` (date + CHANGELOG) → PR into develop →
+   `develop → main` PR (merge without --delete-branch) → tag `v0.12.0` on main. Then the next entry starts 0.13.0.
+2. **Merged since the last handoff:** #61 (a past day's task progress), #62 (neon glow, equal columns, 80px dock,
+   no drawer flash on reload).
+3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
+4. **Possibly flaky (2026-12-15, seen once):** test-touch "focus mode scrolls itself to the text box, close stays in
+   reach" failed once in a full parallel run (closeOnScreen false), then passed 3× alone and in a full rerun. If it
+   recurs, it probably measures before the check-in screen's text box has settled; wait for that state.
+5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

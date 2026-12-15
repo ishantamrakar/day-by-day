@@ -10,7 +10,7 @@
 //   item under General without asking (time logged to the wrong area);
 // - on a phone the bar never covers the last card, its targets are big
 //   enough for a thumb, and Areas opens the drawer.
-import { runSuite, markOnboarded, newContext, booted, settled, getBacklog } from './harness.mjs';
+import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal } from './harness.mjs';
 import { devices } from 'playwright';
 
 const view = (p) => p.evaluate(() => ({
@@ -54,6 +54,24 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     [true, true, true, false]);
   check('Today is the view at first, marked in the dock', [await view(page), await current(page)],
     [{ view: 'today', hash: '', today: true, history: false }, ['today']]);
+
+  // Today's two columns (maintainer, 2026-12-14): after moving the window to
+  // a smaller display and back, one column stayed wider (a 1fr track can't
+  // shrink below its content). Equal at every width; stacked when too narrow
+  // for two.
+  await addGoal(page, 'A task with a name long enough to push its column');
+  const cols = () => page.evaluate(() => [...document.querySelectorAll('#today-view > .col')].map((c) => {
+    const r = c.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.width)];
+  }));
+  const laidOut = {};
+  for (const w of [2560, 1280, 1100, 1512]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    const [a, b] = await cols();
+    laidOut[w] = a[1] === b[1] ? (a[0] === b[0] ? 'stacked' : 'equal') : `unequal ${a[1]}/${b[1]}`;
+  }
+  check('Today\'s columns: equal, stacked when too narrow, equal again after', laidOut,
+    { 2560: 'equal', 1280: 'equal', 1100: 'stacked', 1512: 'equal' });
 
   await page.click('.sidebar-rail [data-view-link="history"]');
   check('History: the hash, the page, the dock', [await view(page), await current(page)],
@@ -183,11 +201,34 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
   await p.goto(url, { waitUntil: 'networkidle' });
   await booted(p);
 
-  check('the dock is a bar along the bottom: Today, History, Add, Areas; the rail is gone', await p.evaluate(() => ({
-    bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.textContent.trim()),
+  check('the dock is a bar along the bottom: Today, History, Add, Areas, Settings; the rail is gone', await p.evaluate(() => ({
+    bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()),
     rail: !!document.querySelector('.sidebar-rail')?.getClientRects().length,
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
-  })), { bar: ['Today', 'History', 'Add', 'Areas'], rail: false, atBottom: true });
+  })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
+  // + is how a phone adds (maintainer, 2026-12-12): in the middle, the
+  // cards' add rows gone. A rounded square standing just proud of the bar,
+  // not a circle rising far out of it, and the bar a native tab bar's
+  // height (maintainer, 2026-12-14).
+  check('…+ is a rounded square in the middle, just above the bar; the bar 80px', await p.evaluate(() => {
+    const el = document.querySelector('#dock-bar .dock-bar-add-disc');
+    const disc = el.getBoundingClientRect();
+    const bar = document.querySelector('#dock-bar').getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
+    return {
+      centred: Math.abs((disc.left + disc.right) / 2 - innerWidth / 2) <= 1,
+      square: Math.round(disc.width) === Math.round(disc.height),
+      notRound: radius > 0 && radius < disc.width / 3,
+      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 14,
+      bar: Math.round(bar.height),
+    };
+  }), { centred: true, square: true, notRound: true, rise: true, bar: 80 });
+  check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
+    title: !!document.querySelector('.app-title').getClientRects().length,
+    height: Math.round(document.querySelector('#header').getBoundingClientRect().height),
+  })), { title: false, height: 0 });
+  check('…and no card has an add row', await p.evaluate(() =>
+    [...document.querySelectorAll('.add-task-row')].filter((r) => r.getClientRects().length).length), 0);
   check('…each target at least 44px', await p.evaluate(() =>
     [...document.querySelectorAll('#dock-bar .dock-bar-btn')].every((b) => {
       const r = b.getBoundingClientRect();
@@ -213,6 +254,40 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     Math.round(document.querySelector('.add-sheet').getBoundingClientRect().bottom) === innerHeight), true);
   check('…still under reduced motion', await p.evaluate(() =>
     getComputedStyle(document.querySelector('.add-sheet')).animationName), 'none');
+  // Phones: the + becomes a collapse button in the same place, so an
+  // accidental open closes with a second tap there (maintainer, 2026-12-12).
+  check('…where the + was, a button to close it; no ✕ up top', await p.evaluate(() => {
+    const a = document.querySelector('#dock-bar .dock-bar-add-disc').getBoundingClientRect();
+    const b = document.querySelector('.add-sheet-collapse').getBoundingClientRect();
+    const x = document.querySelector('.add-sheet .cat-modal-close');
+    const hit = document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2);
+    return { same: Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1, onTop: !!hit?.closest('.add-sheet-collapse'),
+      noX: !x.getClientRects().length, tilesClear: [...document.querySelectorAll('.add-sheet-item')].every((t) => t.getBoundingClientRect().bottom <= b.top) };
+  }), { same: true, onTop: true, noX: true, tilesClear: true });
+  await p.tap('.add-sheet-collapse');
+  check('…a second tap there closes it', await p.$('.add-sheet'), null);
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.waitForSelector('.add-sheet');
+  // The keyboard (2026-12-12): iPhone Safari opens it only for a field
+  // focused during the tap, and the task windows focus theirs a moment later.
+  // So the tap itself must leave a text field focused, and then the window's
+  // own name field must have it, with the stand-in gone. Every choice.
+  for (const kind of ['task', 'done', 'distraction', 'backlog', 'win', 'lesson']) {
+    const atTap = await p.evaluate((k) => {
+      document.querySelector(`.add-sheet-item[data-add="${k}"]`).click();
+      const a = document.activeElement;
+      return a.tagName === 'INPUT' && a.type === 'text';
+    }, kind);
+    await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+    const after = await p.evaluate(() => ({
+      field: document.activeElement.matches('.quick-add-input, input[type="text"]'),
+      standIn: !!document.querySelector('.keyboard-stand-in'),
+    }));
+    check(`${kind}: a text field is focused during the tap, then the window's own`, { atTap, ...after }, { atTap: true, field: true, standIn: false });
+    await p.evaluate(() => document.querySelector('.quick-add-modal-overlay').remove());
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.waitForSelector('.add-sheet');
+  }
   await p.tap('.add-sheet-item[data-add="lesson"]');
   await p.waitForSelector('.journal-entry-modal');
   await p.fill('.journal-entry-modal .quick-add-input', 'Phone lesson');

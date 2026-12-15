@@ -88,6 +88,26 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
     ],
   });
 
+  // Every reload painted the drawer open and slid it away (2026-12-15): a
+  // phone's drawer starts closed, so no frame may show it. Watched frame by
+  // frame from the first, until well past when the slide used to end.
+  await context.addInitScript(() => {
+    window.__drawerSeen = [];
+    const tick = () => {
+      const s = document.getElementById('life-sidebar');
+      if (s && getComputedStyle(s).visibility !== 'hidden') {
+        const r = s.getBoundingClientRect();
+        if (r.right > 1) window.__drawerSeen.push(Math.round(r.right));
+      }
+      if (performance.now() < 4000) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await p.reload();
+  await booted(p);
+  await p.waitForFunction(() => !document.documentElement.classList.contains('booting') && performance.now() > 1500);
+  check('reloading never shows the drawer, not for a frame', await p.evaluate(() => window.__drawerSeen.length), 0);
+
   check('touch: ⋯ shown, hover buttons hidden', await p.evaluate(() => ({
     menu: getComputedStyle(document.querySelector('#goals-list .row-menu-btn')).display !== 'none',
     focus: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
@@ -174,7 +194,9 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // a tap target into view first, so a hard-coded offset broke wherever
   // fonts render a little taller (CI). Measure wherever we actually are.
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').scrollIntoView({ block: 'start' }));
-  await p.evaluate(() => window.scrollBy(0, -150)); // clear of anything pinned at the top
+  // Back up to 150px, clear of anything pinned at the top, but stay scrolled:
+  // with no title on a phone (2026-12-12) the first task sits near the top.
+  await p.evaluate(() => window.scrollBy(0, -Math.min(150, window.scrollY - 40)));
   await settled(p);
   const scrolledTo = await p.evaluate(() => Math.round(window.scrollY));
   check('the page is scrolled before opening the menu', scrolledTo > 0, true);

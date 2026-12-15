@@ -13,6 +13,7 @@
 
 import { weekRecord, weekStart, addDays, compareWeeks, recordedDays } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { buildBestHours } from './best-hours.js';
 
 let ctx = null;
 let selected = null; // the Monday of the week shown, or null for this week
@@ -77,6 +78,8 @@ export function renderWeek(panel, { goToDay } = {}) {
   root.appendChild(buildSummary(wk, isThisWeek, start, history, state, ledger));
   root.appendChild(buildChart(wk, state.date, goToDay));
   if (wk.areas.length) root.appendChild(buildAreas(wk));
+  const best = buildBestHours(wk.days);
+  if (best) root.appendChild(best);
   panel.appendChild(root);
 }
 
@@ -122,6 +125,11 @@ function buildSummary(wk, isThisWeek, start, history, state, ledger) {
   if (wk.sessions) bits.push(`${wk.sessions} focus session${wk.sessions === 1 ? '' : 's'} (${hm(wk.sessionMins / 60)})`);
   if (wk.driftedHours > 0) bits.push(`${hm(wk.driftedHours)} drifted`);
   if (bits.length) box.appendChild(el('p', 'history-day-drift', bits.join(' · ')));
+  // Counted days (H7): only ever how many did, never "of how many".
+  if (wk.countedDays) {
+    box.appendChild(el('p', 'history-day-insight history-day-counted',
+      `You did what you set out to on ${wk.countedDays} day${wk.countedDays === 1 ? '' : 's'}.`));
+  }
 
   // Last week, to the same weekday when this week isn't over: comparing a
   // Wednesday with a whole week would always read as "less".
@@ -145,7 +153,7 @@ function buildSummary(wk, isThisWeek, start, history, state, ledger) {
 // One column per day: a bar stacked by life area, the day's hours above it.
 function buildChart(wk, todayDate, goToDay) {
   currentGoToDay = goToDay;
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-main');
   sec.appendChild(el('h4', 'history-day-section-title', 'Day by day'));
   const chart = el('div', 'history-week-chart');
   const scale = Math.max(MIN_SCALE_HOURS, ...wk.days.map(d => d.hours));
@@ -182,7 +190,7 @@ function buildChart(wk, todayDate, goToDay) {
 
 // Hours per area for the week, as bars of the week's total.
 function buildAreas(wk) {
-  const sec = el('section', 'history-day-section');
+  const sec = el('section', 'history-day-section history-col-side');
   sec.appendChild(el('h4', 'history-day-section-title', 'Where the week went'));
   const ul = el('ul', 'history-week-areas');
   const top = wk.areas[0].hours;

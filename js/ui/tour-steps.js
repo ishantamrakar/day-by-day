@@ -128,10 +128,21 @@ function steps(ctx) {
     {
       id: 'plus',
       title: 'Add a task',
-      target: '#add-goal-btn',
+      // Desktop: the card's own +. Phone: the dock's + (the card has no add
+      // row there), then Task in its sheet, the next step.
+      target: () => firstVisible('#add-goal-btn', '#dock-bar .dock-bar-add'),
       text: 'Tap + to add one of your own.',
       onEnter: () => { goalsBefore = ctx.getGoals().length; },
+      advance: () => !!taskWindow() || added() || !!$('.add-sheet'),
+    },
+    {
+      title: 'Choose Task',
+      target: '.add-sheet-item--task',
+      text: 'Tap Task: one thing for today\'s Top 5.',
+      // Passed when the card's + opened the task window directly.
+      skip: () => !!taskWindow() || added(),
       advance: () => !!taskWindow() || added(),
+      back: { when: () => !$('.add-sheet') && !taskWindow() && !added(), to: 'plus' },
     },
     {
       title: 'Name it',

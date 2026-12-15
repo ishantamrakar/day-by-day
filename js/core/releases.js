@@ -27,6 +27,18 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.12.0',
+    date: '2026-12-15',
+    items: [
+      { kind: 'new', text: 'Dark mode: Settings → Appearance → Theme. System follows your phone or computer, even as it switches at night.' },
+      { kind: 'new', text: 'Good spells: two hours or more of steady focus, breaks included. A neon glow across the top in your life area\'s colour while you\'re in one.' },
+      { kind: 'new', text: 'Today\'s rhythm in Life Areas, journal entries on History\'s timeline, and your best hours of the day in History → Week and Month.' },
+      { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
+      { kind: 'better', text: 'History: uses a computer\'s width, shows short sessions\' whole names, and lets you set a past task\'s progress (done leaves the backlog).' },
+      { kind: 'better', text: 'Phones: a taller bar like your other apps, + in the middle, no drawer flash on reload. Computers: Today\'s two columns stay equal.' },
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-11',
     items: [

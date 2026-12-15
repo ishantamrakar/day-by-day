@@ -19,8 +19,18 @@
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
 - **Drag & drop** — card reorder + task row reorder + cross-card goal↔backlog (see [drag-drop.md](drag-drop.md))
-- **Responsive** — two-col desktop, single-col at 800px
+- **Responsive** — two equal columns on a computer, one on a phone (800px) and whenever the page is too narrow for
+  two (under 760px of page width, a container query: a smaller display, a narrow window, the life areas panel open).
+  The columns are `minmax(0, 1fr)`, never `1fr`: a `1fr` column can't shrink below its content, so after a display
+  switch one stayed wider (maintainer, 2026-12-14).
 - **Ambient background blobs** — three blurred colour fields drift slowly behind the cards in wandering arcs (`js/ui/blobs.js`). They wear today's focus areas' colours, padded by a date-seeded shuffle of the other active areas so the palette holds steady for the day (`js/core/blob-colors.js`). Adding a goal or quick win plays a short swirl on all three, adding a distraction swirls only the third, and completing a goal plays a longer convergent swirl. Motion stops while the tab is hidden or a focus session is fullscreen, and entirely under `prefers-reduced-motion` (the shapes stay, still). **Settings → Appearance → Background shapes** turns them off for a plain background (2026-12-09): the layer is hidden (`html.no-blobs`), the drift loop and swirls stop, and the choice is kept in `daybyday_background` (`'plain'`; absent = on). The tour always shows them (its sandbox has no such key). See [design-system.md](design-system.md) § Depth & Glass for the performance rules
+- **Dark mode** (2026-12-12; palette chosen by the maintainer from mock-ups: "Evergreen night, green halved", a
+  near-neutral charcoal with a hint of green; green only where it means something). Settings → Appearance → Theme:
+  **System** (default: follows the device, live as it switches), **Light**, **Dark**, kept in `daybyday_theme`. The
+  theme is on `<html data-theme="dark">`, set by a small script in index.html's `<head>` before first paint, so a dark
+  device never flashes light; `js/ui/theme.js` takes over at boot. Colours: style.css § Dark theme, only token
+  overrides plus a few component touches (design-system.md § Dark theme). Focus mode and the undo toast keep their
+  night colours in both themes; life-area colours are content and never change. The background shapes are dimmed.
 - **Life Areas (Categories)** — 5 defaults + unlimited custom; all-time hours per category. **Distraction hours count too:** editing a distraction's hours adds the change to its area's `totalHours`, the same as goal time. This is deliberate (maintainer decision, 2026-11), not a leak: an area's total is all the time that went into that part of life, not only the focused part. Since 2026-12-10 it holds everywhere: a focus session's unfocused share counts toward the distraction's area too, and deleting a distraction takes its hours back out (undo puts them back). **Every change of hours is recorded** (§ Hours record below)
 - **Archive a life area** — "Archive this area" at the bottom of an expanded sidebar card sets `archived: true` (never deletes): the area disappears from the rail, cards, every picker (`activeCategories()` helper), blob colors, and today's focus, while `totalHours` and all history keep resolving via `getCategoryById`. A muted "Archived" section at the panel bottom lists archived areas with their hours and a one-click Restore. `general` is the fallback category and can't be archived
 - **Delete a life area** — trash icon on an Archived row (archive first = cooling-off), behind an inline confirm. Deletion is a **tombstone** (`deleted: true`, never removed from the array): past sessions/journal/history keep resolving the real name/emoji/color via `getCategoryById`, and the `DEFAULT_CATEGORIES` merge in `loadCategories()` can't resurrect it. Only live references move to General — backlog items (else unreachable) and today's *active* goals (future logging must not flow into a deleted area); completed items and all past records stay untouched. Deleted areas free their color for reuse; archived ones keep holding theirs
@@ -53,6 +63,10 @@ The app has two views in `#main-content`, and a dock to move between them and to
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
   (WAI-ARIA tabs: arrow keys move, the panel is labelled by its tab). Each filled tab is its own module in
   `js/ui/history/` (day.js, week.js, month.js). The open tab redraws on every visit.
+  **On a wide screen** (2026-12-12): the title and tabs share one row (from 900px), and once the panel itself is
+  820px wide (a container query, so it follows the sidebar) each tab becomes two columns: `.history-col-main` (the
+  timeline, chart or calendar, and best hours) beside `.history-col-side` (the day's lists, or where the week/month
+  went); everything else spans both. Phones keep one column.
 - **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
   a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
@@ -64,6 +78,14 @@ The app has two views in `#main-content`, and a dock to move between them and to
     scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
   - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
   - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+  - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
+    30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
+- **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
+  it opens Today's slider (saved when let go) and **Mark done**. Only progress changes; the day's hours stay as they
+  were. Marking a task done also takes its leftover out of the backlog (the copy with the same name and life area
+  that isn't finished: `finishedLeftoverIndex` in `js/core/carryover.js`), so a task finished that day but never
+  marked doesn't wait there. Today's Top 5 is left alone, even if it was carried there (maintainer's call). A note
+  says what happened ("Marked done · taken off your backlog"); Cmd+Z, or Undo on a phone, puts both back.
 - **Reviewing and correcting a past day** (H4b, 2026-12-10, `js/ui/history/correct.js`). A past day is never edited;
   its hours change only through the hours record (data-model.md § Hours record):
   - **Needs a look:** each session the app closed by itself ("left running and closed automatically, with 2h
@@ -98,14 +120,49 @@ The app has two views in `#main-content`, and a dock to move between them and to
     are faint and closed; a day opens it in the Day tab. Desktop shows each day's hours; phones show only the shade
     (the hours are in its label). A small legend: Fewer hours ▢▢▢▢▢ More.
   - **Where the month went:** hours per area, drawn like the Week's.
+- **Insights** (H7, 2026-12-11; definitions agreed with the maintainer). Said only when they happened: nothing
+  marks a day that didn't count, and there is no run to break.
+  - **Good spell** (`goodSpells`, `js/core/insights.js`): a run of focus sessions at least `SPELL_MIN_MINS` (2h)
+    from first start to last end, no break over `SPELL_MAX_BREAK_MINS` (20m), at least `SPELL_MIN_FOCUSED` (75%) of
+    the span focused. Breaks are part of it. A run that falls short as a whole may still hold one (a scattered start
+    or tail is left out). Evidence (maintainer): focus sessions, and **journal entries**, whose times split a break
+    (`journalAt` on the day, recorded since 2026-12-11; entries themselves stay plain strings). Focused minutes are
+    a session's length × its focus %, two sessions at once can't count a minute twice. Left out: hand-typed hours
+    (logged when typed, not worked), approximate and auto-closed sessions. Replaced H7a's "strong stretch" (50 of
+    any 60 minutes), which the maintainer found too short to call a good spell.
+  - **In History → Day:** "A good spell: 9:00 AM–11:55 AM, 2h 20m focused." in the summary, one warm band behind the
+    whole spell (breaks included), and small dots at the timeline's edge for hours logged by hand and journal
+    entries (`rec.logs`).
+  - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
+    was no more than the break limit ago), a neon line glows across the full width of the top of the screen, its
+    light breathing down over the page, in the background layer (`#blob-layer`, kept when background shapes are
+    off), and "✦ In a good spell since 9:00 AM" shows under the tagline in a matching neon pill (maintainer,
+    2026-12-15: the soft orange patch was too quiet). **Its colour is the life area the spell is in now**: that of
+    its latest session (`spellArea` in js/core/insights.js), so switching areas mid-spell moves the glow with you.
+    The area's hue is lifted to neon (style.css § good spell), so a dark or muted area colour still glows; light and
+    dark mode tune it separately. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
+    After saving the session that makes a spell, a quiet toast names it once (`showNoteToast`).
+  - **Today's rhythm** in the Life Areas panel (`#sidebar-rhythm`): focus per quarter hour (`dayRhythm`), from 6 AM
+    (or earlier) to midnight; a spell's quarters warm. Moved off History → Day, where it was too distracting.
+  - **Your best hours** (`bestHours`, `js/ui/history/best-hours.js`) in Week and Month: when your spells fall, as
+    a strip of the day's hours, with "Your good spells tend to fall between 9 AM and 11 AM." Only once spells
+    happened on at least two days.
+  - **Did what you set out to** (`dayIntentionsOutcome`, `js/core/intentions.js`): a day counts when at least
+    two-thirds of its area intentions were met (one or two set: all of them), against its tasks' and quick wins'
+    corrected hours (not distractions). No intentions: neutral. Day: "You did what you set out to: 2 of 3 intentions
+    met."; Week and Month: "on N days" (never "of how many"); a small dot on the day in the Month calendar and on
+    the This Week card. The archive keeps each day's `focusIntentions` from 2026-12-11.
 - **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
   marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout
   now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
-  along the bottom, **Today · History · Add · Areas**, replacing the round drawer button; Areas opens the drawer
-  (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). The view you're on is marked
+  along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
+  drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
+  (maintainer, 2026-12-12): a rounded square in the middle of the bar, standing just above it (2026-12-14), and the cards have no add rows there (the space
+  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
+  title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
@@ -113,13 +170,15 @@ The app has two views in `#main-content`, and a dock to move between them and to
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's
   look, saved through the journal's `addSuccess` / `addFailure`. A full Top 5 says the task will wait in the backlog
   (the task window's own rule); a full 5 to Avoid greys Distraction out. Desktop: a panel beside the rail, level with
-  the +. Phones: a bottom sheet.
+  the +. Phones: a bottom sheet, closed by tapping the + again: it turns into an ✕ in the same place. Every choice
+  opens the keyboard at once: the tap focuses a hidden stand-in field (`primeKeyboard`), since iPhone Safari opens
+  the keyboard only for a field focused during the tap and the task windows focus theirs a moment later.
 - **Adding from History switches to Today first**, then opens the window over the card the item lands in (scrolled
   into view if it isn't), so you see it arrive; Back returns to History. History is for looking back, not adding.
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task
   window pre-filled with what was typed; Done Today opens Log completed task (area and hours). Before, Enter filed the
   item under General without asking, and time logged on it went to the wrong area. Wins and lessons have no area, so
-  Enter there still adds at once. The rows stay on desktop and phones (typing straight into a card is good).
+  Enter there still adds at once. The rows are desktop only since 2026-12-12 (phones add through the dock's +).
   Distractions gained the window too (title "Add to 5 to Avoid", no Repeatable: a distraction never carries forward).
 
 ## First run (2026-12)
@@ -283,7 +342,7 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 - **Swipe to open and close** (`js/ui/swipe.js`, 2026-12; phones with touch only): swipe right from anywhere in the left 40% of the screen to open, swipe left on the open drawer or the scrim to close. The drawer follows the finger and the scrim fades in with it; on release it settles open past 35% of its width or on a flick (faster than 500px/s), and snaps back otherwise. Vertical swipes, sliders, text fields, modals and the tour's other steps are left alone. The rules and why are in design-system.md § Touch. The FAB still opens it.
 - The panel gets a **solid** `--bg` background on mobile — the desktop glass gradient is designed to sit on the app background and is unreadable floating over content.
 - Collapsed state is `visibility: hidden` + `pointer-events: none`, so nothing in the off-canvas drawer is tabbable or tappable.
-- **The drawer always starts closed on a phone**, ignoring a saved `open` preference — restoring it would bury the app behind a drawer on load. Mobile drawer toggles pass `persist: false`, so opening the drawer on a phone never rewrites the desktop preference.
+- **The drawer always starts closed on a phone**, ignoring a saved `open` preference — restoring it would bury the app behind a drawer on load. It's hidden from the very first paint, not painted open and slid away (every reload showed that until 2026-12-15): index.html's head script sets `html.booting`, which hides the drawer on phones and turns sidebar transitions off everywhere, and app.js removes it two frames after `initSidebar()`. Mobile drawer toggles pass `persist: false`, so opening the drawer on a phone never rewrites the desktop preference.
 - `setSidebarOpen(open, { persist })` is the single path for every open/close (rail button, Areas, scrim, ×, Escape, swipe, resize), so the scrim, Areas' `aria-expanded`, and the growth toast can't drift apart. A resize across the breakpoint closes the drawer and clears the scrim.
 - Quick-add lives inside the drawer: tap a category card there (the rail's one-tap emoji buttons are a desktop affordance).
 - Opening sidebar: `#main-content` gets `.sidebar-open` → padding-left transitions, content slides right

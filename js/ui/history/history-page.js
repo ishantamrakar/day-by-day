@@ -74,9 +74,19 @@ export function mountHistoryPage(container) {
     return b;
   });
 
-  container.append(head, tabList, panel);
+  // Heading and tabs share a row on a wide screen (style.css), so the day
+  // starts higher up the page (maintainer, 2026-12-12).
+  const top = document.createElement('div');
+  top.className = 'history-top';
+  top.append(head, tabList);
+  container.append(top, panel);
   mounted = { tabs, panel };
   select(selected);
+}
+
+// Redraws the open tab if the page is built (an undo changed a past day).
+export function refreshHistory() {
+  if (mounted) select(selected);
 }
 
 function goToDay(date) {

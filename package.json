@@ -1,6 +1,6 @@
 {
   "name": "day-by-day",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Finitude-aware daily focus app. Vanilla JS, no build step \u2014 dependencies here are dev tooling only (lint / validate / smoke test).",
   "type": "module",

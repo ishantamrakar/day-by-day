@@ -9,12 +9,16 @@
 
 import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { goodSpells } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
 
 // Height of one hour on the timeline. A 15-minute session is then 14px, still
 // a visible block; shorter ones get MIN_BLOCK_PX.
 const HOUR_PX = 56;
 const MIN_BLOCK_PX = 22;
+// Below this a block can't hold its name above its times (two lines), so it
+// puts them on one line: a 30-minute session used to show half its name.
+const TWO_LINE_PX = 40;
 
 let ctx = null;
 let selected = null; // YYYY-MM-DD, or null for the open day
@@ -68,8 +72,8 @@ export function renderDay(panel) {
   const toReview = rec.sessions.filter(s => s.needsReview);
   if (toReview.length) root.appendChild(buildReview(rec, toReview));
   root.appendChild(buildTimeline(rec));
-  const lists = el('div', 'history-day-lists');
-  addList(lists, 'Top 5', rec.tasks, t => taskRow(t));
+  const lists = el('div', 'history-day-lists history-col-side');
+  addList(lists, 'Top 5', rec.tasks, (t, i) => taskRow(t, i, rec));
   addList(lists, 'Done Today', rec.quick, q => itemRow(q));
   addList(lists, '5 to Avoid', rec.distractions, d => itemRow(d));
   addList(lists, 'Wins', rec.wins, w => textRow(w));
@@ -195,32 +199,59 @@ function buildSummary(rec) {
     });
     box.appendChild(chips);
   }
+  // Insights (H7): said when they happened, never when they didn't.
+  goodSpells(rec.sessions, rec.marks).forEach(sp => {
+    box.appendChild(el('p', 'history-day-insight history-day-spell',
+      `A good spell: ${clock(sp.start)}–${clock(sp.end)}, ${formatHours(sp.focusedMins / 60, '0m')} focused.`));
+  });
+  if (rec.intentions && rec.intentions.counted) {
+    const { set, met } = rec.intentions;
+    box.appendChild(el('p', 'history-day-insight history-day-counted', set === 1
+      ? 'You gave your life area the time you meant to.'
+      : `You did what you set out to: ${met} of ${set} intentions met.`));
+  }
   return box;
 }
 
 // Focus sessions as blocks on an hour scale: one stretch per cluster of
 // sessions, with long empty gaps between them folded into a line.
 function buildTimeline(rec) {
-  const wrap = el('section', 'history-day-section');
+  const wrap = el('section', 'history-day-section history-col-main');
   wrap.appendChild(el('h4', 'history-day-section-title', 'Focus sessions'));
-  const stretches = timelineStretches(rec.sessions);
+  // Hours logged by hand and journal entries are ticks (H7b): they join the
+  // stretches so the timeline reaches them, as zero-length items.
+  const ticks = (rec.logs || []).map(l => ({ tick: true, log: l, startMin: l.atMin, endMin: l.atMin }));
+  const stretches = timelineStretches([...rec.sessions, ...ticks]);
   if (!stretches.length) {
     wrap.appendChild(el('p', 'history-day-none', 'No focus sessions this day.'));
     return wrap;
   }
   const dayStart = dayStartMs(rec.date);
+  const spells = goodSpells(rec.sessions, rec.marks);
   stretches.forEach((r, i) => {
     if (i > 0) {
       const gap = r.fromHour - stretches[i - 1].toHour;
       wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between sessions`));
     }
-    wrap.appendChild(buildStretch(r, dayStart));
+    wrap.appendChild(buildStretch(r, dayStart, spells));
   });
   return wrap;
 }
 
-function buildStretch(r, dayStart) {
+function buildStretch(r, dayStart, spells = []) {
   const tl = el('div', 'history-timeline');
+  // Good spells (H7b) as one soft band behind their sessions, breaks
+  // included, labelled at the top.
+  const hourOf = ms => (ms - dayStart) / 3600e3;
+  spells.forEach(sp => {
+    const from = Math.max(r.fromHour, hourOf(sp.start)), to = Math.min(r.toHour, hourOf(sp.end));
+    if (to <= from) return;
+    const band = el('div', 'history-spell-band');
+    band.style.top = `${(from - r.fromHour) * HOUR_PX}px`;
+    band.style.height = `${(to - from) * HOUR_PX}px`;
+    band.title = `A good spell: ${clock(sp.start)}–${clock(sp.end)}`;
+    tl.appendChild(band);
+  });
   tl.style.height = `${(r.toHour - r.fromHour) * HOUR_PX}px`;
   for (let h = r.fromHour; h <= r.toHour; h++) {
     const line = el('div', 'history-timeline-hour');
@@ -231,8 +262,24 @@ function buildStretch(r, dayStart) {
     line.appendChild(el('span', 'history-timeline-hour-label', label));
     tl.appendChild(line);
   }
-  r.sessions.forEach(s => tl.appendChild(sessionBlock(s, r.fromHour)));
+  r.sessions.forEach(s => tl.appendChild(s.tick ? logTick(s.log, r.fromHour) : sessionBlock(s, r.fromHour)));
   return tl;
+}
+
+// Hours logged by hand, or a journal entry: a small mark at that moment at
+// the timeline's edge, saying what on hover/focus.
+function logTick(log, fromHour) {
+  const tick = el('span', 'history-log-tick');
+  if (log.kind === 'journal') tick.classList.add('journal');
+  else tick.style.setProperty('--cat-color', ctx.getCategoryById(log.category).color);
+  tick.style.top = `${(log.atMin / 60 - fromHour) * HOUR_PX}px`;
+  const label = log.kind === 'journal'
+    ? `Journal entry at ${clock(log.at)}`
+    : `${formatHours(log.hours, '0m')} logged for ${log.name || 'a task'} at ${clock(log.at)}`;
+  tick.title = label;
+  tick.setAttribute('aria-label', label);
+  tick.setAttribute('role', 'img');
+  return tick;
 }
 
 function sessionBlock(s, fromHour) {
@@ -245,7 +292,9 @@ function sessionBlock(s, fromHour) {
   block.dataset.session = s.key || '';
   block.style.setProperty('--cat-color', cat.color);
   block.style.top = `${(s.startMin / 60 - fromHour) * HOUR_PX}px`;
-  block.style.height = `${Math.max(MIN_BLOCK_PX, ((s.endMin - s.startMin) / 60) * HOUR_PX)}px`;
+  const height = Math.max(MIN_BLOCK_PX, ((s.endMin - s.startMin) / 60) * HOUR_PX);
+  block.style.height = `${height}px`;
+  if (height < TWO_LINE_PX) block.classList.add('compact');
 
   const shared = ses.shares && ses.shares.length > 1 ? ` + ${ses.shares.length - 1} more` : '';
   block.appendChild(el('span', 'history-session-name', `${cat.emoji || ''} ${ses.goalName || 'Focus'}${shared}`.trim()));
@@ -269,7 +318,7 @@ function addList(parent, title, items, row) {
   sec.dataset.list = title;
   sec.appendChild(el('h4', 'history-day-section-title', title));
   const ul = el('ul', 'history-day-list');
-  items.forEach(x => ul.appendChild(row(x)));
+  items.forEach((x, i) => ul.appendChild(row(x, i)));
   sec.appendChild(ul);
   parent.appendChild(sec);
 }
@@ -283,11 +332,61 @@ function itemRow(x) {
   return li;
 }
 
-function taskRow(t) {
+function taskRow(t, index, rec) {
   const li = itemRow(t);
-  li.appendChild(el('span', 'history-day-item-state', t.done ? 'Done' : `${t.progress}%`));
   if (t.done) li.classList.add('done');
+  const label = t.done ? 'Done' : `${t.progress}%`;
+  // Today's tasks are changed on the Today page. A past day's progress can be
+  // set here (maintainer, 2026-12-14): finished but never marked, it would
+  // wait in the backlog. Hours stay as they were.
+  if (rec.isToday) {
+    li.appendChild(el('span', 'history-day-item-state', label));
+    return li;
+  }
+  const btn = el('button', 'history-day-item-state history-progress-btn', label);
+  btn.type = 'button';
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-label', `${t.name}: ${label}. Change progress`);
+  btn.addEventListener('click', () => {
+    const open = li.querySelector('.history-progress-edit');
+    if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    li.appendChild(progressEditor(t, index, rec));
+    btn.setAttribute('aria-expanded', 'true');
+    li.querySelector('.history-progress-slider').focus();
+  });
+  li.appendChild(btn);
   return li;
+}
+
+// The editor under a past task: the same slider as Today's, saved when let
+// go, and a one-tap "Mark done".
+function progressEditor(t, index, rec) {
+  const box = el('div', 'history-progress-edit');
+  const slider = el('input', 'progress-slider history-progress-slider');
+  slider.type = 'range';
+  slider.min = '0'; slider.max = '100'; slider.step = '5';
+  slider.value = String(t.progress);
+  slider.setAttribute('aria-label', `Progress on ${t.name}`);
+  const pct = el('span', 'history-progress-pct', `${t.progress}%`);
+  const fill = () => {
+    pct.textContent = `${slider.value}%`;
+    slider.style.background = `linear-gradient(to right, var(--primary) 0%, var(--accent) ${slider.value}%, rgba(var(--primary-rgb), 0.1) ${slider.value}%)`;
+  };
+  fill();
+  const save = value => {
+    ctx.setPastProgress({ day: rec.date, index, name: t.name, category: t.category, progress: value });
+    rerender();
+  };
+  slider.addEventListener('input', fill);
+  slider.addEventListener('change', () => save(Number(slider.value)));
+  box.append(slider, pct);
+  if (!t.done) {
+    const done = el('button', 'btn btn-ghost history-progress-done', 'Mark done');
+    done.type = 'button';
+    done.addEventListener('click', () => save(100));
+    box.appendChild(done);
+  }
+  return box;
 }
 
 function textRow(text) {

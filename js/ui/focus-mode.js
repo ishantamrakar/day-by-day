@@ -26,8 +26,30 @@ import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
 import { hintWhenShown } from './hints.js';
 import { genId } from '../core/store.js';
+import { dayRecord } from '../core/history.js';
+import { goodSpells } from '../core/insights.js';
+import { showNoteToast } from './undo-toast.js';
 
 let _ctx = null;
+const shortTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+// After a session is saved: if it made a good spell of focus (js/core/
+// insights.js), say so once, quietly (H7, 2026-12-11). Only the session that
+// makes the spell says it: later sessions that extend it would repeat the
+// same news. A session that wasn't part of one gets no message.
+function noteGoodSpell(session) {
+  const rec = dayRecord(ctx.state.date, { today: ctx.state });
+  if (!rec) return;
+  const end = session.timestamp, start = session.startedAt || end;
+  const within = list => list.find(x => x.end >= start && x.start <= end);
+  const sp = within(goodSpells(rec.sessions, rec.marks));
+  if (!sp) return;
+  const before = goodSpells(rec.sessions.filter(s => s.session !== session), rec.marks);
+  if (before.some(x => x.end >= sp.start && x.start <= sp.end)) return;
+  showNoteToast(`✦ A good spell of focus: ${shortTime(sp.start)}–${shortTime(sp.end)}`);
+}
+
+
 export function configure(c) { _ctx = c; }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -1337,6 +1359,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       ctx.render(); // refresh goal card hours pill
       overlay.remove();
       activeFocusOverlay = null;
+      noteGoodSpell(session);
     });
 
     const skipBtn = document.createElement('button');

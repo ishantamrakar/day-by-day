@@ -71,3 +71,16 @@ export function putBack(list, taken) {
   out.splice(Math.min(taken.index, out.length), 0, taken.item);
   return out;
 }
+
+// History → Day (maintainer, 2026-12-14): a task finished on a past day but
+// never marked done there waited in the backlog as a leftover. Marking it done
+// in History takes that leftover out: the backlog copy with its name and life
+// area that isn't itself finished. Backlog items don't record the day they
+// came from, so the match is by name, as everywhere else leftovers are
+// matched. Returns its index, or -1. Today's Top 5 is never touched (the
+// maintainer's call): carrying it there was the user's own choice.
+export function finishedLeftoverIndex(backlog, name, category) {
+  const cat = category || 'general';
+  return (backlog || []).findIndex(b => b && b.name === name
+    && (b.category || 'general') === cat && (b.progress || 0) < 100);
+}

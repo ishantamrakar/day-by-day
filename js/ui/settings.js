@@ -169,7 +169,37 @@ export function openSettingsModal() {
   shapesTrack.className = 'toggle-track';
   shapesSwitch.append(shapesInput, shapesTrack);
   shapesRow.append(shapesText, shapesSwitch);
-  lookSection.append(lookLabel, shapesRow);
+  // Theme: System / Light / Dark (2026-12-12). System follows the device,
+  // also as it changes. Applies at once, like the shapes switch.
+  const themeRow = document.createElement('div');
+  themeRow.className = 'settings-theme-row';
+  const themeText = document.createElement('span');
+  themeText.className = 'settings-toggle-text';
+  themeText.id = 'settings-theme-label';
+  themeText.textContent = 'Theme';
+  const themeHint = document.createElement('span');
+  themeHint.className = 'settings-hint';
+  themeHint.textContent = 'System follows your phone or computer.';
+  themeText.appendChild(themeHint);
+  const themeGroup = document.createElement('div');
+  themeGroup.className = 'settings-segment';
+  themeGroup.setAttribute('role', 'radiogroup');
+  themeGroup.setAttribute('aria-labelledby', 'settings-theme-label');
+  const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'settings-segment-btn';
+    b.dataset.theme = value;
+    b.setAttribute('role', 'radio');
+    b.textContent = label;
+    b.addEventListener('click', () => { ctx.setTheme(value); markTheme(); });
+    themeGroup.appendChild(b);
+    return b;
+  });
+  const markTheme = () => themeBtns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === ctx.getThemeChoice())));
+  markTheme();
+  themeRow.append(themeText, themeGroup);
+  lookSection.append(lookLabel, themeRow, shapesRow);
 
   // ── About ────────────────────────────────────────────────
   const aboutSection = document.createElement('div');
@@ -206,10 +236,10 @@ export function openSettingsModal() {
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) overlay.remove(); });
 }
 
-// Two ways in: the rail's gear (desktop) and the drawer header's gear (phones,
-// where the rail is hidden; without it Settings, and so export, was
-// unreachable on a phone).
-['settings-btn', 'sidebar-settings-btn'].forEach(id => {
+// Three ways in: the rail's gear (desktop), the dock bar's and the drawer
+// header's (phones, where the rail is hidden; without one Settings, and so
+// export, was unreachable on a phone).
+['settings-btn', 'dock-settings-btn', 'sidebar-settings-btn'].forEach(id => {
   const btn = document.getElementById(id);
   if (btn) btn.addEventListener('click', openSettingsModal);
 });

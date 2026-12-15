@@ -48,7 +48,7 @@ same in every theme: `js/core/palette.js` (with `DEFAULT_AREA_COLOR`, `ULTRA_FOC
 - A translucent one is `rgba(var(--x-rgb), 0.5)`: the alpha says how see-through, and that reads the same in any theme.
 - A translucent derived colour is `color-mix(in srgb, var(--x) 30%, transparent)`.
 - Pick by role, not by look. White text on a green button is `--on-color`, not `--glass-rgb`, even though both are
-  white today. Dark mode will tell them apart.
+  white today. Dark mode tells them apart.
 - JavaScript uses the same variables (`'var(--text)'`, `rgba(var(--primary-rgb),0.25)`).
 
 **Enforced:** `npm run check:colors` (`scripts/check-colors.mjs`, also in CI) fails on:
@@ -58,6 +58,24 @@ same in every theme: `js/core/palette.js` (with `DEFAULT_AREA_COLOR`, `ULTRA_FOC
 - a `var()` with no fallback naming a variable defined nowhere.
 
 A theme block like `:root[data-theme="dark"]` counts as `:root`.
+
+### Dark theme (2026-12-12)
+
+`:root[data-theme="dark"]` in style.css, right after the colour-mix fallbacks. Palette "Evergreen night, green
+halved" (the maintainer picked it from mock-ups): page `rgb(17, 21, 19)`, glass `rgb(31, 37, 34)`, text
+`rgb(228, 234, 230)`, muted `#949E98`.
+
+- **Only roles move**, plus the palette greens lifted (`--primary` `rgb(104, 196, 150)`) so green text and fills read
+  on charcoal. `--action` stays a deep green: white text sits on it.
+- **Inverted roles:** `--ink-rgb` is white (washes and dividers go lighter), `--glass-rgb` is the dark glass, pale
+  tints (`--*-light`, tiles) mix toward the page instead of white, `--secondary-deep` is plain orange.
+- **Shadows** are deeper and end in a faint light top edge (`--ink-rgb` 0.06) instead of a white sheen.
+- **Component touches**, all in the same section: the background shapes dimmed (the drift wrappers, so the
+  good-spell glow keeps its strength), a light rim on the card chips, the empty "+ hrs" pill, and white text on a
+  green fill (the encouragement card, What's new's "New" tag) moved onto `--action`.
+- **Unchanged:** the night surfaces (focus mode, the undo toast) and life-area colours.
+- **Rule for new code:** white text on a fill uses `--action`, never `--primary` (light on dark), and a highlight that
+  must stay light on dark uses `--ink-rgb`, not `--glass-rgb`.
 
 ## Depth & Glass System
 
@@ -199,11 +217,14 @@ Today, History and the dock).
 liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
-**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · Add ·
-Areas**, each a column of icon and `--fs-label` label, at least 44px each way. `--dock-bar-h` (64px) plus
-`env(safe-area-inset-bottom)` for the iPhone home indicator; frosted (`--glass-rgb` at 0.94 + blur) with a hairline on
-top. Icons sit in a 28px box, the height of the Add disc, so the labels line up; the current view gets a soft pill
-behind its icon. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
+**Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
+Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
+to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a rounded square in the middle
+(`--dock-add-size`, `--dock-add-radius`) standing about 10px above the bar, no visible label (`aria-label="Add"`).
+Until 2026-12-14 it was a 58px circle rising half out of the bar; the maintainer found it too round and too much.
+Five items keep it centred. **A native tab bar's height** (2026-12-14, so it sits like the store apps' bars):
+`--dock-bar-h` (80px) plus `env(safe-area-inset-bottom)` for the iPhone home indicator; solid `--surface-solid` with a
+hairline on top. The current view gets a 60×32 pill behind its icon, the label under it. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
 area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
 scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast
 clears it (keep its `bottom` above `--dock-bar-h`).
@@ -211,7 +232,9 @@ clears it (keep its `bottom` above `--dock-bar-h`).
 **The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
 (`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
 menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
-closes it and returns focus to the +.
+closes it and returns focus to the +. **Opened from the phone's dock** (2026-12-12): the sheet covers the bar, so a
+collapse button (`.add-sheet-collapse`, the + turned to ✕) sits exactly where the + was, and the header's ✕ goes; an
+accidental open closes with a second tap in the same place. The sheet leaves room for it under the tiles.
 
 **Motion:** the sheet slides in (0.18–0.22s) and the hover lifts are off under `prefers-reduced-motion`; a view switch
 has no animation at all.

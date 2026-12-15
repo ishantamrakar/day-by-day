@@ -97,11 +97,20 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await at('starting the day moves on by itself, to the Top 5 card', 'Your Top 5');
   await tap('.tour-ring');
   await at('a tap on the highlighted card moves on', 'Add a task');
-  await tap('#add-goal-btn');
+  // A phone adds through the dock's + and its sheet (no add row on the card,
+  // 2026-12-12).
+  check('…pointing at the dock\'s +, the card has no add row', await p.evaluate(() => [
+    document.querySelector('.tour-ring').getBoundingClientRect().top > document.querySelector('#dock-bar').getBoundingClientRect().top - 40,
+    !!document.querySelector('#add-goal-btn').getClientRects().length,
+  ]), [true, false]);
+  await tap('#dock-bar .dock-bar-add');
+  await at('the sheet opens: choose Task', 'Choose Task');
+  await tap('.add-sheet-item--task');
   await at('opening the task window moves on, to its name field', 'Name it');
   await tap('.quick-add-modal .cat-modal-close');
   await at('closing it halfway goes back to the +', 'Add a task');
-  await tap('#add-goal-btn');
+  await tap('#dock-bar .dock-bar-add');
+  await tap('.add-sheet-item--task');
   await tour.reach('Name it');
   await tap('.quick-add-input');
   await p.keyboard.type('Typed in the tour');
@@ -265,10 +274,13 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await tap('.tour-next');
   await tap('.day-modal-actions .btn-primary');
   await tour.reach('Your Top 5');
-  await p.fill('#goal-input', 'Typed in the tour');
-  await p.press('#goal-input', 'Enter');
-  // Enter opens the task window; its Add is pressed in the page, because the
-  // tour's blockers take every tap outside the step's target.
+  await tap('.tour-ring');
+  await tap('#dock-bar .dock-bar-add');
+  await tap('.add-sheet-item--task');
+  await tour.reach('Name it');
+  await p.fill('.quick-add-modal .quick-add-input', 'Typed in the tour');
+  // Add is pressed in the page, because the tour's blockers take every tap
+  // outside the step's target.
   await p.evaluate(() => document.querySelector('.quick-add-modal .cat-modal-actions .btn-primary').click());
   await p.waitForFunction(() => window.DayByDayApp.getGoals().some((g) => g.name === 'Typed in the tour'));
 

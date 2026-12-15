@@ -216,13 +216,23 @@ function createJournalEntry(text, index, type) {
 
 // From the card's own field, or with `text` from the dock's + (js/ui/add-sheet.js).
 // A click listener passes an Event, hence the typeof check.
+// When each entry was written, kept beside the entries rather than in them
+// (they stay plain strings everywhere else): evidence for a good spell, and
+// a tick on History's timeline (H7b, 2026-12-11). Only ever appended: a
+// deleted entry was still a moment you were at it.
+function noteWritten() {
+  if (!Array.isArray(ctx.state.journalAt)) ctx.state.journalAt = [];
+  ctx.state.journalAt.push(Date.now());
+  if (ctx.onJournalWritten) ctx.onJournalWritten(); // it can keep a good spell going
+}
+
 export function addSuccess(text) {
   const fromField = typeof text !== 'string';
   const t = (fromField ? ctx.successInputEl.value : text).trim(); if (!t) return;
-  ctx.state.successes.push(t); if (fromField) ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
+  ctx.state.successes.push(t); noteWritten(); if (fromField) ctx.successInputEl.value = ''; ctx.saveState(); renderJournal();
 }
 export function addFailure(text) {
   const fromField = typeof text !== 'string';
   const t = (fromField ? ctx.failureInputEl.value : text).trim(); if (!t) return;
-  ctx.state.failures.push(t); if (fromField) ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
+  ctx.state.failures.push(t); noteWritten(); if (fromField) ctx.failureInputEl.value = ''; ctx.saveState(); renderJournal();
 }

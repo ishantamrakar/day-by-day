@@ -91,3 +91,23 @@ export function keepSelectedIntentions(draft, selectedIds) {
   Object.keys(draft).forEach(id => { if (ids.has(id)) out[id] = draft[id]; });
   return out;
 }
+
+// A day "counts" (H7, maintainer 2026-12-11) when at least two-thirds of the
+// intentions set for it were met: with one or two set, all of them. It is
+// History's gentle stand-in for a streak: counted days get a quiet mark, a
+// day that didn't count gets nothing at all (the rule above: nothing reports
+// falling short), and a day with no intentions is neutral, neither counted
+// nor missed. Never a run that breaks.
+//   intentions   { [areaId]: hours } as set that day
+//   hoursByArea  { [areaId]: hours } given that day (tasks and quick wins,
+//                as the sidebar's "30m of 1h today" counts them)
+// Returns null when no intentions were set, else { set, met, counted }.
+export const COUNTED_SHARE = 2 / 3;
+export function dayIntentionsOutcome(intentions, hoursByArea) {
+  const ids = Object.keys(intentions || {}).filter(id => typeof intentions[id] === 'number' && intentions[id] > 0);
+  if (!ids.length) return null;
+  // Hundredths, so 0.1 + 0.2 hours meets a 0.3 intention.
+  const c = h => Math.round((Number(h) || 0) * 100);
+  const met = ids.filter(id => c((hoursByArea || {})[id]) >= c(intentions[id])).length;
+  return { set: ids.length, met, counted: met >= Math.ceil(ids.length * COUNTED_SHARE - 1e-9) };
+}

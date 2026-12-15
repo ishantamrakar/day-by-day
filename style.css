@@ -123,7 +123,17 @@
   --sidebar-panel-w: calc(var(--sidebar-w) - var(--sidebar-rail-w));
   /* The phone dock bar's height above the home indicator (style.css § Dock);
      the page's bottom padding is worked out from it. */
-  --dock-bar-h: 64px;
+  --dock-bar-h: 80px; /* the native tab bar's (Android's is 80dp; iOS's with labels about as tall), 2026-12-14 */
+  /* The phone dock's +: a rounded square, not a circle (maintainer, 2026-12-14). */
+  --dock-add-size: 52px;
+  --dock-add-radius: 16px;
+  /* The good-spell glow (§ good spell), light: more colour, a coloured core. */
+  --spell-wash-top: 55%;
+  --spell-wash-mid: 24%;
+  --spell-wash-low: 7%;
+  --spell-core: white;
+  --spell-core-mix: 0%;
+  --spell-l: 0.68;
 
   /* Shape */
   --radius: 16px;
@@ -149,6 +159,106 @@
     --secondary-deep-lift: #D98D2E;
     --distraction-hover: #E06E6E;
   }
+}
+
+/* ── Dark theme (2026-12-12) ─────────────────────────────────────────────
+   Palette "Evergreen night, green halved" (maintainer chose A2 from
+   mock-ups): a near-neutral charcoal with a hint of green; green stays where
+   it means something (buttons, progress, highlights). Set on <html> by the
+   head script in index.html (before first paint) and js/ui/theme.js.
+   Only roles change here, plus the palette greens lifted so they read on
+   dark. The night surfaces (focus mode, the undo toast) are already dark
+   and stay as they are. Life-area colours are content, not theme: fixed. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* The good-spell glow on dark: less wash (it carries on its own), the
+     line's core burning toward white. */
+  --spell-wash-top: 45%;
+  --spell-wash-mid: 16%;
+  --spell-wash-low: 4%;
+  --spell-core-mix: 45%;
+  --spell-l: 0.8;
+
+  /* Palette: lighter greens, so text and fills in green read on charcoal */
+  --primary-rgb: 104, 196, 150;
+  --accent-rgb: 92, 180, 136;
+  --action-rgb: 64, 130, 100;
+
+  /* Derived: pale tints mix toward the page, not toward white */
+  --primary-light: color-mix(in srgb, var(--primary) 18%, var(--bg));
+  --accent-light: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  --secondary-light: color-mix(in srgb, var(--secondary) 16%, var(--bg));
+  --secondary-deep: var(--secondary);   /* amber text: the bright orange reads on dark */
+  --ring-distraction-light: color-mix(in srgb, var(--ring-distraction) 16%, var(--bg));
+  --tile-blue: color-mix(in srgb, #6E8BFF 18%, var(--bg));
+  --tile-lilac: color-mix(in srgb, #B48CFF 18%, var(--bg));
+
+  /* Roles */
+  --bg-rgb: 17, 21, 19;
+  --glass-rgb: 31, 37, 34;              /* dark glass: panels a step above the page */
+  --surface: rgba(var(--glass-rgb), 0.8);
+  --surface-solid: #1D2320;
+  --ink-rgb: 255, 255, 255;             /* washes go lighter on dark */
+  --text-rgb: 228, 234, 230;
+  --text-muted: #949E98;
+  --grey-faint-rgb: 45, 51, 48;
+  --grey-light-rgb: 94, 101, 97;
+  --placeholder: rgba(var(--text-rgb), 0.35);
+  --note-danger-text: #F2A9A6;
+  --note-warm-text: #F3C680;
+  --border: rgba(var(--ink-rgb), 0.07);
+  --border-subtle: rgba(var(--ink-rgb), 0.04);
+  --scrim-rgb: 0, 0, 0;
+
+  /* Shadows: deeper, and a faint light top edge instead of a white sheen */
+  --shadow-sm:    0 1px 2px rgba(var(--shadow-rgb), 0.3),
+                  0 1px 4px rgba(var(--shadow-rgb), 0.2);
+  --shadow:       0 1px 1px rgba(var(--shadow-rgb), 0.25),
+                  0 4px 10px rgba(var(--shadow-rgb), 0.25),
+                  0 12px 28px rgba(var(--shadow-rgb), 0.3),
+                  inset 0 1px 0 rgba(var(--ink-rgb), 0.06);
+  --shadow-hover: 0 2px 4px rgba(var(--shadow-rgb), 0.3),
+                  0 8px 18px rgba(var(--shadow-rgb), 0.3),
+                  0 20px 40px rgba(var(--shadow-rgb), 0.35),
+                  inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
+}
+@supports not (color: color-mix(in srgb, red 50%, white)) {
+  :root[data-theme="dark"] {
+    --primary-light: #1F3329;
+    --accent-light: #1E3128;
+    --secondary-light: #33291A;
+    --action-hover: #4A9272;
+    --secondary-deep-hover: #CC7F16;
+    --secondary-deep-lift: #FFAD40;
+    --distraction-hover: #E06E6E;
+    --ring-distraction-light: #352525;
+    --tile-blue: #1F2536;
+    --tile-lilac: #2A2336;
+  }
+}
+
+/* Dark theme: the few places a role alone can't carry. */
+/* The shapes drift in full colour on a light page; on dark they'd haze the
+   whole screen, so they're dimmed (the drift wrappers, not the layer: the
+   good-spell glow shares the layer and keeps its strength). */
+:root[data-theme="dark"] .blob-drift { opacity: 0.45; }
+/* Light rims where the light theme used white sheens: on dark glass a
+   rim the colour of the glass disappears. */
+:root[data-theme="dark"] .card-chip {
+  border-color: rgba(var(--ink-rgb), 0.09);
+  box-shadow: 0 4px 14px rgba(var(--shadow-rgb), 0.4), inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
+}
+/* White text on a green fill: on dark the palette greens are lifted for
+   green text, too light under white, so these fills use the button green. */
+:root[data-theme="dark"] .card-encouragement {
+  background: linear-gradient(135deg, var(--action), color-mix(in srgb, var(--action) 65%, var(--bg)));
+}
+:root[data-theme="dark"] .whats-new-tag-new { background: var(--action); }
+/* "+ hrs" sits on the page colour in light (a recessed slot); on dark that
+   read as a black hole. */
+:root[data-theme="dark"] .goal-hours-pill--empty {
+  background: rgba(var(--ink-rgb), 0.03);
+  border-color: rgba(var(--ink-rgb), 0.14);
 }
 
 
@@ -347,7 +457,8 @@ html.focus-fullscreen-open .blob-layer { visibility: hidden; }
 
 /* Settings → Appearance → background shapes off (js/ui/blobs.js setBlobsOn).
    display:none, not visibility: nothing to keep warm, it may stay off. */
-html.no-blobs .blob-layer { display: none; }
+/* Only the shapes: the good-spell glow shares this layer and stays (H7b). */
+html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 
 /* Reduced motion — blobs stay visible and static; the drift rAF loop is
    stopped in JS, and event swirls are suppressed here. */
@@ -363,6 +474,10 @@ html.no-blobs .blob-layer { display: none; }
 }
 
 #main-content {
+  /* Today's two columns stack when the page is too narrow for them (below),
+     however that happens: a smaller display, a narrower window, the life
+     areas panel open. A query on the page's own width, not the screen's. */
+  container: main-content / inline-size;
   padding: 24px 40px 16px;
   padding-left: calc(var(--sidebar-rail-w) + 40px);
   transition: padding-left 0.3s cubic-bezier(0.4,0,0.2,1);
@@ -456,7 +571,10 @@ html.no-blobs .blob-layer { display: none; }
 /* === Two-Column Layout === */
 .two-col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …), not 1fr: a 1fr track can't shrink below its widest
+     content, so after moving the window to a smaller display and back one
+     column stayed wider (maintainer, 2026-12-14). Equal, always. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px;
   align-items: start;
 }
@@ -466,6 +584,13 @@ html.no-blobs .blob-layer { display: none; }
   flex-direction: column;
   gap: 36px;
   padding-top: 24px;
+}
+
+/* Two columns need about 360px each; narrower, a task name wrapped a word a
+   line. Stacked like a phone instead (maintainer, 2026-12-14). */
+@container main-content (max-width: 760px) {
+  .two-col { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .col { gap: 30px; }
 }
 
 /* === Cards === */
@@ -1834,6 +1959,12 @@ footer {
 }
 
 .life-sidebar.collapsed { width: var(--sidebar-rail-w); }
+/* Booting (index.html's head script): the panel and the page take their
+   first places without sliding; on a computer a collapsed panel used to
+   animate shut on every load. Phones also hide the drawer (mobile block). */
+html.booting .life-sidebar,
+html.booting .life-sidebar *,
+html.booting #main-content { transition: none !important; }
 .life-sidebar:not(.collapsed) {
   width: var(--sidebar-w);
   box-shadow: 4px 0 40px rgba(var(--shadow-rgb), 0.12), 2px 0 12px rgba(var(--primary-rgb), 0.08);
@@ -3313,6 +3444,11 @@ footer {
     box-shadow: 4px 0 32px rgba(var(--shadow-rgb), 0.18);
   }
 
+  /* Booting (index.html's head script, until initSidebar() has run): a
+     phone's drawer always starts closed, so it's hidden from the first
+     paint instead of painted open and slid away on every reload. */
+  html.booting .life-sidebar { transform: translateX(-100%); visibility: hidden; }
+
   /* Collapsed is the resting state on mobile: fully off-canvas, and inert
      so nothing inside it is tabbable or tappable while hidden. */
   .life-sidebar.collapsed {
@@ -3416,7 +3552,9 @@ footer {
   }
 
   /* ── Dock bar (phones; style.css § Dock has the why) ──
-     Today, History, +, Areas along the bottom, above the home indicator.
+     Today, History, +, Areas, Settings along the bottom, above the home
+     indicator. + is the way to add on a phone (the cards' add rows are
+     hidden, below), so it sits in the middle as a raised circle.
      Under the drawer's scrim (99) and the drawer (100), so an open drawer
      covers it like the rest of the page. */
   .dock-bar {
@@ -3428,7 +3566,7 @@ footer {
     bottom: 0;
     z-index: 98;
     height: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px));
-    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     /* Solid, not glass: through a translucent bar the card text below read as
        a faint second line under the labels (2026-12-10). */
     background: var(--surface-solid);
@@ -3440,12 +3578,12 @@ footer {
     position: relative;
     flex: 1;
     min-width: 44px;
-    height: calc(var(--dock-bar-h) - 12px);
+    height: calc(var(--dock-bar-h) - 16px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     border: none;
     background: none;
     border-radius: 12px;
@@ -3458,8 +3596,8 @@ footer {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Every icon sits in a 28px box, the + disc's height, so the four
-     labels line up. */
+  /* Every icon sits in a 32px-high box (the pill's), so the labels line up
+     (the raised + has none). */
   .dock-bar-btn > svg { position: relative; margin: 4px 0; }
 
   /* Where you are: a soft pill behind the icon, the label in green. */
@@ -3467,37 +3605,57 @@ footer {
   .dock-bar-btn[aria-current="page"]::before {
     content: '';
     position: absolute;
-    top: 4px;
+    top: 6px;
     left: 50%;
-    width: 52px;
-    height: 28px;
-    margin-left: -26px;
-    border-radius: 14px;
+    width: 60px;
+    height: 32px;
+    margin-left: -30px;
+    border-radius: 16px;
     background: rgba(var(--primary-rgb), 0.1);
   }
 
   .dock-bar-btn:active { background: rgba(var(--primary-rgb), 0.06); }
 
-  .dock-bar-add { color: var(--primary); }
-
+  /* The +: a rounded square standing just proud of the bar (maintainer,
+     2026-12-14: the circle rising far out of it was too round and too
+     much). No label (aria-label says Add): the button is the call. */
+  /* From the top of its slot, not centred: centring halves a negative
+     margin, which left it sitting inside the bar. */
+  .dock-bar-add { color: var(--primary); overflow: visible; justify-content: flex-start; }
+  .dock-bar-add .dock-bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .dock-bar-add-disc {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 28px;
-    border-radius: 14px;
+    width: var(--dock-add-size);
+    height: var(--dock-add-size);
+    margin-top: -18px; /* the bar's 8px top padding + 10px above its edge */
+    border-radius: var(--dock-add-radius);
     color: var(--on-color);
     background:
       linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
       var(--action);
-    box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12),
-                0 3px 10px rgba(var(--action-rgb), 0.3),
+    box-shadow: 0 -1px 6px rgba(var(--shadow-rgb), 0.08),
+                0 6px 16px rgba(var(--action-rgb), 0.35),
                 inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+    transition: transform 0.15s ease;
   }
+  .dock-bar-add-disc svg { width: 24px; height: 24px; }
 
   .dock-bar-add:active { background: none; }
-  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.95); }
+  .dock-bar-add:active .dock-bar-add-disc { transform: scale(0.94); }
+
+  /* Phones add through the dock's + (maintainer, 2026-12-12): each card's
+     add row goes, which gives the cards back their space. Desktop keeps
+     them. Same width as the dock bar, so wherever a row is hidden, + is
+     there. */
+  .add-task-row { display: none; }
 
   /* The last card ends above the bar, never under it. */
   #main-content,
@@ -5982,6 +6140,42 @@ footer {
 }
 
 /* A setting with a switch: label and hint on the left, switch on the right. */
+/* Theme: System / Light / Dark, a small segmented control (the History
+   tabs' look), with the shapes switch below it. */
+.settings-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.settings-segment {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.settings-segment-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-segment-btn[aria-checked="true"] {
+  background: var(--surface-solid);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.12);
+}
+.settings-segment-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .settings-toggle-row {
   display: flex;
   align-items: center;
@@ -6540,6 +6734,16 @@ footer {
     display: none;
   }
 
+  /* No title or tagline on phones either (maintainer, 2026-12-12): the
+     screen goes to the cards. The header stays, empty and flat, as the home
+     of the good-spell status (js/ui/today-spell.js), which shows only while
+     you're in one. */
+  .app-title,
+  .tagline { display: none; }
+  #header { padding: 0; gap: 0; }
+  #header:has(.spell-status.active) { padding: 4px 0 14px; }
+  .spell-status { margin-top: 0; }
+
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
   .sidebar-header-settings {
@@ -7059,6 +7263,7 @@ footer {
 /* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
    Sits above the page and the dock bar (z 98; its `bottom` must stay above `--dock-bar-h`), below every modal.
    Calm: dark pill, short label, one Undo, fades by itself. */
+.undo-toast.note-toast { padding: 10px 18px; } /* no button to balance */
 .undo-toast {
   position: fixed;
   left: 50%;
@@ -7356,13 +7561,58 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */
-/* Left-aligned with the header above it, at a reading width. */
+/* Left-aligned with the header above it, and as wide as Today's cards
+   (maintainer: a 760px column left most of a desktop empty, 2026-12-12;
+   a 1240px cap still left a strip on the right, 2026-12-14). */
 .history-view {
-  max-width: 760px;
   margin: 8px 0 40px;
 }
 
 .history-head { margin-bottom: 20px; }
+
+/* Heading and tabs: stacked on a phone, one row on a wide screen, so the
+   day starts higher up the page. */
+@media (min-width: 900px) {
+  /* History has no banner under the header, so the header's own bottom
+     padding and the view's top margin left a gap (maintainer, 2026-12-12). */
+  html[data-view="history"] #header { padding-bottom: 20px; }
+  html[data-view="history"] .history-view { margin-top: 0; }
+  .history-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+  }
+  .history-top .history-head,
+  .history-top .history-tabs { margin-bottom: 0; }
+}
+
+/* Two columns inside a tab once the panel is wide enough: the chart,
+   calendar or timeline (.history-col-main) beside where the time went or
+   the day's lists (.history-col-side); everything else spans both. A
+   container query, so it follows the panel's own width whether the
+   sidebar is open or not. Phones keep one column. */
+.history-panel { container-type: inline-size; }
+@container (min-width: 820px) {
+  .history-day,
+  .history-week,
+  .history-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .history-day > *,
+  .history-week > *,
+  .history-month > * { grid-column: 1 / -1; }
+  .history-day > .history-col-main,
+  .history-week > .history-col-main,
+  .history-month > .history-col-main { grid-column: 1; }
+  .history-day > .history-col-side,
+  .history-week > .history-col-side,
+  .history-month > .history-col-side { grid-column: 2; }
+}
 
 .history-title {
   font-size: 1.6rem;
@@ -7639,6 +7889,13 @@ html:not([data-view="history"]) #history-view { display: none; }
   text-overflow: ellipsis;
 }
 .history-session-note { font-style: italic; }
+/* Too short for two lines (TWO_LINE_PX in js/ui/history/day.js): name and
+   times side by side, the name kept whole first. The note moves to the
+   tooltip. */
+.history-session.compact { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-block: 0; }
+.history-session.compact .history-session-name { flex: 0 1 auto; }
+.history-session.compact .history-session-meta { flex: 0 10 auto; min-width: 0; }
+.history-session.compact .history-session-note { display: none; }
 
 .history-day-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .history-day-item {
@@ -7656,6 +7913,31 @@ html:not([data-view="history"]) #history-view { display: none; }
 .history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
 .history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
 .history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }
+/* A past day's progress, tappable (2026-12-14): it opens the editor below the
+   row, so the row wraps. */
+.history-day-item:has(.history-progress-btn) { flex-wrap: wrap; }
+.history-progress-btn {
+  font-family: inherit;
+  background: rgba(var(--ink-rgb), 0.04);
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.history-progress-btn:hover { background: rgba(var(--primary-rgb), 0.08); border-color: rgba(var(--primary-rgb), 0.25); }
+.history-progress-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.history-progress-btn[aria-expanded="true"] { border-color: rgba(var(--primary-rgb), 0.4); }
+.history-progress-edit {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 2px;
+}
+.history-progress-slider { flex: 1; width: auto; min-width: 0; }
+.history-progress-pct { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.history-progress-done { padding: 6px 12px; font-size: var(--fs-small); }
 .history-day-text {
   padding: 8px 12px;
   border-radius: 12px;
@@ -7736,6 +8018,186 @@ html:not([data-view="history"]) #history-view { display: none; }
   overflow: hidden;
 }
 .history-week-area-fill { display: block; height: 100%; border-radius: 8px; background: var(--cat-color, var(--primary)); }
+
+/* ── History insights (H7): strong stretches and counted days ──
+   Warm (the quick-wins orange), soft, and only ever shown for what
+   happened: a day that didn't count simply has no mark. */
+.history-day-insight {
+  margin-top: 6px;
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+.history-day-insight::before { margin-right: 6px; }
+.history-day-spell::before { content: '✦'; color: var(--secondary); }
+.history-day-counted::before { content: '✓'; color: var(--accent); }
+.history-spell-band {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  border-radius: 12px;
+  border-left: 3px solid rgba(var(--secondary-rgb), 0.75);
+  background: rgba(var(--secondary-rgb), 0.12);
+  pointer-events: none;
+}
+/* Your best hours (Week, Month): an hour per cell, deeper where good spells
+   fell more often; the peak window warm. */
+.history-best-strip { display: flex; gap: 2px; height: 28px; align-items: stretch; }
+.history-best-hour {
+  flex: 1;
+  border-radius: 4px;
+  background: rgba(var(--primary-rgb), calc(0.06 + 0.5 * var(--level, 0)));
+}
+.history-best-hour.peak { background: rgba(var(--secondary-rgb), calc(0.35 + 0.5 * var(--level, 0))); }
+.history-best-hours .history-day-insight { margin: 0 0 10px; }
+/* An hour logged by hand, or a journal entry: a small dot in the gap
+   between the hour labels and the timeline. */
+.history-log-tick {
+  position: absolute;
+  left: -9px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--cat-color, var(--primary));
+}
+.history-log-tick.journal { background: var(--secondary); }
+/* A rhythm strip (today's, in the sidebar): one thin bar per quarter hour,
+   taller and deeper with more focus; a good spell's quarters warm. */
+.rhythm-strip {
+  display: flex;
+  gap: 1px;
+  height: 22px;
+  align-items: flex-end;
+}
+.rhythm-slot {
+  flex: 1;
+  min-width: 0;
+  height: calc(3px + 19px * var(--level, 0));
+  border-radius: 2px;
+  background: rgba(var(--primary-rgb), calc(0.08 + 0.6 * var(--level, 0)));
+}
+.rhythm-slot.in-spell { background: rgba(var(--secondary-rgb), calc(0.35 + 0.6 * var(--level, 0))); }
+/* Hour labels placed at their own position (left set inline). */
+.rhythm-axis {
+  position: relative;
+  height: 1.4em;
+  margin-top: 4px;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.rhythm-axis > span { position: absolute; top: 0; white-space: nowrap; }
+
+/* Today's rhythm, at the bottom of the Life Areas panel. */
+.sidebar-rhythm { margin: 18px 4px 4px; }
+.sidebar-rhythm[hidden] { display: none; }
+.sidebar-rhythm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.sidebar-rhythm-title { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.sidebar-rhythm-now { font-size: var(--fs-label); font-weight: 600; color: var(--secondary); }
+
+/* In a good spell: a neon line across the top of the screen, glowing down
+   over the page, in the colour of the life area the spell is in now
+   (--spell-color, set by js/ui/today-spell.js; maintainer, 2026-12-15: the
+   soft orange patch was too quiet). Behind cards, drawer and modals, in the
+   background layer; fixed, so it stays at the top as the page scrolls; it
+   fades in and out over seconds and never takes a tap. Light and dark tune
+   it separately (--spell-* in :root and the dark theme): on a light page a
+   glow needs more colour to show; on dark the line burns white at its core.
+   The neon is the area's hue at a set lightness and at least neon chroma
+   (--spell-neon), so a dark or muted area colour still glows. */
+.spell-glow {
+  --spell-color: var(--secondary);
+  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 320px;
+  opacity: 0;
+  transition: opacity 4s ease;
+}
+.spell-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: top center;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-top), transparent) 0%,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-mid), transparent) 30%,
+    color-mix(in srgb, var(--spell-neon) var(--spell-wash-low), transparent) 65%,
+    transparent 100%);
+  animation: spell-breathe 5s ease-in-out infinite alternate;
+}
+/* The line itself: a hot core and three layers of glow. */
+.spell-glow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--spell-neon), var(--spell-core) var(--spell-core-mix));
+  box-shadow:
+    0 0 6px 1px var(--spell-neon),
+    0 0 18px 4px color-mix(in srgb, var(--spell-neon) 85%, transparent),
+    0 0 48px 10px color-mix(in srgb, var(--spell-neon) 50%, transparent);
+}
+.spell-glow.active { opacity: 1; }
+.spell-status {
+  --spell-color: var(--secondary);
+  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--spell-neon) 16%, transparent);
+  box-shadow:
+    0 0 0 1px var(--spell-neon),
+    0 0 12px color-mix(in srgb, var(--spell-neon) 75%, transparent),
+    0 0 28px color-mix(in srgb, var(--spell-neon) 40%, transparent);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+.spell-status:empty { display: none; }
+.spell-status.active { opacity: 1; }
+/* Without relative colours the neon is the area colour as it is. */
+@supports not (color: oklch(from red l c h)) {
+  .spell-glow, .spell-status { --spell-neon: var(--spell-color); }
+}
+/* Without color-mix the glow would vanish: the plain warm one instead. */
+@supports not (color: color-mix(in srgb, red 50%, white)) {
+  .spell-glow::before { background: linear-gradient(180deg, rgba(var(--secondary-rgb), 0.45), rgba(var(--secondary-rgb), 0.12) 35%, transparent); }
+  .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
+  .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
+}
+@keyframes spell-breathe {
+  from { opacity: 0.45; transform: scaleY(0.8); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spell-glow, .spell-status { transition: none; }
+  .spell-glow::before { animation: none; }
+}
+/* A counted day's mark: a small dot, after the date in the Month calendar
+   and under the day's letter on the This Week card. */
+.history-month-day.met .history-month-num::after,
+.week-card-day.met::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+.history-month-day.met .history-month-num::after { margin-left: 4px; vertical-align: middle; }
+.week-card-day.met::after { margin-top: -2px; }
 
 /* Phones flash a tap highlight on buttons; these show their own selected,
    hover and focus states, so the flash only reads as a glitch (the bottom
@@ -8098,6 +8560,56 @@ html:not([data-view="history"]) #history-view { display: none; }
     animation-duration: 0.22s;
   }
   .add-sheet-item { min-height: 76px; padding: 12px 10px; }
+
+  /* Opened from the dock's +: a collapse button sits where the + was
+     (js/ui/add-sheet.js addCollapse places it over the + exactly), the +
+     turned to an ✕, and the header's ✕ goes. */
+  .add-sheet.has-collapse { padding-bottom: var(--add-sheet-collapse-room); }
+  .add-sheet.has-collapse .add-sheet-header .cat-modal-close { display: none; }
+}
+
+.add-sheet-collapse {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--dock-add-radius);
+  color: var(--on-color);
+  border: none;
+  background:
+    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.1) 100%),
+    var(--action);
+  box-shadow: 0 6px 16px rgba(var(--action-rgb), 0.35), inset 0 1px 0 rgba(var(--glass-rgb), 0.3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.add-sheet-collapse svg {
+  width: 24px;
+  height: 24px;
+  transform: rotate(45deg);
+  animation: add-sheet-collapse-turn 0.22s ease;
+}
+.add-sheet-collapse:active { transform: scale(0.94); }
+@keyframes add-sheet-collapse-turn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(45deg); }
+}
+
+/* js/ui/add-sheet.js primeKeyboard: an invisible field focused during the
+   tap so iPhone Safari opens the keyboard. Mid-screen, so it doesn't scroll
+   anything into view; 16px on touch like every field (no zoom), by the
+   (hover: none) rule above. */
+.keyboard-stand-in {
+  position: fixed;
+  top: 40%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes add-sheet-up {
@@ -8106,7 +8618,8 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .add-sheet { animation: none; }
+  .add-sheet,
+  .add-sheet-collapse svg { animation: none; }
   .add-sheet-item,
   .dock-btn,
   .history-tab { transition: none; }

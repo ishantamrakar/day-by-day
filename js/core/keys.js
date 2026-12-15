@@ -16,6 +16,10 @@ export const SIDEBAR_KEY = 'daybyday_sidebar';     // 'collapsed' | 'open'
 // 'plain' = no background shapes (Settings → Appearance). Absent = shapes on.
 // An independent key (2026-12), like the sidebar's: no format change.
 export const BACKGROUND_KEY = 'daybyday_background';
+// 'light' | 'dark' (Settings → Appearance). Absent = follow the device.
+// index.html's head script reads it too, before first paint: keep the name
+// in step there.
+export const THEME_KEY = 'daybyday_theme';
 
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.

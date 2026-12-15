@@ -9,6 +9,8 @@
 // dayRecord reads those entries and shows the corrected numbers; the stored
 // day stays exactly as it was archived.
 
+import { dayIntentionsOutcome } from './intentions.js';
+
 // Where a focus session sits in time.
 //   start, end   ms timestamps
 //   approximate  true when the start was worked out rather than recorded
@@ -138,6 +140,26 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
   const total100 = Object.values(byArea).reduce((a, b) => a + b, 0);
   const drifted100 = distractions.reduce((a, d) => a + h100(d.hours), 0);
 
+  // Did the day do what it set out to (js/core/intentions.js)? Against the
+  // corrected hours of its tasks and quick wins, the sidebar's own count.
+  const given100 = {};
+  [...tasks, ...quick].forEach(x => { given100[x.category] = (given100[x.category] || 0) + h100(x.hours); });
+  const givenByArea = Object.fromEntries(Object.entries(given100).map(([k, v]) => [k, v / 100]));
+  const intentions = dayIntentionsOutcome(raw.focusIntentions, givenByArea);
+
+  // Hours logged by hand or set on a pill that day (task and quick win, not
+  // drift): ticks on the timeline at the moment they were logged (H7b). Not
+  // placed as blocks: when they were typed isn't when the work happened.
+  const logs = (ledger || [])
+    .filter(e => e && e.day === date && (e.source === 'hand' || e.source === 'edit') && e.delta100 > 0
+      && (e.kind === 'task' || e.kind === 'quick') && Number.isFinite(e.at))
+    .map(e => ({ at: e.at, atMin: (e.at - dayStart) / 60000, hours: e.delta100 / 100, name: e.name || '', kind: e.kind, category: e.category || 'general' }));
+  // Journal entries, when they were written (recorded since 2026-12-11):
+  // ticks too, and evidence for a good spell (js/core/insights.js).
+  const marks = (raw.journalAt || []).filter(Number.isFinite).sort((a, b) => a - b);
+  marks.forEach(t => logs.push({ at: t, atMin: (t - dayStart) / 60000, kind: 'journal' }));
+  logs.sort((a, b) => a.at - b.at);
+
   const text = x => (typeof x === 'string' ? x : (x && x.text) || '').trim();
   return {
     date,
@@ -151,6 +173,9 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
     areas,
     totalHours: total100 / 100,
     driftedHours: drifted100 / 100,
+    intentions, // null (none set) or { set, met, counted }
+    logs,
+    marks, // journal entry times, for goodSpells
     empty: !sessions.length && !tasks.length && !quick.length && !distractions.length
       && !(raw.successes || []).length && !(raw.failures || []).length,
   };
@@ -276,6 +301,9 @@ export function spanRecord(dates, { history = [], today = null, ledger = [], upT
     sessionMins: Math.round(sessionMins),
     // Days with any hours in them: "the days you showed up for" (Month).
     daysWithHours: days.filter(d => d.hours > 0).length,
+    // Days that did what they set out to (H7). No count of the ones that
+    // didn't: nothing reports falling short.
+    countedDays: days.filter(d => d.rec && d.rec.intentions && d.rec.intentions.counted).length,
     empty: days.every(d => !d.rec || d.rec.empty),
   };
 }

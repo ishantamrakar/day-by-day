@@ -19,6 +19,7 @@ const LABELS = {
   successes: 'Entry deleted',
   failures: 'Entry deleted',
   focusSession: 'Session deleted',
+  pastProgress: 'Progress updated',
 };
 
 let current = null; // { el, timer }
@@ -41,7 +42,7 @@ export function showUndoToast(entry, { undo, isTop }) {
 
   const text = document.createElement('span');
   text.className = 'undo-toast-text';
-  text.textContent = LABELS[entry.type] || 'Done';
+  text.textContent = entry.label || LABELS[entry.type] || 'Done';
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -53,6 +54,22 @@ export function showUndoToast(entry, { undo, isTop }) {
   });
 
   el.append(text, btn);
+  document.body.appendChild(el);
+  current = { el, timer: setTimeout(dismissUndoToast, SHOW_MS) };
+}
+
+// The same toast with no button: a quiet note that something good happened
+// (a strong stretch after a focus session, H7, 2026-12-11). One slot with the
+// undo toast: whichever came last is shown.
+export function showNoteToast(message) {
+  dismissUndoToast();
+  const el = document.createElement('div');
+  el.className = 'undo-toast note-toast';
+  el.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.className = 'undo-toast-text';
+  text.textContent = message;
+  el.appendChild(text);
   document.body.appendChild(el);
   current = { el, timer: setTimeout(dismissUndoToast, SHOW_MS) };
 }

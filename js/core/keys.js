@@ -20,6 +20,9 @@ export const BACKGROUND_KEY = 'daybyday_background';
 // index.html's head script reads it too, before first paint: keep the name
 // in step there.
 export const THEME_KEY = 'daybyday_theme';
+// 'off' = no good-spell glow across the top (Settings → Appearance,
+// 2026-12-15); the "In a good spell" words stay. Absent = on.
+export const SPELL_GLOW_KEY = 'daybyday_spell_glow';
 
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.

@@ -123,10 +123,18 @@
   --sidebar-panel-w: calc(var(--sidebar-w) - var(--sidebar-rail-w));
   /* The phone dock bar's height above the home indicator (style.css § Dock);
      the page's bottom padding is worked out from it. */
-  --dock-bar-h: 80px; /* the native tab bar's (Android's is 80dp; iOS's with labels about as tall), 2026-12-14 */
-  /* The phone dock's +: a rounded square, not a circle (maintainer, 2026-12-14). */
-  --dock-add-size: 52px;
-  --dock-add-radius: 16px;
+  /* The phone dock (style.css § Dock): its row of buttons, then room under it
+     for the iPhone's swipe-up bar and rounded corners (maintainer,
+     2026-12-15: the buttons sat in the gesture area). The foot is the real
+     safe area where the browser gives one, never less than the minimum. */
+  --dock-bar-h: 72px;
+  --dock-bar-foot: max(22px, env(safe-area-inset-bottom, 0px));
+  --dock-bar-total: calc(var(--dock-bar-h) + var(--dock-bar-foot));
+  /* The phone dock's +: a softly rounded square (maintainer: a circle was too
+     round, 2026-12-14; then a 52px square too small and too sharp,
+     2026-12-15). */
+  --dock-add-size: 60px;
+  --dock-add-radius: 22px;
   /* The good-spell glow (§ good spell), light: more colour, a coloured core. */
   --spell-wash-top: 55%;
   --spell-wash-mid: 24%;
@@ -488,11 +496,21 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Header === */
+/* Title | good-spell status | clock: the middle column keeps the status
+   centred however wide the title and the clock are (2026-12-15). */
 #header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
+  column-gap: 24px;
   padding: 20px 0 28px;
+}
+.header-left { grid-column: 1; }
+.header-right { grid-column: 3; justify-self: end; }
+#header > .spell-status { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 0; white-space: nowrap; }
+/* Too narrow to fit between them: under the title, as it used to be. */
+@container main-content (max-width: 900px) {
+  #header > .spell-status { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 10px; }
 }
 
 .header-left {
@@ -3565,8 +3583,9 @@ html.booting #main-content { transition: none !important; }
     right: 0;
     bottom: 0;
     z-index: 98;
-    height: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px));
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    height: var(--dock-bar-total);
+    /* Sides clear of the screen's rounded corners. */
+    padding: 8px 14px var(--dock-bar-foot);
     /* Solid, not glass: through a translucent bar the card text below read as
        a faint second line under the labels (2026-12-10). */
     background: var(--surface-solid);
@@ -3578,7 +3597,7 @@ html.booting #main-content { transition: none !important; }
     position: relative;
     flex: 1;
     min-width: 44px;
-    height: calc(var(--dock-bar-h) - 16px);
+    height: calc(var(--dock-bar-h) - 8px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3635,7 +3654,7 @@ html.booting #main-content { transition: none !important; }
     justify-content: center;
     width: var(--dock-add-size);
     height: var(--dock-add-size);
-    margin-top: -18px; /* the bar's 8px top padding + 10px above its edge */
+    margin-top: -20px; /* the bar's 8px top padding + 12px above its edge */
     border-radius: var(--dock-add-radius);
     color: var(--on-color);
     background:
@@ -3660,7 +3679,7 @@ html.booting #main-content { transition: none !important; }
   /* The last card ends above the bar, never under it. */
   #main-content,
   #main-content.sidebar-open {
-    padding-bottom: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px) + 20px);
+    padding-bottom: calc(var(--dock-bar-total) + 20px);
   }
 
   /* Stacked columns: the gap between them matches the gap between cards,
@@ -3675,6 +3694,7 @@ html.booting #main-content { transition: none !important; }
   }
 
   #header {
+    display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
@@ -6742,7 +6762,8 @@ html.booting #main-content { transition: none !important; }
   .tagline { display: none; }
   #header { padding: 0; gap: 0; }
   #header:has(.spell-status.active) { padding: 4px 0 14px; }
-  .spell-status { margin-top: 0; }
+  /* Centred at the top, the only thing in the header. */
+  #header > .spell-status { align-self: center; margin-top: 0; }
 
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
@@ -7267,7 +7288,7 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
-   Sits above the page and the dock bar (z 98; its `bottom` must stay above `--dock-bar-h`), below every modal.
+   Sits above the page and, on phones, the dock bar (z 98; its `bottom` clears `--dock-bar-total`, below), below every modal.
    Calm: dark pill, short label, one Undo, fades by itself. */
 .undo-toast.note-toast { padding: 10px 18px; } /* no button to balance */
 .undo-toast {
@@ -7290,6 +7311,10 @@ html.booting #main-content { transition: none !important; }
   font-weight: 600;
   white-space: nowrap;
   animation: undo-toast-in 0.25s ease both;
+}
+/* Phones: above the dock bar, whatever its height. */
+@media (max-width: 800px) {
+  .undo-toast { bottom: calc(var(--dock-bar-total) + 12px); }
 }
 
 .undo-toast-btn {
@@ -8136,9 +8161,11 @@ html:not([data-view="history"]) #history-view { display: none; }
     color-mix(in srgb, var(--spell-neon) var(--spell-wash-mid), transparent) 30%,
     color-mix(in srgb, var(--spell-neon) var(--spell-wash-low), transparent) 65%,
     transparent 100%);
-  animation: spell-breathe 5s ease-in-out infinite alternate;
+  animation: spell-breathe var(--spell-breath) ease-in-out infinite alternate;
 }
-/* The line itself: a hot core and three layers of glow. */
+/* The line itself: a hot core and three layers of glow. It breathes with
+   the light below it, glowing in and fading out, never steadily lit
+   (maintainer, 2026-12-15). */
 .spell-glow::after {
   content: '';
   position: absolute;
@@ -8151,6 +8178,7 @@ html:not([data-view="history"]) #history-view { display: none; }
     0 0 6px 1px var(--spell-neon),
     0 0 18px 4px color-mix(in srgb, var(--spell-neon) 85%, transparent),
     0 0 48px 10px color-mix(in srgb, var(--spell-neon) 50%, transparent);
+  animation: spell-pulse var(--spell-breath) ease-in-out infinite alternate;
 }
 .spell-glow.active { opacity: 1; }
 .spell-status {
@@ -8183,13 +8211,21 @@ html:not([data-view="history"]) #history-view { display: none; }
   .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
   .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
 }
+/* One breath: low to full and back, line and light together. */
+.spell-glow { --spell-breath: 3.5s; }
 @keyframes spell-breathe {
-  from { opacity: 0.45; transform: scaleY(0.8); }
+  from { opacity: 0.1; transform: scaleY(0.7); }
   to { opacity: 1; transform: scaleY(1); }
 }
+@keyframes spell-pulse {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+/* Settings → Appearance → Good-spell glow off (app.js setSpellGlow). */
+html.no-spell-glow .spell-glow { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .spell-glow, .spell-status { transition: none; }
-  .spell-glow::before { animation: none; }
+  .spell-glow::before, .spell-glow::after { animation: none; }
 }
 /* A counted day's mark: a small dot, after the date in the Month calendar
    and under the day's letter on the This Week card. */

@@ -70,14 +70,11 @@
 
 ## Next up (agreed plan)
 
-1. **PR #62 `feature/polish-glow-dock` into develop** (2026-12-15; CI failed on a too-long subject, reworded):
-   good-spell glow is a full-width neon line in the colour of the spell's current life area (`spellArea`), light
-   and dark tuned; History full width; Today's columns equal (`minmax(0,1fr)`) and stacked below 760px of page
-   width; phone dock 80px with a rounded-square + standing ~10px proud. History progress merged (#61).
-2. **Release 0.12.0** when the maintainer says.
-3. **Fixed on the same branch (2026-12-15):** every reload at phone width painted the Life Areas drawer open and slid
-   it away. index.html's head script sets `html.booting` until initSidebar() has run: no sidebar transitions, and
-   on phones the drawer hidden (test-touch watches every frame of a reload).
+1. **Release 0.12.0 (2026-12-15, in progress):** `chore/release-0.12.0` (date + CHANGELOG) → PR into develop →
+   `develop → main` PR (merge without --delete-branch) → tag `v0.12.0` on main. Then the next entry starts 0.13.0.
+2. **Merged since the last handoff:** #61 (a past day's task progress), #62 (neon glow, equal columns, 80px dock,
+   no drawer flash on reload).
+3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
 4. **Possibly flaky (2026-12-15, seen once):** test-touch "focus mode scrolls itself to the text box, close stays in
    reach" failed once in a full parallel run (closeOnScreen false), then passed 3× alone and in a full rerun. If it
    recurs, it probably measures before the check-in screen's text box has settled; wait for that state.

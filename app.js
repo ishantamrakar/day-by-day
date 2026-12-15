@@ -1351,6 +1351,9 @@ if (tab.active) (function () {
   initCardDragHandles();
   checkForCrashedFocusSession();
   initSidebar();
+  // The panel has its place: animations back on, after a frame has painted
+  // it there (removed at once, the closing slide could still start).
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
   // Last: nothing in the boot render may reach the nudge global (see
   // js/ui/nudges.js).
   initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });

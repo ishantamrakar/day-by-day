@@ -35,7 +35,7 @@ export const RELEASES = [
       { kind: 'new', text: 'Today\'s rhythm in Life Areas, journal entries on History\'s timeline, and your best hours of the day in History → Week and Month.' },
       { kind: 'new', text: 'Days you did what you set out to (two-thirds of your intentions) get a quiet dot in the week and month. Rest days don\'t count against you.' },
       { kind: 'better', text: 'History: uses a computer\'s width, shows short sessions\' whole names, and lets you set a past task\'s progress (done leaves the backlog).' },
-      { kind: 'better', text: 'Phones: a taller bar like your other apps, with + in the middle (keyboard ready). Computers: Today\'s two columns stay equal.' },
+      { kind: 'better', text: 'Phones: a taller bar like your other apps, + in the middle, no drawer flash on reload. Computers: Today\'s two columns stay equal.' },
     ],
   },
   {

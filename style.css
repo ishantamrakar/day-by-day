@@ -1959,6 +1959,12 @@ footer {
 }
 
 .life-sidebar.collapsed { width: var(--sidebar-rail-w); }
+/* Booting (index.html's head script): the panel and the page take their
+   first places without sliding; on a computer a collapsed panel used to
+   animate shut on every load. Phones also hide the drawer (mobile block). */
+html.booting .life-sidebar,
+html.booting .life-sidebar *,
+html.booting #main-content { transition: none !important; }
 .life-sidebar:not(.collapsed) {
   width: var(--sidebar-w);
   box-shadow: 4px 0 40px rgba(var(--shadow-rgb), 0.12), 2px 0 12px rgba(var(--primary-rgb), 0.08);
@@ -3437,6 +3443,11 @@ footer {
     transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
     box-shadow: 4px 0 32px rgba(var(--shadow-rgb), 0.18);
   }
+
+  /* Booting (index.html's head script, until initSidebar() has run): a
+     phone's drawer always starts closed, so it's hidden from the first
+     paint instead of painted open and slid away on every reload. */
+  html.booting .life-sidebar { transform: translateX(-100%); visibility: hidden; }
 
   /* Collapsed is the resting state on mobile: fully off-canvas, and inert
      so nothing inside it is tabbable or tappable while hidden. */

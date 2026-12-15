@@ -37,9 +37,10 @@ export function configure(c) {
   });
 }
 
-// Icons are the cards' own chips where there is one (🎯 ✅ 🚫 🗂️), so each
-// choice maps onto the card it lands in; tiles wear that card's tint (style.css
-// § DOCK). Hints stay one short line: two columns leave little room.
+// Icons are the cards' own badge icons where there is one (target, check,
+// prohibit, archive), so each choice maps onto the card it lands in; tiles
+// wear that card's tint (style.css § DOCK). Hints stay one short line: two
+// columns leave little room.
 const ITEMS = [
   {
     id: 'task', label: 'Task', icon: 'target-bold', card: '#goals-section',

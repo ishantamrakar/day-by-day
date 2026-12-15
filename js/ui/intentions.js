@@ -8,6 +8,7 @@
 import {
   MAX_INTENTION_HOURS, parseIntentionInput, keepSelectedIntentions, stepIntention,
 } from '../core/intentions.js';
+import { areaIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -47,7 +48,7 @@ export function makeIntentionFields(getSelected, initial) {
 
       const name = document.createElement('span');
       name.className = 'intention-row-name';
-      name.innerHTML = `<span class="intention-row-emoji">${cat.emoji}</span>`;
+      name.innerHTML = areaIcon(cat, 14);
       name.appendChild(document.createTextNode(cat.name));
 
       const input = document.createElement('input');

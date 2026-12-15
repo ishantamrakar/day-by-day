@@ -109,7 +109,7 @@ await runSuite('History day: the page', 8329, async ({ page, check }) => {
 
   check('History opens on today', [await title(), await page.isVisible('.history-day-today')], [await longDate(dates.today), true]);
   check('…read live: today\'s task is listed', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-list="Top 5"] .history-day-item-name')].map((e) => e.textContent.trim())), ['⚡ Today\'s task']);
+    [...document.querySelectorAll('[data-list="Top 5"] .history-day-item-name')].map((e) => e.textContent.trim())), ['Today\'s task']);
   check('…with no sessions yet', await page.evaluate(() => document.querySelector('.history-day-none')?.textContent), 'No focus sessions this day.');
   check('the later-day arrow is off on the newest day', await page.isDisabled('[data-step="next"]'), true);
 
@@ -176,5 +176,5 @@ await runSuite('History day: the page', 8329, async ({ page, check }) => {
   await addGoal(page, 'Added later');
   await page.click('.dock-rail [data-view-link="history"]');
   check('History redraws on return: a task added meanwhile is listed', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-list="Top 5"] .history-day-item-name')].map((e) => e.textContent.trim())), ['⚡ Today\'s task', '⚡ Added later']);
+    [...document.querySelectorAll('[data-list="Top 5"] .history-day-item-name')].map((e) => e.textContent.trim())), ['Today\'s task', 'Added later']);
 });

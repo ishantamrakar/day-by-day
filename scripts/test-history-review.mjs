@@ -91,7 +91,9 @@ await runSuite('History review: the page', 8331, async ({ page, check }) => {
   check('two sessions closed automatically, each asking for a look', await page.evaluate(() =>
     [...document.querySelectorAll('.history-review-item')].map((c) => c.dataset.session)), ['auto1', 'auto2']);
   check('…said kindly', await page.evaluate(() => document.querySelector('.history-review-text').textContent),
-    '🧹 Tax forms was left running and closed automatically, with 2h counted. Does that look right?');
+    'Tax forms was left running and closed automatically, with 2h counted. Does that look right?');
+  check('…led by its area\'s icon (an old emoji area: Chores\' broom)', await page.evaluate(() =>
+    document.querySelector('.history-review-text .area-icon use').getAttribute('href')), 'icons.svg#broom-duotone');
   check('…and marked on the timeline', await page.evaluate(() => document.querySelectorAll('.history-session.needs-review').length), 2);
 
   // "Looks right": kept, recorded, no hours change.
@@ -121,7 +123,7 @@ await runSuite('History review: the page', 8331, async ({ page, check }) => {
   check('before saving, it says exactly what changes', (await form()).effect, [
     'The session for Tax forms, on this day: 1h 30m → 45m.',
     'Tax forms, on this day: 3h 30m → 2h 45m.',
-    '🧹 Chores, all time: 10h → 9h 15m.',
+    'Chores, all time: 10h → 9h 15m.',
   ]);
   check('…and can\'t be saved without a reason', (await form()).save, false);
   await page.fill('.history-correct-hours', '25');

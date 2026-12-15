@@ -213,8 +213,8 @@ The way around the app: Today, History, and + to add anything (`js/ui/views.js`,
 Today, History and the dock).
 
 **Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History (36px
-`.dock-btn`, icon only, tooltip like the area emoji), **+** (the same size, the one filled button on the rail: the
-liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
+`.dock-btn`, icon only, tooltip like the area icons), **+** (the same size, the one filled button on the rail: the
+liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area icons, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
 **Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
@@ -234,7 +234,7 @@ clears it (keep its `bottom` above `--dock-bar-h`).
 
 **The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
 (`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
-menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
+menu. Six tiles in two columns, each an icon tile in its card's tint, a label and a one-line hint. Escape or the ✕
 closes it and returns focus to the +. **Opened from the phone's dock** (2026-12-12): the sheet covers the bar, so a
 collapse button (`.add-sheet-collapse`, the + turned to ✕) sits exactly where the + was, and the header's ✕ goes; an
 accidental open closes with a second tap in the same place. The sheet leaves room for it under the tiles.
@@ -332,8 +332,14 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   pencil for "Something else"), the tools (lightbulb, wind, leaf, note-pencil, link), the phone boxes
   (note-pencil, flower-lotus) and Ultra Focus's `fire-fill`. **The journal:** trophy / book-open per session,
   fire for ultra, moon for an overnight session.
+- **Life areas** (2026-12-15): each area wears one of 48 curated icons (`AREA_ICONS` in `js/core/area-icons.js`),
+  always in **duotone** (`AREA_ICON_WEIGHT`: an outline over a 20% tint) and in the area's own colour, via
+  `areaIcon(cat, size)` / `areaLabel(cat, text)` in `js/ui/area-icon.js` (`.area-icon`; on dark, 22% of `--text`
+  is mixed in so deep colours like Career's green still read). Duotone was picked from a side-by-side of all four
+  weights at 14–26px: fill read heavy, regular thin beside text. The pickers (new area, the pencil's inline edit)
+  share `buildIconGrid`: every icon in its suggested colour, the current one on a soft ringed tile, a radio group.
 - **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
   viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
-  symbol nothing uses, and on any emoji in the app's code (comments aside; the life areas' and growth stages'
-  emoji carry an `emoji-ok:` mark until their branches replace them). The progress rings and the favicon are drawings, not icons, and stay inline.
+  symbol nothing uses, and on any emoji in the app's code (comments aside; a line marked `emoji-ok:` is let through: the
+  old-emoji map in `js/core/area-icons.js`, which reads old data, and the growth stages until their branch). The progress rings and the favicon are drawings, not icons, and stay inline.
 

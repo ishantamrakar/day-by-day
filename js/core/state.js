@@ -15,6 +15,7 @@
 
 import { STORAGE_KEY, BACKLOG_KEY, CATEGORIES_KEY, HISTORY_KEY, FOCUS_SNAPSHOT_KEY } from './keys.js';
 import { getTodayString, getDefaultState, isNewDay } from './day.js';
+import { iconForEmoji, FALLBACK_AREA_ICON } from './area-icons.js';
 
 // --- Injected persistence ------------------------------------------------
 // Core must not reach into js/platform (dependencies point inward, and ESLint
@@ -32,12 +33,14 @@ export function configureStorage({ get, set }) {
 // --- Default categories -------------------------------------------------
 // `general` is the fallback and can never be archived or deleted: every
 // uncategorised task lands there, so something must always answer for it.
+// `icon` is a sprite name (js/core/area-icons.js); areas had an emoji before
+// 2026-12-15.
 export const DEFAULT_CATEGORIES = [
-  { id: 'fitness',       name: 'Fitness',       emoji: '💪', color: '#3a86ff', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
-  { id: 'career',        name: 'Career',        emoji: '💼', color: '#2D6A4F', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
-  { id: 'relationships', name: 'Relationships', emoji: '❤️', color: '#ff6b9d', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
-  { id: 'chores',        name: 'Chores',        emoji: '🧹', color: '#f4a261', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
-  { id: 'general',       name: 'General',       emoji: '⚡', color: '#8d99ae', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
+  { id: 'fitness',       name: 'Fitness',       icon: 'barbell', color: '#3a86ff', totalHours: 0 },
+  { id: 'career',        name: 'Career',        icon: 'briefcase', color: '#2D6A4F', totalHours: 0 },
+  { id: 'relationships', name: 'Relationships', icon: 'heart', color: '#ff6b9d', totalHours: 0 },
+  { id: 'chores',        name: 'Chores',        icon: 'broom', color: '#f4a261', totalHours: 0 },
+  { id: 'general',       name: 'General',       icon: 'lightning', color: '#8d99ae', totalHours: 0 },
 ];
 
 // --- The bindings -------------------------------------------------------
@@ -73,6 +76,10 @@ export function loadCategories() {
     const raw = storageGet(CATEGORIES_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
+      // Areas from before 2026-12-15 have an emoji and no icon: give each the
+      // icon its emoji maps to, BEFORE merging, or a default area's icon
+      // would override the emoji the user had picked for it.
+      saved.forEach(c => { if (!c.icon && c.emoji) c.icon = iconForEmoji(c.emoji) || FALLBACK_AREA_ICON; });
       const merged = DEFAULT_CATEGORIES.map(def => {
         const hit = saved.find(c => c.id === def.id);
         return hit ? Object.assign({}, def, hit) : def;

@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-15*
 
 ## Where things stand
 
@@ -74,15 +74,16 @@
    the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
-3. **0.13.0 on develop, not released:** #67 (breathing glow + switch, centred pill, taller phone dock).
-4. **`feature/no-emoji-ui` (uncommitted, 2026-12-15):** branch (a) below: the UI's own emojis are Phosphor icons
-   (card badges in their card's ink, drag handles, focus-mode moods / tools / boxes / Ultra badge, journal marks,
-   day-transition, quick-add chips, the Done badge). check:icons now also fails on any emoji outside comments;
-   the life-area and growth emoji left carry `emoji-ok:` until their branches. Sprite: 55 icons. #69 merged.
-5. **No emojis (maintainer, 2026-12-15), next branches:** (a) the UI's own emojis: this branch; (b) life areas
-   get a Phosphor icon instead of an emoji, in the area's colour (agreed: a picker of ~40 curated icons; existing
-   emoji map to the nearest icon; data + migration + backups + history); (c) the growth stages as Phosphor plant
-   icons in the area's colour (agreed: plant → potted plant → flower → tree → evergreen; screenshots first). Phosphor's MIT notice is at the top of icons.svg.
+3. **0.13.0 on develop, not released:** #67 (breathing glow), #68 (Settings pages), #69 (icon sprite), #70 (UI emoji
+   → Phosphor icons).
+4. **`feature/area-icons` (uncommitted, 2026-12-15), branch (b):** life areas wear a Phosphor icon (duotone, in the
+   area's colour) instead of an emoji. `js/core/area-icons.js` (48 icons, old emoji → icon map, `areaIconName`),
+   `js/ui/area-icon.js` (`areaIcon` / `areaLabel`), pickers via `buildIconGrid` (modals.js). Migration in
+   `loadCategories`: `icon` from the emoji, before the defaults merge; `emoji` kept for older versions
+   (data-model.md § Categories). `emojiToColor` gone from palette.js. check:icons requires every area icon's
+   duotone symbol (104 in the sprite). Test: `test-area-icons.mjs`.
+5. **Next: branch (c), the growth stages** as Phosphor plant icons in the area's colour (agreed: plant → potted plant
+   → flower → tree → evergreen; screenshots first). The last `emoji-ok:` lines then are only area-icons.js's old map.
 6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67, #68 and this.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

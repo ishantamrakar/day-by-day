@@ -5,7 +5,7 @@
 // three tappable boxes; on the phone that hid the task and the note box,
 // the two things used all the time. Decided with the maintainer 2026-12-04:
 //
-//   - The task (emoji + name) always sits at the top.
+//   - The task (area icon + name) always sits at the top.
 //   - Two boxes below it: This session (its summary is the intention) and
 //     Focus tools. Tap one: the other goes, it fills the space under the
 //     task name, and Back returns.

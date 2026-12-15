@@ -67,6 +67,8 @@
   --success: #52B788;               /* the done bar */
   --tile-blue: #EEF2FF;             /* icon tiles */
   --tile-lilac: #F0E6FF;
+  --tile-blue-ink: #4A63D9;         /* an icon on those tiles */
+  --tile-lilac-ink: #7E57C2;
   --note-danger-text: #8B2020;      /* text on a pale warning note */
   --note-warm-text: #7A4A00;
   --distraction-rgb: 217, 96, 96;   /* the "to avoid" button */
@@ -200,6 +202,8 @@
   --ring-distraction-light: color-mix(in srgb, var(--ring-distraction) 16%, var(--bg));
   --tile-blue: color-mix(in srgb, #6E8BFF 18%, var(--bg));
   --tile-lilac: color-mix(in srgb, #B48CFF 18%, var(--bg));
+  --tile-blue-ink: #8EA4FF;
+  --tile-lilac-ink: #C3A3FF;
 
   /* Roles */
   --bg-rgb: 17, 21, 19;
@@ -8759,14 +8763,14 @@ html.no-spell-glow .spell-glow { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-title);
   background: var(--primary-light);
+  color: var(--primary);
 }
-.add-sheet-item--done .add-sheet-icon { background: var(--accent-light); }
-.add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); }
-.add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); }
-.add-sheet-item--win .add-sheet-icon { background: var(--secondary-light); }
-.add-sheet-item--lesson .add-sheet-icon { background: var(--tile-lilac); }
+.add-sheet-item--done .add-sheet-icon { background: var(--accent-light); color: var(--accent); }
+.add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); color: var(--danger); }
+.add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); color: var(--tile-blue-ink); }
+.add-sheet-item--win .add-sheet-icon { background: var(--secondary-light); color: var(--secondary-deep); }
+.add-sheet-item--lesson .add-sheet-icon { background: var(--tile-lilac); color: var(--tile-lilac-ink); }
 
 .add-sheet-label {
   font-size: var(--fs-body);

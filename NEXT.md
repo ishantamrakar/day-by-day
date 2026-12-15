@@ -75,11 +75,16 @@
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
 3. **0.13.0 on develop, not released:** #67 (breathing glow + switch, centred pill, taller phone dock).
-4. **`feature/settings-pages` (uncommitted, 2026-12-15):** Settings as a window with pages (option A, grouped
-   cards; four pages: General, Appearance, Data & backup, About). Phone: list → page with back. Escape closes it
-   (not when What's new is on top). Tests: test-appearance § Settings: pages; test-touch taps Data first.
-5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+4. **`feature/icon-sprite` (uncommitted, 2026-12-15):** every icon from `icons.svg` (31 Phosphor symbols, v2.1.1)
+   via `icon(name, size)` in `js/ui/icons.js` or `<use>` in index.html; dock icons now Phosphor bold; the + sheet
+   shows icons instead of emoji (new `--tile-blue-ink`, `--tile-lilac-ink`). Guards: `npm run check:icons` (also in
+   CI's static checks), test-dock § Icons: drawn from the sprite. Settings pages merged as #68.
+5. **No emojis (maintainer, 2026-12-15), next branches:** (a) the UI's own emojis → Phosphor (card chips, focus
+   mode's moods and tools, journal marks, badges, day-transition), plus check:icons failing on any emoji;
+   (b) life areas get a Phosphor icon instead of an emoji (data + migration + icon picker); (c) the growth plants
+   redesigned to look professional (mock-ups first). Phosphor's MIT notice is at the top of icons.svg.
+6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67, #68 and this.
+7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

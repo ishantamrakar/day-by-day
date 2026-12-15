@@ -10,6 +10,7 @@
 import { isBacklogItemVisible, backlogItemToGoal } from '../core/backlog.js';
 import { moveOne } from '../core/order.js';
 import { makeRowMenuButton } from './row-menu.js';
+import { icon } from './icons.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -60,7 +61,7 @@ function createBacklogElement(item, index) {
   const dragHandle = document.createElement('span');
   dragHandle.className = 'task-drag-handle backlog-drag-handle';
   dragHandle.title = 'Drag to Top 5';
-  dragHandle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,60ZM108,128a16,16,0,1,1-16-16A16,16,0,0,1,108,128Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,128ZM108,196a16,16,0,1,1-16-16A16,16,0,0,1,108,196Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,196Z"/></svg>';
+  dragHandle.innerHTML = icon('dots-six-vertical-bold', 14);
 
   const name = document.createElement('span');
   name.className = 'backlog-name';
@@ -98,7 +99,7 @@ function createBacklogElement(item, index) {
     const promoteBtn = document.createElement('button');
     // `in-row-menu`: hidden on touch screens, where the ⋯ menu offers it.
     promoteBtn.className = 'btn-promote in-row-menu';
-    promoteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,106.34l-96-96a8,8,0,0,0-11.32,0l-96,96a8,8,0,0,0,11.32,11.32L120,29.31V216a8,8,0,0,0,16,0V29.31l82.34,88.35a8,8,0,0,0,11.32-11.32Z"/></svg> Promote';
+    promoteBtn.innerHTML = icon('arrow-up', 11) + ' Promote';
     promoteBtn.title = 'Move to active goals';
     promoteBtn.addEventListener('click', promote);
     actions.appendChild(promoteBtn);

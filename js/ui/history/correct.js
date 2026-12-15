@@ -14,8 +14,9 @@
 
 import { correctionPlan, itemKey } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { icon } from '../icons.js';
 
-const CLOSE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+const CLOSE_SVG = icon('x', 14);
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);

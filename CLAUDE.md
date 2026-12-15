@@ -88,4 +88,5 @@ The app must feel **calm and encouraging** — never stressful or micromanaging.
 - "Hours invested" not "wasted" — encouraging language throughout
 - Spacious layouts, never cramped
 - Guilt-trip messages are reflective questions, not attacks
+- **No emojis, anywhere in the app** (maintainer, 2026-12-15): every icon is a Phosphor icon from `icons.svg` (see [docs/design-system.md](docs/design-system.md) § Icons). The emojis still in the app are being replaced (NEXT.md)
 - Modals get full attention: the page behind an open modal is inert — no scroll, no clicks, no shortcuts (see [docs/design-system.md](docs/design-system.md) § Modals)

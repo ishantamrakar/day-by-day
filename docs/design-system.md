@@ -178,7 +178,7 @@ maintainer, not a new raw size.
 - **Typography:** Plus Jakarta Sans → system-ui fallback. Sizes come from the type scale (above), never raw values.
 - **Radii:** 16px cards · 12px buttons/inner · 8px small · 20px pills
 - **Shadows:** always 2–3 layers + `inset 0 1px 0` highlight. Never a single flat shadow.
-- **Icons:** Phosphor inline SVGs. No emojis in UI chrome. Drag handles use `DotsSixVertical`.
+- **Icons:** Phosphor, every one from the sprite `icons.svg` (§ Icons). **No emojis anywhere** (maintainer, 2026-12-15), life areas and growth stages included; the ones left are being replaced (NEXT.md). Drag handles use `DotsSixVertical`.
 - **No Apple SDK** — glass is pure CSS (`backdrop-filter` + gradient sheen). No external libs.
 - **Colours:** from a token (§ Colour tokens), never a raw value. A new colour is a new role in `:root` first.
 
@@ -308,4 +308,25 @@ small uppercase group labels. A setting's name is `--fs-body` 600, its hint `--f
 on the right. A phone (≤800px): full screen on `--bg`; the panel becomes a list in one card (tinted icon tiles,
 chevrons), and a page opens over it with a `--primary` "‹ Settings" back link; the theme switch and button rows
 put their controls under their words, full width.
+
+## Icons
+
+Every icon is a `<symbol>` in **`icons.svg`** at the root (maintainer, 2026-12-15; before, ~60 were pasted inline
+per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (MIT), copied verbatim from
+`@phosphor-icons/core` `assets/<weight>/<name>.svg`, and named after the file: `x`, `caret-left`, `sun-bold`,
+`gear-six-fill`. The one exception is `nudge`, the nudge banner's old drawing.
+
+- **In JS:** `icon(name, size)` from `js/ui/icons.js` returns the markup (`fill: currentColor`, `aria-hidden`; the
+  button around it carries the name).
+- **In HTML:** `<svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use
+  href="icons.svg#sun-bold"/></svg>`.
+- **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
+  the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
+- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, + `plus-bold`, Areas `plant-bold`, Settings
+  `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
+  Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
+  the card's role colour).
+- **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
+  viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, and on a
+  symbol nothing uses. The progress rings and the favicon are drawings, not icons, and stay inline.
 

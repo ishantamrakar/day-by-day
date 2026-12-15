@@ -310,3 +310,27 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
   check('no page errors on the phone', errors, []);
   await context.close();
 });
+
+// ── Icons draw (2026-12-15) ──────────────────────────────────────────────
+// Why this exists: every icon is a <use> of icons.svg (js/ui/icons.js). If
+// the sprite's path or a symbol went wrong, each icon would be an empty
+// box, and check:icons, reading the source, couldn't see it. A drawn icon
+// has a non-empty bounding box; a missing one measures 0×0.
+await runSuite('Icons: drawn from the sprite', 8344, async ({ page, check }) => {
+  await addGoal(page, 'Write the report');
+  const blank = () => page.evaluate(() => [...document.querySelectorAll('svg.icon use')]
+    .filter((u) => u.closest('svg').getClientRects().length)
+    .filter((u) => { const b = u.getBBox(); return !(b.width > 0 && b.height > 0); })
+    .map((u) => u.getAttribute('href')));
+  // The sprite arrives once, after first paint: wait for the rail's sun.
+  await page.waitForFunction(() => {
+    const u = document.querySelector('.dock-btn[data-view-link="today"] use');
+    return u && u.getBBox().width > 0;
+  });
+  const count = await page.evaluate(() => [...document.querySelectorAll('svg.icon')].filter((s) => s.getClientRects().length).length);
+  check('icons are on screen (the rail, the task row)', count >= 6, true);
+  check('every icon on screen draws (from the page and from JS)', await blank(), []);
+  await page.click('.dock-add-btn');
+  await page.waitForSelector('.add-sheet-icon svg.icon');
+  check('the + sheet\'s icons draw', await blank(), []);
+});

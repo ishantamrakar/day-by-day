@@ -10,6 +10,8 @@
 // two-step: pick the file, read a summary of what it contains
 // (describeBackup), and only then confirm. Never collapse that into one click.
 
+import { icon } from './icons.js';
+
 let _ctx = null;
 export function configure(c) { _ctx = c; }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
@@ -61,21 +63,17 @@ function toggleRow({ id, text, hint, checked, onChange }) {
 }
 
 // The pages of the Settings window, in the order of its left panel.
-// Icons: Phosphor (fill).
+// Icons: sprite names (icons.svg), Phosphor fill.
 const PAGES = [
   { id: 'general', label: 'General', intro: 'Help getting around, and what changed lately.',
-    icon: '<path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Z"/>' },
+    icon: 'gear-six-fill' },
   { id: 'appearance', label: 'Appearance', intro: 'How Day by Day looks. Changes show at once.',
-    icon: '<path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89ZM84,168a12,12,0,1,1,12-12A12,12,0,0,1,84,168Zm0-56a12,12,0,1,1,12-12A12,12,0,0,1,84,112Zm44-24a12,12,0,1,1,12-12A12,12,0,0,1,128,88Zm44,24a12,12,0,1,1,12-12A12,12,0,0,1,172,112Z"/>' },
+    icon: 'palette-fill' },
   { id: 'data', label: 'Data & backup', intro: 'Everything lives in this browser. Export a backup now and then: clearing browser data would erase the app.',
-    icon: '<path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64Zm-21.61,74.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/>' },
+    icon: 'database-fill' },
   { id: 'about', label: 'About', intro: 'A finitude-aware daily focus app.',
-    icon: '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z"/>' },
+    icon: 'info-fill' },
 ];
-const svg = (paths, size = 18) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${paths}</svg>`;
-const X_ICON = '<path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>';
-const CARET_LEFT = '<path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/>';
-const CARET_RIGHT = '<path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/>';
 
 // The page Settings opens on: the last one looked at this session.
 let lastPage = 'general';
@@ -135,7 +133,7 @@ export function openSettingsModal(startPage) {
     const b = el('button', 'settings-close');
     b.type = 'button';
     b.setAttribute('aria-label', 'Close settings');
-    b.innerHTML = svg(X_ICON, 14);
+    b.innerHTML = icon('x', 14);
     b.addEventListener('click', close);
     return b;
   };
@@ -153,7 +151,7 @@ export function openSettingsModal(startPage) {
     const b = el('button', 'settings-nav-btn');
     b.type = 'button';
     b.dataset.page = pg.id;
-    b.innerHTML = `<span class="settings-nav-icon">${svg(pg.icon)}</span><span class="settings-nav-label"></span><span class="settings-nav-caret">${svg(CARET_RIGHT, 14)}</span>`;
+    b.innerHTML = `<span class="settings-nav-icon">${icon(pg.icon, 18)}</span><span class="settings-nav-label"></span><span class="settings-nav-caret">${icon('caret-right', 14)}</span>`;
     b.querySelector('.settings-nav-label').textContent = pg.label;
     b.addEventListener('click', () => show(pg.id, true));
     navList.appendChild(b);
@@ -164,7 +162,7 @@ export function openSettingsModal(startPage) {
     const head = el('div', 'settings-page-head');
     const back = el('button', 'settings-back');
     back.type = 'button';
-    back.innerHTML = `${svg(CARET_LEFT, 16)}<span>Settings</span>`;
+    back.innerHTML = `${icon('caret-left', 16)}<span>Settings</span>`;
     back.addEventListener('click', () => { modal.classList.add('at-list'); b.focus(); });
     head.append(back, mkClose());
     const title = el('h3', 'settings-page-title', pg.label);
@@ -367,7 +365,7 @@ export function openEditFocusModal() {
   title.textContent = 'Today\'s focus';
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', () => overlay.remove());
   header.append(title, closeBtn);
 

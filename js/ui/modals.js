@@ -15,6 +15,7 @@
 import { formatHours, hexToRgb } from '../core/format.js';
 import { makeTimeAddRing } from './time-ring.js';
 import { COLOR_SWATCHES, NEW_AREA_COLOR, emojiToColor } from '../core/palette.js';
+import { icon } from './icons.js';
 
 // Appends a rainbow "custom color" button to a container.
 // Clicking opens a small positioned popover with a visible <input type="color">,
@@ -323,7 +324,7 @@ export function openQuickAddModal(cat) {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
   closeBtn.style.marginLeft = 'auto';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', closeQuickAdd);
   header.append(badge, titleBlock, closeBtn);
 
@@ -469,7 +470,7 @@ export function openNewCategoryModal(onSelect) {
   mTitle.textContent = 'New Life Area';
   const mClose = document.createElement('button');
   mClose.className = 'cat-modal-close';
-  mClose.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  mClose.innerHTML = icon('x', 16);
   mClose.addEventListener('click', closeModal);
   mHeader.append(mTitle, mClose);
 
@@ -724,7 +725,7 @@ export function openTaskContextPicker(anchorEl, currentCatId, currentRepeatable,
   title.textContent = showRepeatable ? 'Task Settings' : 'Life Area';
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 16);
   closeBtn.addEventListener('click', closeModal);
   header.append(title, closeBtn);
   modal.appendChild(header);
@@ -763,7 +764,7 @@ export function openTaskContextPicker(anchorEl, currentCatId, currentRepeatable,
 
   const newCatBtn = document.createElement('button');
   newCatBtn.className = 'cat-picker-new';
-  newCatBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg> New area…';
+  newCatBtn.innerHTML = icon('plus-bold', 11) + ' New area…';
   newCatBtn.addEventListener('click', () => { closeModal(); openNewCategoryModal(newId => { selectedCatId = newId; }); });
   list.appendChild(newCatBtn);
   modal.appendChild(list);
@@ -856,7 +857,7 @@ export function openTaskDetailModal(initial, onConfirm) {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
   closeBtn.style.marginLeft = 'auto';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', closeModal);
   header.append(titleEl, closeBtn);
 
@@ -989,7 +990,7 @@ export function openLogDoneModal() {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
   closeBtn.style.marginLeft = 'auto';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', closeQuickAdd);
   header.append(badge, titleBlock, closeBtn);
 

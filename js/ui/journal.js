@@ -10,6 +10,7 @@
 
 import { formatHours } from '../core/format.js';
 import { sessionsNewestFirst, sessionDetailBlocks, sessionReturns } from '../core/journal.js';
+import { icon } from './icons.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -130,7 +131,7 @@ function createFocusSessionEntry(session, index) {
 
   const delBtn = document.createElement('button');
   delBtn.className = 'task-delete';
-  delBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  delBtn.innerHTML = icon('x', 11);
   delBtn.addEventListener('click', e => {
     e.stopPropagation();
     // Hand back the hours this session gave each of its tasks (one, or
@@ -204,7 +205,7 @@ function createJournalEntry(text, index, type) {
   ctx.makeEditable(span, newVal => { ctx.state[type][index] = newVal; ctx.saveState(); });
   const del = document.createElement('button');
   del.className = 'task-delete';
-  del.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  del.innerHTML = icon('x', 12);
   del.addEventListener('click', () => {
     const state = ctx.state;
     ctx.undoStack.push({ type, item: state[type][index], index });

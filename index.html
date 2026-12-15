@@ -43,35 +43,35 @@
              Phones get the same items in #dock-bar below. -->
         <div class="dock-group" id="dock-rail-group">
           <nav class="dock-rail" aria-label="Dock">
-            <button type="button" class="dock-btn" data-view-link="today" title="Today" aria-label="Today"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg></button>
-            <button type="button" class="dock-btn" data-view-link="history" title="History" aria-label="History"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.6" y="5" width="16.8" height="15.4" rx="3"/><path d="M3.6 10h16.8M8.2 3v4M15.8 3v4"/></svg></button>
+            <button type="button" class="dock-btn" data-view-link="today" title="Today" aria-label="Today"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#sun-bold"/></svg></button>
+            <button type="button" class="dock-btn" data-view-link="history" title="History" aria-label="History"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></button>
           </nav>
-          <button type="button" class="dock-btn dock-add-btn" data-add-sheet title="Add" aria-label="Add" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button type="button" class="dock-btn dock-add-btn" data-add-sheet title="Add" aria-label="Add" aria-haspopup="dialog"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
         </div>
         <span class="dock-divider" aria-hidden="true"></span>
         <button id="sidebar-expand-btn" class="sidebar-expand-btn" title="Expand Life Areas">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg>
+          <svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#list"/></svg>
         </button>
         <div id="sidebar-cat-dots" class="sidebar-cat-dots"></div>
         <button id="settings-btn" class="sidebar-settings-btn" title="Settings">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><circle cx="12" cy="12" r="7.4"/><path d="M12 4.6V2.2M12 21.8v-2.4M4.6 12H2.2M21.8 12h-2.4M6.77 6.77 5.07 5.07M18.93 18.93l-1.7-1.7M17.23 6.77l1.7-1.7M5.07 18.93l1.7-1.7"/></svg>
+          <svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#gear-six-bold"/></svg>
         </button>
       </div>
       <div class="sidebar-panel" id="sidebar-panel">
         <div class="sidebar-header">
           <h3 class="sidebar-title">Life Areas</h3>
           <button id="sidebar-settings-btn" class="sidebar-header-settings" title="Settings" aria-label="Settings">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><circle cx="12" cy="12" r="7.4"/><path d="M12 4.6V2.2M12 21.8v-2.4M4.6 12H2.2M21.8 12h-2.4M6.77 6.77 5.07 5.07M18.93 18.93l-1.7-1.7M17.23 6.77l1.7-1.7M5.07 18.93l1.7-1.7"/></svg>
+            <svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#gear-six-bold"/></svg>
           </button>
           <button id="sidebar-close" class="sidebar-close-btn" title="Collapse">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>
+            <svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#x"/></svg>
           </button>
         </div>
         <div id="sidebar-categories" class="sidebar-categories"></div>
         <!-- Today's rhythm, focus per quarter hour (js/ui/today-spell.js). -->
         <div id="sidebar-rhythm" class="sidebar-rhythm" hidden></div>
         <button id="add-category-btn" class="sidebar-add-cat-btn">
-          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg>
+          <svg class="icon" width="13" height="13" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg>
           New area
         </button>
       </div>
@@ -82,13 +82,13 @@
          the mobile breakpoint, where the rail is the dock. -->
     <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
     <nav id="dock-bar" class="dock-bar" aria-label="Dock bar">
-      <button type="button" class="dock-bar-btn" data-view-link="today"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg><span class="dock-bar-label">Today</span></button>
-      <button type="button" class="dock-bar-btn" data-view-link="history"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.6" y="5" width="16.8" height="15.4" rx="3"/><path d="M3.6 10h16.8M8.2 3v4M15.8 3v4"/></svg><span class="dock-bar-label">History</span></button>
-      <button type="button" class="dock-bar-btn dock-bar-add" data-add-sheet aria-haspopup="dialog" aria-label="Add"><span class="dock-bar-add-disc"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="dock-bar-label">Add</span></button>
-      <button type="button" id="dock-areas-btn" class="dock-bar-btn" aria-label="Life areas" aria-expanded="false" aria-controls="life-sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8.5"/><path d="M12 12.5c0-4.4 3-7.5 8-7.5 0 4.4-3 7.5-8 7.5z"/><path d="M12 15c0-3.3-2.4-5.8-7-5.8 0 3.3 2.4 5.8 7 5.8z"/></svg><span class="dock-bar-label">Areas</span></button>
+      <button type="button" class="dock-bar-btn" data-view-link="today"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#sun-bold"/></svg><span class="dock-bar-label">Today</span></button>
+      <button type="button" class="dock-bar-btn" data-view-link="history"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg><span class="dock-bar-label">History</span></button>
+      <button type="button" class="dock-bar-btn dock-bar-add" data-add-sheet aria-haspopup="dialog" aria-label="Add"><span class="dock-bar-add-disc"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span><span class="dock-bar-label">Add</span></button>
+      <button type="button" id="dock-areas-btn" class="dock-bar-btn" aria-label="Life areas" aria-expanded="false" aria-controls="life-sidebar"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plant-bold"/></svg><span class="dock-bar-label">Areas</span></button>
       <!-- Fifth item so + sits in the middle (maintainer, 2026-12-12). The
            drawer header's gear stays too. -->
-      <button type="button" id="dock-settings-btn" class="dock-bar-btn" aria-label="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><circle cx="12" cy="12" r="7.4"/><path d="M12 4.6V2.2M12 21.8v-2.4M4.6 12H2.2M21.8 12h-2.4M6.77 6.77 5.07 5.07M18.93 18.93l-1.7-1.7M17.23 6.77l1.7-1.7M5.07 18.93l1.7-1.7"/></svg><span class="dock-bar-label">Settings</span></button>
+      <button type="button" id="dock-settings-btn" class="dock-bar-btn" aria-label="Settings"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#gear-six-bold"/></svg><span class="dock-bar-label">Settings</span></button>
     </nav>
 
     <!-- Main content area (beside sidebar) -->
@@ -115,7 +115,7 @@
 
     <!-- Motivational banner — stays until dismissed -->
     <div id="nudge-banner" class="nudge-banner today-only hidden">
-      <span id="nudge-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M235.32,96a96,96,0,1,0-139.4,85.81L32,224H96a96.11,96.11,0,0,0,96-96C192,73.53,235.32,96,235.32,96ZM198.48,60.69C190.47,73.32,176,86.6,152.31,90.43c-12.26,2-22.82-.64-34.43-3.48C104.75,83.67,90,80,71.42,83.57A80.08,80.08,0,0,1,198.48,60.69ZM96,208H55.54l46.28-46.28A79.66,79.66,0,0,0,96,208Zm32-16a80,80,0,0,1-17.23-1.88L152,149.86V136a8,8,0,0,0-16,0v8H120a8,8,0,0,0,0,16h7.27L100.1,187.17A80,80,0,0,1,67.93,97.22c21.36-4.67,37.44-1.06,51.64,2.25,12.23,2.95,24.82,6,40.43,3.44C181.29,99,197.35,87,206.4,74.41A80.08,80.08,0,0,1,128,192Z"/></svg></span>
+      <span id="nudge-icon"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#nudge"/></svg></span>
       <span id="nudge-text"></span>
       <button id="nudge-dismiss" class="nudge-dismiss" title="Dismiss">&times;</button>
     </div>
@@ -142,7 +142,7 @@
           <div id="goals-list" class="task-list"></div>
           <div class="add-task-row" id="add-goal-row">
             <input type="text" id="goal-input" placeholder="What's your next goal?" maxlength="100">
-            <button id="add-goal-btn" class="btn btn-primary"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+            <button id="add-goal-btn" class="btn btn-primary"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
           </div>
         </section>
 
@@ -159,7 +159,7 @@
           <div class="add-task-row" id="add-quick-row">
             <input type="text" id="quick-input" placeholder="Something you finished today…" maxlength="100">
             <div class="add-quick-btn-wrap">
-              <button id="add-quick-btn" class="btn btn-primary" aria-label="Log completed task"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+              <button id="add-quick-btn" class="btn btn-primary" aria-label="Log completed task"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
               <div class="add-quick-tooltip">Log something you already finished — add category &amp; hours</div>
             </div>
           </div>
@@ -254,7 +254,7 @@
           <div id="distractions-list" class="task-list"></div>
           <div class="add-task-row" id="add-distraction-row">
             <input type="text" id="distraction-input" placeholder="What should you avoid?" maxlength="100">
-            <button id="add-distraction-btn" class="btn btn-distraction"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+            <button id="add-distraction-btn" class="btn btn-distraction"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
           </div>
         </section>
 
@@ -272,7 +272,7 @@
             <div id="successes-list" class="journal-list"></div>
             <div class="add-task-row">
               <input type="text" id="success-input" placeholder="What went well today?" maxlength="200">
-              <button id="add-success-btn" class="btn btn-primary btn-sm"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+              <button id="add-success-btn" class="btn btn-primary btn-sm"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
             </div>
           </div>
           <div class="journal-block">
@@ -280,7 +280,7 @@
             <div id="failures-list" class="journal-list"></div>
             <div class="add-task-row">
               <input type="text" id="failure-input" placeholder="What would you do differently?" maxlength="200">
-              <button id="add-failure-btn" class="btn btn-ghost btn-sm"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+              <button id="add-failure-btn" class="btn btn-ghost btn-sm"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
             </div>
           </div>
         </section>
@@ -297,7 +297,7 @@
           <div id="backlog-list" class="backlog-list"></div>
           <div class="add-task-row">
             <input type="text" id="backlog-input" placeholder="What's waiting in the wings?" maxlength="100">
-            <button id="add-backlog-btn" class="btn btn-ghost"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>
+            <button id="add-backlog-btn" class="btn btn-ghost"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
           </div>
         </section>
 

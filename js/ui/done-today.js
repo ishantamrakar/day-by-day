@@ -11,6 +11,7 @@ import { formatHours } from '../core/format.js';
 import { newestFirst, collapsedCounts, makeQuickDone } from '../core/done-today.js';
 import { pulseBlobEvent } from './blobs.js';
 import { makeInlineHoursEditor } from './time-ring.js';
+import { icon } from './icons.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -28,7 +29,7 @@ const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 const DONE_VISIBLE = 3; // items shown before collapse
 const doneExpanded = { goals: false, quick: false };
 
-const DELETE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+const DELETE_ICON = icon('x', 12);
 
 export function renderDone() {
   const doneListEl = ctx.doneListEl;
@@ -145,7 +146,7 @@ function createDoneGoalItem(goal, index, isLatest) {
 
   const reopenBtn = document.createElement('button');
   reopenBtn.className = 'btn-uncomplete';
-  reopenBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h31.39L181.19,69.8a80,80,0,1,0,1.67,114.1,8,8,0,0,1,11.16,11.46A96,96,0,1,1,207.07,73.93L224,90.51V48a8,8,0,0,1,16,0Z"/></svg><span class="btn-label">Reopen</span>';
+  reopenBtn.innerHTML = icon('arrow-clockwise', 11) + '<span class="btn-label">Reopen</span>';
   // Icon-only on phones (style.css), so the name keeps its width.
   reopenBtn.setAttribute('aria-label', 'Reopen');
   reopenBtn.title = 'Reopen';

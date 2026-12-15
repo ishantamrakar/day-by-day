@@ -29,6 +29,7 @@ import { genId } from '../core/store.js';
 import { dayRecord } from '../core/history.js';
 import { goodSpells } from '../core/insights.js';
 import { showNoteToast } from './undo-toast.js';
+import { icon } from './icons.js';
 
 let _ctx = null;
 const shortTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -137,7 +138,7 @@ export function openFocusModal(goal, index) {
 
   const closeBtn = document.createElement('button');
   closeBtn.className = 'focus-modal-close';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', () => { overlay.remove(); activeFocusOverlay = null; });
   header.append(catTag, closeBtn);
 
@@ -228,7 +229,7 @@ export function openFocusModal(goal, index) {
 
   const focusModeBtn = document.createElement('button');
   focusModeBtn.className = 'focus-enter-btn focus-enter-btn--secondary';
-  focusModeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg> Focus Mode';
+  focusModeBtn.innerHTML = icon('radio-button', 15) + ' Focus Mode';
   focusModeBtn.addEventListener('click', () => {
     // Don't discard staged time just because they chose to focus instead.
     commitPendingTime();
@@ -428,7 +429,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     const btn = document.createElement('button');
     btn.className = 'focus-fullscreen-close';
     btn.title = 'Close focus mode';
-    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+    btn.innerHTML = icon('x', 16);
     btn.addEventListener('click', () => {
       if (teardown) teardown();
       clearSnapshot(); overlay.remove(); activeFocusOverlay = null;

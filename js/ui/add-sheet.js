@@ -19,6 +19,8 @@
 // (docs/design-system.md § Modals): `modal-overlay` + their own class,
 // appended to body, closed by removal. Layout: style.css § Dock.
 
+import { icon } from './icons.js';
+
 let _ctx = null;
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
@@ -40,39 +42,39 @@ export function configure(c) {
 // § DOCK). Hints stay one short line: two columns leave little room.
 const ITEMS = [
   {
-    id: 'task', label: 'Task', icon: '🎯', card: '#goals-section',
+    id: 'task', label: 'Task', icon: 'target-bold', card: '#goals-section',
     hint: () => (ctx.isTop5Full() ? 'Top 5 is full: it goes to the backlog' : 'For today\'s Top 5'),
     run: () => ctx.openAddGoal(),
   },
   {
-    id: 'done', label: 'Done', icon: '✅', card: '#done-section',
+    id: 'done', label: 'Done', icon: 'check-circle-bold', card: '#done-section',
     hint: () => 'Already finished today',
     run: () => ctx.openLogDone(),
   },
   {
-    id: 'distraction', label: 'Distraction', icon: '🚫', card: '#distractions-section',
+    id: 'distraction', label: 'Distraction', icon: 'prohibit-bold', card: '#distractions-section',
     hint: () => (ctx.isAvoidFull() ? '5 to Avoid is full today' : 'To keep off your plate'),
     disabled: () => ctx.isAvoidFull(),
     run: () => ctx.openAddDistraction(),
   },
   {
-    id: 'backlog', label: 'Backlog', icon: '🗂️', card: '#backlog-section',
+    id: 'backlog', label: 'Backlog', icon: 'archive-bold', card: '#backlog-section',
     hint: () => 'For another day',
     run: () => ctx.openAddBacklog(),
   },
   {
-    id: 'win', label: 'Win', icon: '✨', card: '#journal-section',
+    id: 'win', label: 'Win', icon: 'sparkle-bold', card: '#journal-section',
     hint: () => 'What went well',
     run: () => openJournalEntry('win'),
   },
   {
-    id: 'lesson', label: 'Lesson', icon: '💡', card: '#journal-section',
+    id: 'lesson', label: 'Lesson', icon: 'lightbulb-bold', card: '#journal-section',
     hint: () => 'What to do differently',
     run: () => openJournalEntry('lesson'),
   },
 ];
 
-const CLOSE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+const CLOSE_ICON = icon('x', 14);
 
 export function openAddSheet(anchor) {
   document.querySelectorAll('.add-sheet-overlay').forEach(el => el.remove());
@@ -117,17 +119,18 @@ export function openAddSheet(anchor) {
     b.className = `add-sheet-item add-sheet-item--${item.id}`;
     b.dataset.add = item.id;
     b.disabled = item.disabled ? item.disabled() : false;
-    const icon = document.createElement('span');
-    icon.className = 'add-sheet-icon';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = item.icon;
+    // A Phosphor icon on its card's tint (emoji until 2026-12-15).
+    const tile = document.createElement('span');
+    tile.className = 'add-sheet-icon';
+    tile.setAttribute('aria-hidden', 'true');
+    tile.innerHTML = icon(item.icon, 20);
     const label = document.createElement('span');
     label.className = 'add-sheet-label';
     label.textContent = item.label;
     const hint = document.createElement('span');
     hint.className = 'add-sheet-hint';
     hint.textContent = item.hint();
-    b.append(icon, label, hint);
+    b.append(tile, label, hint);
     b.addEventListener('click', () => {
       // The chosen flow takes focus; don't pull it back to the +.
       restoreFocus = false;

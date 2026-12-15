@@ -17,7 +17,9 @@
 // The sheet follows the modal rules (docs/design-system.md § Modals): shared
 // `modal-overlay` class, appended to body, closed by removing it.
 
-const DOTS = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg>';
+import { icon } from './icons.js';
+
+const DOTS = icon('dots-three', 18);
 
 // A ⋯ button for a row. `getActions()` is called on each open, so the menu
 // reflects the row's state at that moment (e.g. "Move up" on the first row).

@@ -74,6 +74,7 @@ that section header and is headed for the named file.
 | Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
+| Icons: the sprite and `icon(name, size)` | ✅ `icons.svg`, `js/ui/icons.js` (design-system.md § Icons) |
 | Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
 | A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |

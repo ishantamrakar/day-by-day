@@ -482,6 +482,8 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-settings-btn');
+  // On a phone Settings opens on its list of pages (2026-12-15).
+  await p.tap('.settings-nav-btn[data-page="data"]');
   await p.waitForSelector('.modal-overlay button:text-is("Export backup")');
   check('Settings (and export) reachable on a phone', await p.evaluate(() =>
     [...document.querySelectorAll('.modal-overlay button')].some((b) => b.textContent === 'Export backup')), true);

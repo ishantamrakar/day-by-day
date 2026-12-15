@@ -298,3 +298,14 @@ second modal.
 - **Coach card:** solid white, 18px radius. On a phone, pinned to the top or bottom edge of the *visible* screen (above the iOS keyboard), whichever side of the target has more room. Above 800px wide, 360px and floating 18px beside the target (`.tour-card-float`), or beside the pop-up window that contains it, or beside a step's `cardBeside` element. A drag step shows `.tour-motion`: a mint fingertip dot that presses, travels the drag path (straight down for a reorder) and lifts, every 2.2s. A highlighted task row shows its hover-only buttons. Progress is a slim bar, not "4 / 22". On explain-only steps the ring takes the tap and moves on. Keep its text to **two lines** when it points into a tall window (the task window), or it covers the window's first field on a phone.
 - **Welcome/finish:** full screen, the app's soft green-and-amber wash at 96%, centred text, a 48px primary button and a quiet text button. Copy is calm and philosophical, never salesy.
 
+## Settings window
+
+A window with pages (maintainer, 2026-12-15; option A of the mock-ups, like iPhone and Mac Settings). A computer:
+880×620 at most, a 230px panel on the left (`.settings-nav`, a faint ink wash) with the pages, the current one a
+`--primary` pill (`aria-current="page"`), and the version at its foot; the page on the right (`.settings-body`),
+its settings in **grouped cards** (`.settings-card`, `--surface-solid`, 16px corners, hairlines between rows) under
+small uppercase group labels. A setting's name is `--fs-body` 600, its hint `--fs-small` muted; the control sits
+on the right. A phone (≤800px): full screen on `--bg`; the panel becomes a list in one card (tinted icon tiles,
+chevrons), and a page opens over it with a `--primary` "‹ Settings" back link; the theme switch and button rows
+put their controls under their words, full width.
+

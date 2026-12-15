@@ -72,7 +72,7 @@ function createFocusSessionEntry(session, index) {
 
   const badge = document.createElement('span');
   badge.className = 'focus-session-badge';
-  badge.textContent = session.isWin ? '🏆' : '📖';
+  badge.innerHTML = icon(session.isWin ? 'trophy' : 'book-open', 14);
   badge.title = session.isWin ? 'Win session (70%+ focused)' : 'Lesson session';
 
   const pillName = document.createElement('span');
@@ -82,7 +82,7 @@ function createFocusSessionEntry(session, index) {
   // the goal itself may be renamed or deleted (this is an audit-log row).
   const sessCat = ctx.getCategoryById(session.category || 'general');
   const sharedCount = session.shares && session.shares.length > 1 ? session.shares.length - 1 : 0;
-  pillName.textContent = (sessCat.emoji || session.catEmoji || '⚡') + ' ' + session.goalName +
+  pillName.textContent = (sessCat.emoji || session.catEmoji || '⚡') + ' ' + session.goalName + // emoji-ok: until the area icons branch (NEXT.md)
     (sharedCount ? ` + ${sharedCount} task${sharedCount === 1 ? '' : 's'}` : '');
 
   pillLeft.append(badge, pillName);
@@ -90,7 +90,7 @@ function createFocusSessionEntry(session, index) {
   if (session.ultraFocus) {
     const ultraMark = document.createElement('span');
     ultraMark.className = 'focus-session-ultra';
-    ultraMark.textContent = '🔥';
+    ultraMark.innerHTML = icon('fire-fill', 13);
     ultraMark.title = 'Ultra focus session — kept going past an hour-long stretch';
     pillLeft.appendChild(ultraMark);
   }
@@ -105,7 +105,7 @@ function createFocusSessionEntry(session, index) {
       // Counted up to its last checkpoint: confirmed, not estimated.
       const until = new Date(session.timestamp + session.confirmedMins * 60000)
         .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      estMark.textContent = '🌙';
+      estMark.innerHTML = icon('moon', 13);
       estMark.title = `Left running overnight and closed automatically — counted up to your last activity, around ${until}`;
     } else {
       estMark.textContent = '~';

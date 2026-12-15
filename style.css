@@ -659,7 +659,16 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Floating chip — sits centered on top card border === */
+/* The card's icon (Phosphor, 2026-12-15; emoji before), in the card's
+   colour: the same inks as the + sheet's tiles. Top 5's target is red, like
+   the dart it replaced (maintainer, 2026-12-15). */
+#goals-section .card-chip { color: var(--danger); }
+#done-section .card-chip { color: var(--accent); }
+#distractions-section .card-chip { color: var(--danger); }
+#journal-section .card-chip { color: var(--tile-lilac-ink); }
+#backlog-section .card-chip { color: var(--tile-blue-ink); }
 .card-chip {
+  color: var(--primary);
   position: absolute;
   top: -22px;
   left: 50%;
@@ -1404,6 +1413,7 @@ footer {
 }
 
 /* === Card Drag & Drop (pointer-events based) === */
+.card-drag-handle > .icon { display: block; }
 .card-drag-handle {
   position: absolute;
   top: 10px;
@@ -3917,6 +3927,8 @@ html.booting #main-content { transition: none !important; }
 .day-modal-done-quick { opacity: 0.75; }
 
 .day-done-emoji { font-size: var(--fs-small); flex-shrink: 0; }
+.day-done-icon { display: flex; flex-shrink: 0; color: var(--text-muted); }
+.day-modal-warning > .icon { vertical-align: -3px; margin-right: 4px; color: var(--secondary-deep); }
 .day-done-name { flex: 1; }
 .day-done-hours {
   font-size: var(--fs-label);
@@ -5503,9 +5515,9 @@ html.booting #main-content { transition: none !important; }
   transform: translateY(-2px);
 }
 
-.focus-tag-emoji {
-  font-size: 1.5rem;
-  line-height: 1;
+.focus-tag-icon {
+  display: flex;
+  color: rgba(var(--on-night-rgb), 0.85);
 }
 
 .focus-tag-label {
@@ -5733,13 +5745,13 @@ html.booting #main-content { transition: none !important; }
 /* Each tool's icon sits beside its title, and the quote's beside the quote,
    never on a line of its own: the column must fit 640px with any of the
    seven quotes (test-backlog.mjs checks it). */
-.focus-tool-label > .focus-tool-icon { font-size: var(--fs-body); margin-right: 6px; vertical-align: -1px; }
+.focus-tool-label > .focus-tool-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; }
 .focus-wisdom-card { flex-direction: row; align-items: flex-start; gap: 10px; }
-.focus-wisdom-card > .focus-tool-icon { font-size: var(--fs-body); line-height: 1.55; }
+.focus-wisdom-card > .focus-tool-icon { display: flex; padding-top: 3px; }
 
 .focus-tool-icon {
-  font-size: var(--fs-title);
-  line-height: 1;
+  display: inline-flex;
+  color: rgba(var(--on-night-rgb), 0.75);
 }
 
 .focus-tool-label {
@@ -6586,6 +6598,9 @@ html.booting #main-content { transition: none !important; }
    stretch. Accent vars are swapped to gold in JS; the badge sits
    under the ambient clock. */
 .focus-ultra-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: center;
   padding: 5px 14px;
   border-radius: 20px;
@@ -6600,13 +6615,16 @@ html.booting #main-content { transition: none !important; }
 
 /* Journal pill marker for ultra sessions */
 .focus-session-ultra {
-  font-size: var(--fs-small);
+  display: inline-flex;
   margin-left: 2px;
+  color: var(--secondary-deep);
 }
 
 /* Estimate marker on a session closed automatically overnight. Quiet by
    design — it qualifies the hours, it isn't a warning about them. */
 .focus-session-estimate {
+  display: inline-flex;
+  vertical-align: -2px;
   font-size: var(--fs-small);
   font-weight: 700;
   margin-left: 3px;
@@ -6788,8 +6806,9 @@ html.booting #main-content { transition: none !important; }
 }
 
 .focus-session-badge {
-  font-size: var(--fs-small);
+  display: inline-flex;
   flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .focus-session-name {
@@ -7236,9 +7255,9 @@ html.booting #main-content { transition: none !important; }
   .focus-box-head:active { background: rgba(var(--on-night-rgb), 0.1); }
 
   .focus-box-icon {
-    font-size: 1.5rem;
-    line-height: 1;
+    display: flex;
     flex-shrink: 0;
+    color: rgba(var(--on-night-rgb), 0.85);
   }
   .focus-box-text {
     display: flex;

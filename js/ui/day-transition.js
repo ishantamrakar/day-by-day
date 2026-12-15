@@ -8,6 +8,7 @@
 // the copy reflects, it never scolds (see docs/features.md § Day Transition).
 
 import { formatHours } from '../core/format.js';
+import { icon } from './icons.js';
 
 // Injected app context. This module needs ~14 things from app.js; passing them
 // as parameters would mean a 14-argument call, so they arrive as one object.
@@ -130,7 +131,7 @@ export function showDayTransitionModal(prev) {
     prevQuickDone.forEach(q => {
       const row = document.createElement('div');
       row.className = 'day-modal-done-item day-modal-done-quick';
-      row.innerHTML = `<span class="day-done-emoji">⚡</span><span class="day-done-name">${q.name}</span>${q.hours > 0 ? `<span class="day-done-hours">${q.hours}h</span>` : ''}`;
+      row.innerHTML = `<span class="day-done-icon">${icon('lightning', 14)}</span><span class="day-done-name">${q.name}</span>${q.hours > 0 ? `<span class="day-done-hours">${q.hours}h</span>` : ''}`;
       doneList.appendChild(row);
     });
     summary.appendChild(doneList);
@@ -140,7 +141,7 @@ export function showDayTransitionModal(prev) {
   if (distractionHours >= DISTRACTION_THRESHOLD) {
     const warn = document.createElement('div');
     warn.className = 'day-modal-warning';
-    warn.innerHTML = `<span>⚠️</span> You logged ${distractionHours.toFixed(1)}h in distractions — more than half a morning. What's one thing you could do differently today?`;
+    warn.innerHTML = `${icon('warning', 16)} You logged ${distractionHours.toFixed(1)}h in distractions — more than half a morning. What's one thing you could do differently today?`;
     summary.appendChild(warn);
   }
 

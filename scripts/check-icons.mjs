@@ -7,10 +7,16 @@
 //      that isn't the sprite's (class="icon"), a progress ring, or the
 //      favicon's data URL; in JS, <svg markup outside js/ui/icons.js
 //      (the time ring builds its circles with createElementNS: fine);
-//   2. an icon name used that the sprite lacks: icon('name'), an
+//   2. an icon name used that the sprite lacks: icon('name') (also names
+//      picked inside the call, icon(win ? 'a' : 'b', 14)), an
 //      `icon: 'name'` field, or icons.svg#name in index.html;
 //   3. a symbol nothing uses, or a duplicate id, or one not on Phosphor's
-//      256 grid.
+//      256 grid;
+//   4. an emoji in index.html, app.js or js/ (maintainer, 2026-12-15: no
+//      emojis anywhere; an icon instead). Comments are exempt, and so is a
+//      line marked `emoji-ok: <reason>`: only the life areas' and growth
+//      stages' emoji carry it, until their own branches replace them
+//      (NEXT.md). Plain text marks (✓ ✦ × →) aren't emoji.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,9 +57,23 @@ for (const file of files) {
     if (file !== 'js/ui/icons.js') {
       for (const m of text.matchAll(/<svg\b/g)) bad.push(`${file}:${lineOf(text, m.index)}  inline <svg>: use icon() from js/ui/icons.js`);
     }
-    for (const m of text.matchAll(/\bicon\(\s*'([\w-]+)'/g)) use(m[1], `${file}:${lineOf(text, m.index)}`);
+    // icon('x', 14), and names picked in the call: icon(win ? 'trophy' : 'book-open', 14).
+    for (const m of text.matchAll(/\b(?:icon|iconMarkup)\(([^()]*?),\s*\d+/g)) {
+      for (const q of m[1].matchAll(/'([\w-]+)'/g)) use(q[1], `${file}:${lineOf(text, m.index)}`);
+    }
     for (const m of text.matchAll(/\bicon:\s*'([\w-]+)'/g)) use(m[1], `${file}:${lineOf(text, m.index)}`);
   }
+}
+// An emoji: Unicode's pictographic set, less the text marks © ™ ®.
+const EMOJI = /(?![©™®])\p{Extended_Pictographic}/u;
+for (const file of files) {
+  readFileSync(join(ROOT, file), 'utf8').split('\n').forEach((line, i) => {
+    if (/emoji-ok:/.test(line)) return;
+    // Drop comments: a // line or a trailing // (not inside a URL), an HTML <!-- --> on one line.
+    const code = line.replace(/^\s*(\/\/|\*|\/\*).*$/, '').replace(/\s\/\/\s.*$/, '').replace(/<!--.*?-->/g, '');
+    const m = code.match(EMOJI);
+    if (m) bad.push(`${file}:${i + 1}  emoji "${m[0]}": use a Phosphor icon (icon() / icons.svg)`);
+  });
 }
 for (const [name, n] of symbols) if (!n) bad.push(`icons.svg  "${name}" is never used: remove it`);
 

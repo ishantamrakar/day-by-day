@@ -325,8 +325,15 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
 - **The dock:** Today `sun-bold`, History `calendar-blank-bold`, + `plus-bold`, Areas `plant-bold`, Settings
   `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
-  the card's role colour).
+  the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
+  it replaced: `--danger`), plus `chart-bar` for
+  Today's Progress, `calendar-blank` for the week, `notebook` for the journal. **Focus mode:** the moods and the
+  how-did-it-go choices (hourglass, brain, mountains, phone, battery, sparkle / target, waves, wall, spiral; a
+  pencil for "Something else"), the tools (lightbulb, wind, leaf, note-pencil, link), the phone boxes
+  (note-pencil, flower-lotus) and Ultra Focus's `fire-fill`. **The journal:** trophy / book-open per session,
+  fire for ultra, moon for an overnight session.
 - **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
-  viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, and on a
-  symbol nothing uses. The progress rings and the favicon are drawings, not icons, and stay inline.
+  viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
+  symbol nothing uses, and on any emoji in the app's code (comments aside; the life areas' and growth stages'
+  emoji carry an `emoji-ok:` mark until their branches replace them). The progress rings and the favicon are drawings, not icons, and stay inline.
 

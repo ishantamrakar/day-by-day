@@ -4,6 +4,40 @@ The developer record of each release. What users read is in `js/core/releases.js
 new"); how to cut a release is in [docs/dev-workflow.md](docs/dev-workflow.md) § Releasing. Versions follow
 major.minor.patch: minor for features, patch for fixes only. Earlier history: `git log`.
 
+## 0.12.0 — 2026-12-15
+
+Insights on top of History (good spells, your best hours, days you did what you set out to), dark mode, History
+using a computer's width, and a phone layout built around the dock's +.
+
+### Added
+- Strong stretches and days that did what they set out to (#57): `js/core/insights.js` (`goodSpells`,
+  `bestHours`), `js/core/intentions.js` (`dayIntentionsOutcome`); the day's area intentions and journal times are
+  now archived. A quiet dot in Week and Month; "Your good spells tend to fall between…" in both.
+- Good spells, live and in History (#58): `activeSpell`, `dayRhythm`; a glow at the top of the app while in one
+  (`js/ui/today-spell.js`), today's rhythm in the Life Areas panel, a band on History's timeline, a one-off toast.
+  New suite test-history-insights.mjs.
+- Dark mode (#60): palette "Evergreen night, green halved" as `:root[data-theme="dark"]` token overrides; Settings →
+  Appearance → Theme (System / Light / Dark, key `daybyday_theme`); index.html's head script sets it before first
+  paint. `js/core/theme.js`, `js/ui/theme.js`. Covered in test-appearance.mjs.
+- A past day's task progress in History → Day (#61): a slider and Mark done; done takes the leftover out of the
+  backlog (`finishedLeftoverIndex`), undoable; the day's hours never move. New suite test-history-progress.mjs.
+
+### Changed
+- History on a computer (#59, #62): each tab two columns from 820px of panel width (a container query), and no
+  width cap, so it fills the page like Today.
+- Phones (#59, #62): add through the dock's + (cards drop their add rows, the title goes); the + sheet's ✕ sits where
+  the + was; every choice opens the keyboard at once (`primeKeyboard`). The dock is 80px with a rounded-square +.
+- The good-spell glow (#62) is a full-width neon line in the colour of the spell's current life area
+  (`spellArea`), tuned separately for light and dark.
+- Today's columns (#62) are `minmax(0, 1fr)`, equal at every width, and stack below 760px of page width (a
+  container query on `#main-content`).
+
+### Fixed
+- A 30-minute session's name was cut in half on History's timeline; short blocks use one line (#61).
+- Today's columns went unequal after moving the window between displays (#62).
+- Every reload on a phone painted the Life Areas drawer open and slid it away; `html.booting` hides it until boot
+  has placed it (#62).
+
 ## 0.11.0 — 2026-12-11
 
 History: the Day / Week / Month placeholders of 0.10.0 filled in, all read from the same day records and the hours

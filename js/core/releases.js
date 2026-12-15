@@ -28,7 +28,7 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 export const RELEASES = [
   {
     version: '0.12.0',
-    date: '2026-12-11',
+    date: '2026-12-15',
     items: [
       { kind: 'new', text: 'Dark mode: Settings → Appearance → Theme. System follows your phone or computer, even as it switches at night.' },
       { kind: 'new', text: 'Good spells: two hours or more of steady focus, breaks included. A neon glow across the top in your life area\'s colour while you\'re in one.' },

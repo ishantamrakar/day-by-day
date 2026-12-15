@@ -75,6 +75,14 @@ The app has two views in `#main-content`, and a dock to move between them and to
     scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
   - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
   - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+  - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
+    30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
+- **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
+  it opens Today's slider (saved when let go) and **Mark done**. Only progress changes; the day's hours stay as they
+  were. Marking a task done also takes its leftover out of the backlog (the copy with the same name and life area
+  that isn't finished: `finishedLeftoverIndex` in `js/core/carryover.js`), so a task finished that day but never
+  marked doesn't wait there. Today's Top 5 is left alone, even if it was carried there (maintainer's call). A note
+  says what happened ("Marked done · taken off your backlog"); Cmd+Z, or Undo on a phone, puts both back.
 - **Reviewing and correcting a past day** (H4b, 2026-12-10, `js/ui/history/correct.js`). A past day is never edited;
   its hours change only through the hours record (data-model.md § Hours record):
   - **Needs a look:** each session the app closed by itself ("left running and closed automatically, with 2h

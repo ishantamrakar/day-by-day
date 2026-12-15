@@ -7846,6 +7846,13 @@ html:not([data-view="history"]) #history-view { display: none; }
   text-overflow: ellipsis;
 }
 .history-session-note { font-style: italic; }
+/* Too short for two lines (TWO_LINE_PX in js/ui/history/day.js): name and
+   times side by side, the name kept whole first. The note moves to the
+   tooltip. */
+.history-session.compact { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-block: 0; }
+.history-session.compact .history-session-name { flex: 0 1 auto; }
+.history-session.compact .history-session-meta { flex: 0 10 auto; min-width: 0; }
+.history-session.compact .history-session-note { display: none; }
 
 .history-day-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .history-day-item {
@@ -7863,6 +7870,31 @@ html:not([data-view="history"]) #history-view { display: none; }
 .history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
 .history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
 .history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }
+/* A past day's progress, tappable (2026-12-14): it opens the editor below the
+   row, so the row wraps. */
+.history-day-item:has(.history-progress-btn) { flex-wrap: wrap; }
+.history-progress-btn {
+  font-family: inherit;
+  background: rgba(var(--ink-rgb), 0.04);
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.history-progress-btn:hover { background: rgba(var(--primary-rgb), 0.08); border-color: rgba(var(--primary-rgb), 0.25); }
+.history-progress-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.history-progress-btn[aria-expanded="true"] { border-color: rgba(var(--primary-rgb), 0.4); }
+.history-progress-edit {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 2px;
+}
+.history-progress-slider { flex: 1; width: auto; min-width: 0; }
+.history-progress-pct { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.history-progress-done { padding: 6px 12px; font-size: var(--fs-small); }
 .history-day-text {
   padding: 8px 12px;
   border-radius: 12px;

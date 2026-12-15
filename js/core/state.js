@@ -196,6 +196,24 @@ export function archiveDay(ds) {
   } catch (e) { /* history is a convenience, never worth failing a save over */ }
 }
 
+// Set a past day's task progress (History → Day, 2026-12-14). Only progress
+// moves: the day's hours stay frozen (they change through a correction, in
+// the hours record). The task is found by its place in that day's Top 5 and
+// checked by name, so a stale screen can't change the wrong one. Returns the
+// progress it had, or null if nothing changed.
+export function setArchivedProgress(date, index, name, progress) {
+  try {
+    const h = loadHistory();
+    const day = h.find(d => d && d.date === date);
+    const g = day && day.goals && day.goals[index];
+    if (!g || g.name !== name) return null;
+    const was = g.progress || 0;
+    g.progress = Math.max(0, Math.min(100, Math.round(progress)));
+    storageSet(HISTORY_KEY, JSON.stringify(h));
+    return was;
+  } catch (e) { return null; }
+}
+
 // Initialise the bindings at boot. Returns the previous day when a rollover
 // was detected, so the caller can decide whether to show the modal.
 export function initState() {

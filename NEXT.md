@@ -47,7 +47,7 @@
   that closes its sheet, the keyboard opens at once from every choice.
 - **Not recovered, by choice (maintainer, 2026-12-12):** days before 2026-11-10 (the old 30-day trim). Backups hold
   14 Jun–13 Jul and 7 Aug–1 Oct; the maintainer decided to leave them. Area totals still include them.
-- **Dark mode step 2+3 (2026-12-12, uncommitted on `feature/dark-mode`):** palette A2 "Evergreen night, green halved"
+- **Dark mode (merged #60, 2026-12-13):** palette A2 "Evergreen night, green halved"
   (picked from mock-ups) in style.css § Dark theme; Settings → Appearance → Theme (System / Light / Dark, key
   `daybyday_theme`); head script in index.html sets it before first paint; `js/core/theme.js` + `js/ui/theme.js`.
   Swept every screen dark (Today, History D/W/M, Settings, + sheet, task window, focus window, focus mode, day modal,
@@ -70,9 +70,10 @@
 
 ## Next up (agreed plan)
 
-1. **Commit `feature/dark-mode`, PR into develop.** Then try it on the phone (System follows iOS dark mode).
+1. **Commit `feature/history-progress`, PR into develop.** A past day's task progress in History → Day (Mark done
+   takes its leftover off the backlog, undoable) and short sessions on one line. Dark mode merged (#60).
 2. **Release 0.12.0** when the maintainer says.
-3. **History timeline:** a 30-minute session's label is clipped (light and dark alike; seen in the dark sweep).
+3. **Phone check:** dark mode following iOS, and the History progress editor at phone width.
 4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
 5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

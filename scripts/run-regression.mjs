@@ -33,6 +33,7 @@ const SUITES = [
   'scripts/test-appearance.mjs',     //   9s
   'scripts/test-ledger.mjs',         //   9s (local, 2026-12-10)
   'scripts/test-history-day.mjs',    //   8s (local, 2026-12-10)
+  'scripts/test-history-progress.mjs', // 6s (local, 2026-12-14)
   'scripts/test-history-review.mjs', //   7s (local, 2026-12-11)
   'scripts/test-history-week.mjs',   //   6s (local, 2026-12-11)
   'scripts/test-history-month.mjs',  //   4s (local, 2026-12-11)

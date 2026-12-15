@@ -65,14 +65,14 @@ import {
 import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
 import { initNudges } from './js/ui/nudges.js';
-import { showUndoToast, dismissUndoToast } from './js/ui/undo-toast.js';
+import { showUndoToast, showNoteToast, dismissUndoToast } from './js/ui/undo-toast.js';
 import * as Views from './js/ui/views.js';
 import * as AddSheet from './js/ui/add-sheet.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
 import { configureDay } from './js/ui/history/day.js';
 import { configureWeek } from './js/ui/history/week.js';
 import { configureMonth } from './js/ui/history/month.js';
-import { showTab as showHistoryTab } from './js/ui/history/history-page.js';
+import { showTab as showHistoryTab, refreshHistory } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
 import * as TodaySpell from './js/ui/today-spell.js';
 
@@ -446,6 +446,30 @@ if (tab.active) (function () {
   function correctPastHours({ day, item, kind, delta100, reason, sessionId }) {
     if (!day || day >= state.date) return 0; // today is edited directly
     return logHours({ item, kind, delta100, source: 'correction', day, category: item.category, sessionId, note: reason, noItem: true });
+  }
+
+  // A past day's task progress, from History → Day (maintainer, 2026-12-14).
+  // Marking it done takes its leftover out of the backlog, so a task finished
+  // that day doesn't wait there; today's Top 5 is left alone (the rule:
+  // CoreCarryover.finishedLeftoverIndex). Hours don't move. Undoable; the
+  // note says when the backlog changed, since it's out of sight.
+  function setPastProgress({ day, index, name, category, progress }) {
+    if (!day || day >= state.date) return; // today is edited on Today
+    const from = CoreState.setArchivedProgress(day, index, name, progress);
+    if (from == null || from === progress) return;
+    let backlogItem = null;
+    let backlogIndex = -1;
+    if (progress >= 100 && from < 100) {
+      backlogIndex = CoreCarryover.finishedLeftoverIndex(backlog, name, category);
+      if (backlogIndex !== -1) {
+        backlogItem = backlog.splice(backlogIndex, 1)[0];
+        saveBacklog(); renderBacklog(); renderSidebar();
+      }
+    }
+    const label = backlogItem ? 'Marked done · taken off your backlog' : 'Progress updated';
+    undoStack.push({ type: 'pastProgress', day, index, name, from, item: backlogItem, backlogIndex, label });
+    // Touch screens already show it, with Undo (the undoStack.push hook).
+    if (!isTouchScreen()) showNoteToast(label);
   }
 
   // "Looks right" on an auto-closed session: a 0h entry, so the review is
@@ -942,6 +966,7 @@ if (tab.active) (function () {
     getCategoryById,
     correctPastHours,
     recordReview,
+    setPastProgress,
   });
   configureWeek({
     getState: () => state,
@@ -1143,7 +1168,8 @@ if (tab.active) (function () {
   function undoLast() {
     if (!undoStack.length) return;
     dismissUndoToast();
-    const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = undoStack.pop();
+    const entry = undoStack.pop();
+    const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = entry;
     // Deletes that took hours away recorded what they took: exactly that goes
     // back, on the item and its area, recorded as an 'undo'.
     if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
@@ -1180,6 +1206,13 @@ if (tab.active) (function () {
         state.goals.splice(Math.min(index, state.goals.length), 0, item);
         saveState(); saveBacklog(); render();
       }
+    } else if (type === 'pastProgress') {
+      CoreState.setArchivedProgress(entry.day, index, entry.name, entry.from);
+      if (item) {
+        backlog.splice(Math.min(entry.backlogIndex, backlog.length), 0, item);
+        saveBacklog(); renderBacklog(); renderSidebar();
+      }
+      refreshHistory();
     } else if (type === 'focusSession') {
       if (!state.focusSessions) state.focusSessions = [];
       state.focusSessions.splice(Math.min(index, state.focusSessions.length), 0, item);

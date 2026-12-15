@@ -33,6 +33,34 @@ export function downloadExport() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// A labelled switch row: the text and its hint on the left, the switch on
+// the right; the whole row toggles it.
+function toggleRow({ id, text, hint, checked, onChange }) {
+  const row = document.createElement('label');
+  row.className = 'settings-toggle-row';
+  row.htmlFor = id;
+  const label = document.createElement('span');
+  label.className = 'settings-toggle-text';
+  label.textContent = text;
+  const hintEl = document.createElement('span');
+  hintEl.className = 'settings-hint';
+  hintEl.textContent = hint;
+  label.appendChild(hintEl);
+  const sw = document.createElement('span');
+  sw.className = 'toggle-switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = id;
+  input.checked = checked;
+  // Applies at once, behind the open Settings window: you see the result.
+  input.addEventListener('change', () => onChange(input.checked));
+  const track = document.createElement('span');
+  track.className = 'toggle-track';
+  sw.append(input, track);
+  row.append(label, sw);
+  return row;
+}
+
 export function openSettingsModal() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay cat-modal-overlay';
@@ -199,7 +227,16 @@ export function openSettingsModal() {
   const markTheme = () => themeBtns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === ctx.getThemeChoice())));
   markTheme();
   themeRow.append(themeText, themeGroup);
-  lookSection.append(lookLabel, themeRow, shapesRow);
+  // The good-spell glow (2026-12-15): the neon line across the top while
+  // you're in one. Off leaves the words in the header.
+  const glowRow = toggleRow({
+    id: 'settings-spell-glow-toggle',
+    text: 'Good-spell glow',
+    hint: 'The neon line breathing across the top while you\'re in a good spell. Off, the words "In a good spell" still show.',
+    checked: ctx.spellGlowOn(),
+    onChange: on => ctx.setSpellGlow(on),
+  });
+  lookSection.append(lookLabel, themeRow, shapesRow, glowRow);
 
   // ── About ────────────────────────────────────────────────
   const aboutSection = document.createElement('div');

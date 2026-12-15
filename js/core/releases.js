@@ -27,6 +27,14 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.13.0',
+    date: '2026-12-15',
+    items: [
+      { kind: 'better', text: 'The good-spell glow breathes in and out instead of staying lit, and its words sit centred at the top. Turn the glow off in Settings → Appearance.' },
+      { kind: 'better', text: 'Phones: the bar leaves room for the swipe-up bar at the bottom, and the + is bigger and softer.' },
+    ],
+  },
+  {
     version: '0.12.1',
     date: '2026-12-15',
     items: [

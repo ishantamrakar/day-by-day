@@ -32,7 +32,7 @@ import {
 } from './js/core/day.js';
 import {
   STORAGE_KEY, LAYOUT_KEY, BACKLOG_KEY, CATEGORIES_KEY, FOCUS_SNAPSHOT_KEY,
-  BACKGROUND_KEY, THEME_KEY,
+  BACKGROUND_KEY, THEME_KEY, SPELL_GLOW_KEY,
 } from './js/core/keys.js';
 import { themeChoice } from './js/core/theme.js';
 import { setThemeChoice, getThemeChoice } from './js/ui/theme.js';
@@ -156,6 +156,14 @@ if (tab.active) (function () {
     setBlobsOn(on);
     if (on) storageRemove(BACKGROUND_KEY); else storageSet(BACKGROUND_KEY, 'plain');
   }
+  // Settings → Appearance: the good-spell glow off (a class on <html>, so
+  // the glow keeps working underneath and comes back as it was).
+  const spellGlowOn = () => !document.documentElement.classList.contains('no-spell-glow');
+  function setSpellGlow(on) {
+    document.documentElement.classList.toggle('no-spell-glow', !on);
+    if (on) storageRemove(SPELL_GLOW_KEY); else storageSet(SPELL_GLOW_KEY, 'off');
+  }
+  document.documentElement.classList.toggle('no-spell-glow', storageGet(SPELL_GLOW_KEY) === 'off');
   function setTheme(choice) {
     setThemeChoice(choice);
     if (choice === 'system') storageRemove(THEME_KEY); else storageSet(THEME_KEY, choice);
@@ -1072,7 +1080,7 @@ if (tab.active) (function () {
     activeCategories, getCategoryById, getTodayString, APP_VERSION,
     replayTour,
     openWhatsNew: openWhatsNewModal,
-    blobsOn, setBackgroundShapes,
+    blobsOn, setBackgroundShapes, spellGlowOn, setSpellGlow,
     getThemeChoice, setTheme,
     get makeIntentionFields() { return makeIntentionFields; },
     get collectExportPayload() { return collectExportPayload; },

@@ -207,10 +207,10 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
   })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
   // + is how a phone adds (maintainer, 2026-12-12): in the middle, the
-  // cards' add rows gone. A rounded square standing just proud of the bar,
-  // not a circle rising far out of it, and the bar a native tab bar's
-  // height (maintainer, 2026-12-14).
-  check('…+ is a rounded square in the middle, just above the bar; the bar 80px', await p.evaluate(() => {
+  // cards' add rows gone. A softly rounded square standing just proud of the
+  // bar, not a circle rising far out of it (maintainer, 2026-12-14/15); under
+  // the buttons, room for the iPhone's swipe-up bar (2026-12-15).
+  check('…+ is a soft square in the middle, just above the bar; room under the buttons', await p.evaluate(() => {
     const el = document.querySelector('#dock-bar .dock-bar-add-disc');
     const disc = el.getBoundingClientRect();
     const bar = document.querySelector('#dock-bar').getBoundingClientRect();
@@ -218,11 +218,14 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     return {
       centred: Math.abs((disc.left + disc.right) / 2 - innerWidth / 2) <= 1,
       square: Math.round(disc.width) === Math.round(disc.height),
-      notRound: radius > 0 && radius < disc.width / 3,
-      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 14,
-      bar: Math.round(bar.height),
+      big: disc.width >= 56,
+      soft: radius > disc.width / 4 && radius < disc.width / 2,
+      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 16,
+      footRoom: Math.min(...[...document.querySelectorAll('#dock-bar .dock-bar-label')]
+        .filter((l) => l.getClientRects().length && l.offsetWidth > 1)
+        .map((l) => innerHeight - l.getBoundingClientRect().bottom)) >= 20,
     };
-  }), { centred: true, square: true, notRound: true, rise: true, bar: 80 });
+  }), { centred: true, square: true, big: true, soft: true, rise: true, footRoom: true });
   check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
     title: !!document.querySelector('.app-title').getClientRects().length,
     height: Math.round(document.querySelector('#header').getBoundingClientRect().height),

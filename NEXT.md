@@ -74,9 +74,14 @@
    the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
-3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+3. **`feature/spell-glow-dock` (0.13.0, uncommitted, 2026-12-15):** the phone dock taller with a 22px+ foot for
+   the swipe-up bar (`--dock-bar-foot`, `--dock-bar-total`), a 60px softer +; the good-spell words centred in the
+   header (a grid: title | status | clock); the glow breathes; Settings → Appearance → Good-spell glow switch.
+4. **Next, agreed (maintainer, 2026-12-15): Settings as its own window with pages** — a left panel of sections
+   (General, Appearance, Data, About…) and the controls on the right, like professional apps; theme, dark mode,
+   background shapes and the glow under Appearance. Phones: probably a list of sections that opens each page.
+5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

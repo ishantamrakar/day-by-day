@@ -146,3 +146,36 @@ await runSuite('Appearance: theme', 8339, async ({ page, check }) => {
   await closeSettings(p);
   await ctx.close();
 });
+
+// ── Good-spell glow (2026-12-15) ─────────────────────────────────────────
+// Why this exists: the glow must breathe (glow in, fade out), not stay lit,
+// and Settings → Appearance must turn it off for good, leaving the words.
+await runSuite('Appearance: good-spell glow', 8342, async ({ page, check }) => {
+  const glow = () => page.evaluate(() => {
+    const g = document.querySelector('.spell-glow');
+    return {
+      shown: !!g && getComputedStyle(g).display !== 'none',
+      line: g ? getComputedStyle(g, '::after').animationName : '',
+      light: g ? getComputedStyle(g, '::before').animationName : '',
+      key: localStorage.getItem('daybyday_spell_glow'),
+    };
+  });
+  check('on by default; the line and its light both breathe', await glow(),
+    { shown: true, line: 'spell-pulse', light: 'spell-breathe', key: null });
+
+  await openSettings(page);
+  check('Settings → Appearance shows the switch, on', await page.isChecked('#settings-spell-glow-toggle'), true);
+  const storeBefore = await page.evaluate(() => localStorage.getItem('daybyday_store'));
+  await page.click('label[for="settings-spell-glow-toggle"]');
+  check('off: gone at once, remembered, data untouched', { ...(await glow()), data: await page.evaluate(() => localStorage.getItem('daybyday_store')) === storeBefore },
+    { shown: false, line: 'spell-pulse', light: 'spell-breathe', key: 'off', data: true });
+  await closeSettings(page);
+  await page.reload();
+  await booted(page);
+  check('still off after a reload', (await glow()).shown, false);
+  await openSettings(page);
+  check('the switch shows it off', await page.isChecked('#settings-spell-glow-toggle'), false);
+  await page.click('label[for="settings-spell-glow-toggle"]');
+  await closeSettings(page);
+  check('back on: shown, the key gone', await glow(), { shown: true, line: 'spell-pulse', light: 'spell-breathe', key: null });
+});

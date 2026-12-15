@@ -216,6 +216,20 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   const areaColor = (id) => page.evaluate((cid) => JSON.parse(localStorage.getItem('daybyday_categories')).find((c) => c.id === cid).color, id);
   const glowColor = () => page.evaluate(() => [document.querySelector('.spell-glow').style.getPropertyValue('--spell-color'),
     document.querySelector('.spell-status').style.getPropertyValue('--spell-color')]);
+  // Centred in the header row, between the title and the clock (maintainer,
+  // 2026-12-15), on a page wide enough for that; narrower, under the title.
+  const pillPlace = () => page.evaluate(() => {
+    const s = document.querySelector('.spell-status').getBoundingClientRect();
+    const h = document.getElementById('header').getBoundingClientRect();
+    const t = document.querySelector('.app-title').getBoundingClientRect();
+    return { centred: Math.abs((s.left + s.right) / 2 - (h.left + h.right) / 2) <= 2, underTitle: s.top >= t.bottom };
+  });
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1600, height: size.height });
+  check('…its words centred between the title and the clock', await pillPlace(), { centred: true, underTitle: false });
+  await page.setViewportSize({ width: 900, height: size.height });
+  check('…or under the title when the page is too narrow for that', (await pillPlace()).underTitle, true);
+  await page.setViewportSize(size);
   const general = await areaColor('general');
   check('…in the colour of the spell\'s life area', await glowColor(), [general, general]);
   check('…and today\'s rhythm in the sidebar, the spell warm', await page.evaluate(() => [

@@ -140,7 +140,10 @@ The app has two views in `#main-content`, and a dock to move between them and to
     2026-12-15: the soft orange patch was too quiet). **Its colour is the life area the spell is in now**: that of
     its latest session (`spellArea` in js/core/insights.js), so switching areas mid-spell moves the glow with you.
     The area's hue is lifted to neon (style.css § good spell), so a dark or muted area colour still glows; light and
-    dark mode tune it separately. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
+    dark mode tune it separately. It **breathes**: line and light glow in and fade out together, never steadily lit
+    (2026-12-15; still under reduced motion). The words sit **centred in the header row**, between the title and
+    the clock, or under the title when the page is too narrow; centred at the top on a phone. **Settings →
+    Appearance → Good-spell glow** turns the glow off (key `daybyday_spell_glow`); the words stay. Both fade by themselves when the break runs out. Not on the focus screen (Ultra Focus is there).
     After saving the session that makes a spell, a quiet toast names it once (`showNoteToast`).
   - **Today's rhythm** in the Life Areas panel (`#sidebar-rhythm`): focus per quarter hour (`dayRhythm`), from 6 AM
     (or earlier) to midnight; a spell's quarters warm. Moved off History → Day, where it was too distracting.
@@ -160,7 +163,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   hairline, then the rail as before (the sidebar toggle, area emoji, Settings at the bottom). Phones (≤800px): a bar
   along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
   drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
-  (maintainer, 2026-12-12): a rounded square in the middle of the bar, standing just above it (2026-12-14), and the cards have no add rows there (the space
+  (maintainer, 2026-12-12): a softly rounded 60px square in the middle of the bar, standing just above it (2026-12-15), and the cards have no add rows there (the space
   goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
   title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.

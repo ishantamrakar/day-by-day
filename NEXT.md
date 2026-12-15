@@ -70,16 +70,14 @@
 
 ## Next up (agreed plan)
 
-1. **Release 0.12.0 (2026-12-15, in progress):** `chore/release-0.12.0` (date + CHANGELOG) → PR into develop →
-   `develop → main` PR (merge without --delete-branch) → tag `v0.12.0` on main. Then the next entry starts 0.13.0.
-2. **Merged since the last handoff:** #61 (a past day's task progress), #62 (neon glow, equal columns, 80px dock,
-   no drawer flash on reload).
+1. **0.12.0 released 2026-12-15** (#63, #64, tag v0.12.0). Its Pages deploy failed on a flaky test-touch check and
+   was rerun: the code was fine.
+2. **`fix/focus-close-pinned` (0.12.1, uncommitted):** the flaky check was real: on a phone each focus-mode screen
+   slid in with a transform, which carried the fixed close button with it; screens now only fade there. The test
+   waits for the next screen's text box (it measured in the 280ms gap) and checks screens never slide.
 3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
-4. **Possibly flaky (2026-12-15, seen once):** test-touch "focus mode scrolls itself to the text box, close stays in
-   reach" failed once in a full parallel run (closeOnScreen false), then passed 3× alone and in a full rerun. If it
-   recurs, it probably measures before the check-in screen's text box has settled; wait for that state.
-5. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-6. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
+5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 

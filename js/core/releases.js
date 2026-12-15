@@ -27,6 +27,13 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.12.1',
+    date: '2026-12-15',
+    items: [
+      { kind: 'fixed', text: 'Phones: focus mode\'s close button stays put in the corner while its screens change.' },
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-15',
     items: [

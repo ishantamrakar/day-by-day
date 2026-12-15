@@ -333,8 +333,23 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
     [...document.querySelectorAll('textarea, input:not([type=range]):not([type=file]):not([type=checkbox])')]
       .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.className)), []);
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
-  await p.tap('.focus-entry-tag'); // waits for the check-in screen
-  await settled(p); // the text box it opens, and focus mode's scroll
+  await p.tap('.focus-entry-tag');
+  // The next screen comes in after a delay (focus-mode.js transition()), so
+  // wait for its text box first: settled() alone could pass in the gap and
+  // measure the screen mid-entrance (this check flaked in CI, 2026-12-15).
+  await p.waitForFunction(() => [...document.querySelectorAll('.focus-fullscreen-overlay textarea')].some((t) => t.offsetParent));
+  await settled(p); // its entrance, and focus mode's scroll
+  // A screen that slides (a transform) carries the pinned close button with
+  // it while it moves; on a phone they only fade.
+  check('focus mode\'s screens fade on a phone, never slide (close stays pinned)', await p.evaluate(() => {
+    const s = document.querySelector('.focus-full-screen');
+    const probe = document.createElement('div');
+    probe.className = 'focus-full-screen';
+    document.body.appendChild(probe);
+    const fresh = getComputedStyle(probe).transform;
+    probe.remove();
+    return { settled: getComputedStyle(s).transform, entering: fresh, animates: getComputedStyle(s).transitionProperty };
+  }), { settled: 'none', entering: 'none', animates: 'opacity' });
   // The tag opens a text box below the fold: focus mode must scroll itself
   // (the page behind is pinned), and closing must stay in reach.
   const fs = await p.evaluate(() => {

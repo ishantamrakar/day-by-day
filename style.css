@@ -6896,11 +6896,17 @@ html.booting #main-content { transition: none !important; }
     padding: 64px 22px calc(32px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Settled screens drop their transform: any transform makes an element the
-     anchor for position:fixed children, and the close button would scroll
-     away with the screen. */
-  .focus-full-screen.focus-screen-enter {
+  /* No transform on a phone's screens at all, entering, settled or leaving:
+     any transform makes an element the anchor for position:fixed children,
+     so the close button scrolled away with the screen. Settled screens
+     already dropped it, but the slide in still moved one (each screen change,
+     for its third of a second; found by a flaky test-touch check,
+     2026-12-15). They fade instead. */
+  .focus-full-screen,
+  .focus-full-screen.focus-screen-enter,
+  .focus-full-screen.focus-screen-exit {
     transform: none;
+    transition: opacity 0.3s ease;
   }
 
   /* Pinned to the overlay (its transform makes it the containing block), so

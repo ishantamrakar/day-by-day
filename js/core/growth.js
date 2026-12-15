@@ -11,12 +11,12 @@ export const HOURS_PER_STAGE = 24;
 
 export const GROWTH_STAGES = [
   { art: '·',  label: 'Bare soil' },
-  { art: '🌱', label: 'Seedling' },
-  { art: '🌿', label: 'Sprout' },
-  { art: '☘️', label: 'Growing' },
-  { art: '🪴', label: 'Potted' },
-  { art: '🌳', label: 'Tree' },
-  { art: '🌲', label: 'Evergreen' },
+  { art: '🌱', label: 'Seedling' }, // emoji-ok: until the growth stages branch (NEXT.md)
+  { art: '🌿', label: 'Sprout' }, // emoji-ok: until the growth stages branch (NEXT.md)
+  { art: '☘️', label: 'Growing' }, // emoji-ok: until the growth stages branch (NEXT.md)
+  { art: '🪴', label: 'Potted' }, // emoji-ok: until the growth stages branch (NEXT.md)
+  { art: '🌳', label: 'Tree' }, // emoji-ok: until the growth stages branch (NEXT.md)
+  { art: '🌲', label: 'Evergreen' }, // emoji-ok: until the growth stages branch (NEXT.md)
 ];
 
 // Where a category's plant stands, plus the climb to the next stage.

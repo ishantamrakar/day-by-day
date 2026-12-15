@@ -33,11 +33,11 @@ export function configureStorage({ get, set }) {
 // `general` is the fallback and can never be archived or deleted: every
 // uncategorised task lands there, so something must always answer for it.
 export const DEFAULT_CATEGORIES = [
-  { id: 'fitness',       name: 'Fitness',       emoji: '💪', color: '#3a86ff', totalHours: 0 },
-  { id: 'career',        name: 'Career',        emoji: '💼', color: '#2D6A4F', totalHours: 0 },
-  { id: 'relationships', name: 'Relationships', emoji: '❤️', color: '#ff6b9d', totalHours: 0 },
-  { id: 'chores',        name: 'Chores',        emoji: '🧹', color: '#f4a261', totalHours: 0 },
-  { id: 'general',       name: 'General',       emoji: '⚡', color: '#8d99ae', totalHours: 0 },
+  { id: 'fitness',       name: 'Fitness',       emoji: '💪', color: '#3a86ff', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
+  { id: 'career',        name: 'Career',        emoji: '💼', color: '#2D6A4F', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
+  { id: 'relationships', name: 'Relationships', emoji: '❤️', color: '#ff6b9d', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
+  { id: 'chores',        name: 'Chores',        emoji: '🧹', color: '#f4a261', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
+  { id: 'general',       name: 'General',       emoji: '⚡', color: '#8d99ae', totalHours: 0 }, // emoji-ok: until the area icons branch (NEXT.md)
 ];
 
 // --- The bindings -------------------------------------------------------

@@ -148,7 +148,7 @@ export function openCatInlineEdit(cat, card, top, editBtn) {
     e.stopPropagation();
     const existing = document.querySelector('.sidebar-emoji-picker-pop');
     if (existing) { existing.remove(); return; }
-    const EMOJIS = ['💪','💼','❤️','🧹','⚡','🎯','📚','🎨','💡','🏃','🧘','💰','🌱','🔧','🎵','✈️','🍎','🧠','🤝','🏠'];
+    const EMOJIS = ['💪','💼','❤️','🧹','⚡','🎯','📚','🎨','💡','🏃','🧘','💰','🌱','🔧','🎵','✈️','🍎','🧠','🤝','🏠']; // emoji-ok: until the area icons branch (NEXT.md)
     const pop = document.createElement('div');
     pop.className = 'sidebar-emoji-picker-pop';
     EMOJIS.forEach(em => {
@@ -183,7 +183,8 @@ export function openCatInlineEdit(cat, card, top, editBtn) {
 
   const cancelBtn = document.createElement('button');
   cancelBtn.className = 'btn btn-ghost sidebar-cat-edit-cancel';
-  cancelBtn.textContent = '✕';
+  cancelBtn.innerHTML = icon('x', 12);
+  cancelBtn.setAttribute('aria-label', 'Cancel');
 
   // Color dot — shows current color, click to open popover
   let editColor = cat.color || emojiToColor(cat.emoji);
@@ -343,10 +344,10 @@ export function openQuickAddModal(cat) {
   destRow.className = 'quick-add-dest-row';
   let dest = 'top5';
 
-  const makeChip = (label, icon, value) => {
+  const makeChip = (label, iconName, value) => {
     const chip = document.createElement('button');
     chip.className = 'quick-add-dest-chip' + (value === dest ? ' active' : '');
-    chip.innerHTML = `${icon} ${label}`;
+    chip.innerHTML = `${icon(iconName, 14)}<span>${label}</span>`;
     chip.addEventListener('click', () => {
       dest = value;
       destRow.querySelectorAll('.quick-add-dest-chip').forEach(c => c.classList.remove('active'));
@@ -355,8 +356,8 @@ export function openQuickAddModal(cat) {
     return chip;
   };
   destRow.append(
-    makeChip("Today's Top 5", '🎯', 'top5'),
-    makeChip('Backlog', '🗂️', 'backlog')
+    makeChip("Today's Top 5", 'target', 'top5'),
+    makeChip('Backlog', 'archive', 'backlog')
   );
 
   // Repeatable toggle
@@ -453,7 +454,7 @@ export function closeModal() {
 export function openNewCategoryModal(onSelect) {
   closeModal();
 
-  const DEFAULT_EMOJI = '🌟';
+  const DEFAULT_EMOJI = '🌟'; // emoji-ok: until the area icons branch (NEXT.md)
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay cat-modal-overlay';
@@ -982,7 +983,8 @@ export function openLogDoneModal() {
   header.className = 'quick-add-header';
   const badge = document.createElement('div');
   badge.className = 'quick-add-cat-badge';
-  badge.textContent = '✅';
+  badge.innerHTML = icon('check-circle-bold', 22);
+  badge.style.color = 'var(--accent)';
   badge.style.background = 'rgba(var(--accent-rgb),0.15)';
   badge.style.border = '1.5px solid rgba(var(--accent-rgb),0.35)';
   const titleBlock = document.createElement('div');

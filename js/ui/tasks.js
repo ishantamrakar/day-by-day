@@ -294,7 +294,7 @@ function createDistractionElement(dist, index) {
 
   const dragHandle = document.createElement('span');
   dragHandle.className = 'task-drag-handle';
-  dragHandle.textContent = '☰';
+  dragHandle.innerHTML = icon('dots-six-vertical', 14);
 
   const number = document.createElement('span');
   number.className = 'task-number';

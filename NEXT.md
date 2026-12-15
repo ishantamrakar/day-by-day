@@ -75,14 +75,14 @@
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
 3. **0.13.0 on develop, not released:** #67 (breathing glow + switch, centred pill, taller phone dock).
-4. **`feature/icon-sprite` (uncommitted, 2026-12-15):** every icon from `icons.svg` (31 Phosphor symbols, v2.1.1)
-   via `icon(name, size)` in `js/ui/icons.js` or `<use>` in index.html; dock icons now Phosphor bold; the + sheet
-   shows icons instead of emoji (new `--tile-blue-ink`, `--tile-lilac-ink`). Guards: `npm run check:icons` (also in
-   CI's static checks), test-dock § Icons: drawn from the sprite. Settings pages merged as #68.
-5. **No emojis (maintainer, 2026-12-15), next branches:** (a) the UI's own emojis → Phosphor (card chips, focus
-   mode's moods and tools, journal marks, badges, day-transition), plus check:icons failing on any emoji;
-   (b) life areas get a Phosphor icon instead of an emoji (data + migration + icon picker); (c) the growth plants
-   redesigned to look professional (mock-ups first). Phosphor's MIT notice is at the top of icons.svg.
+4. **`feature/no-emoji-ui` (uncommitted, 2026-12-15):** branch (a) below: the UI's own emojis are Phosphor icons
+   (card badges in their card's ink, drag handles, focus-mode moods / tools / boxes / Ultra badge, journal marks,
+   day-transition, quick-add chips, the Done badge). check:icons now also fails on any emoji outside comments;
+   the life-area and growth emoji left carry `emoji-ok:` until their branches. Sprite: 55 icons. #69 merged.
+5. **No emojis (maintainer, 2026-12-15), next branches:** (a) the UI's own emojis: this branch; (b) life areas
+   get a Phosphor icon instead of an emoji, in the area's colour (agreed: a picker of ~40 curated icons; existing
+   emoji map to the nearest icon; data + migration + backups + history); (c) the growth stages as Phosphor plant
+   icons in the area's colour (agreed: plant → potted plant → flower → tree → evergreen; screenshots first). Phosphor's MIT notice is at the top of icons.svg.
 6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67, #68 and this.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

@@ -72,21 +72,21 @@ export const FOCUS_WISDOM = [
 ];
 
 const ENTRY_STATES = [
-  { emoji: '😶', label: 'Hard to start',     prompt: 'What\'s making it hard to begin? Is it the task itself, or something else on your mind?' },
-  { emoji: '💭', label: 'Mind is scattered',  prompt: 'What\'s pulling your attention? Sometimes naming it is enough to set it aside.' },
-  { emoji: '😰', label: 'Feels too big',      prompt: 'What feels overwhelming about this? What would the smallest possible first step look like?' },
-  { emoji: '📱', label: 'Tempted to scroll',  prompt: 'What are you avoiding by reaching for distraction? What feels uncomfortable about diving in?' },
-  { emoji: '😴', label: 'Low energy',         prompt: 'Is this tiredness physical, mental, or emotional? What does your body actually need right now?' },
-  { emoji: '✨', label: 'Actually ready',      prompt: null },
-  { emoji: '✏️', label: 'Something else…',    prompt: 'Describe what\'s going on for you right now.', custom: true },
+  { icon: 'hourglass-medium', label: 'Hard to start',     prompt: 'What\'s making it hard to begin? Is it the task itself, or something else on your mind?' },
+  { icon: 'brain', label: 'Mind is scattered',  prompt: 'What\'s pulling your attention? Sometimes naming it is enough to set it aside.' },
+  { icon: 'mountains', label: 'Feels too big',      prompt: 'What feels overwhelming about this? What would the smallest possible first step look like?' },
+  { icon: 'device-mobile', label: 'Tempted to scroll',  prompt: 'What are you avoiding by reaching for distraction? What feels uncomfortable about diving in?' },
+  { icon: 'battery-low', label: 'Low energy',         prompt: 'Is this tiredness physical, mental, or emotional? What does your body actually need right now?' },
+  { icon: 'sparkle', label: 'Actually ready',      prompt: null },
+  { icon: 'pencil-simple', label: 'Something else…',    prompt: 'Describe what\'s going on for you right now.', custom: true },
 ];
 
 const EXIT_STATES = [
-  { emoji: '🎯', label: 'Got into flow',               prompt: 'What helped you get there? Capture it so you can recreate it.' },
-  { emoji: '🌊', label: 'Some resistance, made progress', prompt: 'What created the friction? What kept you going despite it?' },
-  { emoji: '🧱', label: 'Kept hitting walls',           prompt: 'What wall did you keep running into? Is it a blocker you can remove, or something to work around?' },
-  { emoji: '🌀', label: 'Got distracted',               prompt: 'What pulled you away? No judgment — just notice it. What would you do differently next time?' },
-  { emoji: '✏️', label: 'Something else…',              prompt: 'What was the experience like? Write whatever comes up.', custom: true },
+  { icon: 'target', label: 'Got into flow',               prompt: 'What helped you get there? Capture it so you can recreate it.' },
+  { icon: 'waves', label: 'Some resistance, made progress', prompt: 'What created the friction? What kept you going despite it?' },
+  { icon: 'wall', label: 'Kept hitting walls',           prompt: 'What wall did you keep running into? Is it a blocker you can remove, or something to work around?' },
+  { icon: 'spiral', label: 'Got distracted',               prompt: 'What pulled you away? No judgment — just notice it. What would you do differently next time?' },
+  { icon: 'pencil-simple', label: 'Something else…',              prompt: 'What was the experience like? Write whatever comes up.', custom: true },
 ];
 
 const LESSON_SUGGESTIONS = {
@@ -117,7 +117,7 @@ export function openFocusModal(goal, index) {
 
   const cat = ctx.getCategoryById(goal.category || 'general');
   const catColor = cat ? cat.color : DEFAULT_AREA_COLOR;
-  const catEmoji = cat ? cat.emoji : '⚡';
+  const catEmoji = cat ? cat.emoji : '⚡'; // emoji-ok: until the area icons branch (NEXT.md)
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay focus-modal-overlay';
@@ -398,19 +398,19 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
   function makeTagGrid(states, onSelect) {
     const grid = document.createElement('div');
     grid.className = 'focus-entry-tags';
-    states.forEach(({ emoji, label, custom }) => {
+    states.forEach(({ icon: iconName, label, custom }) => {
       const btn = document.createElement('button');
       btn.className = 'focus-entry-tag';
       btn.dataset.label = label;
       if (custom) {
-        btn.innerHTML = `<span class="focus-tag-emoji">${emoji}</span><span class="focus-tag-label">${label}</span>`;
+        btn.innerHTML = `<span class="focus-tag-icon">${icon(iconName, 24)}</span><span class="focus-tag-label">${label}</span>`;
         btn.addEventListener('click', () => {
           grid.querySelectorAll('.focus-entry-tag').forEach(b => b.classList.remove('selected'));
           btn.classList.add('selected');
           onSelect(label, true);
         });
       } else {
-        btn.innerHTML = `<span class="focus-tag-emoji">${emoji}</span><span class="focus-tag-label">${label}</span>`;
+        btn.innerHTML = `<span class="focus-tag-icon">${icon(iconName, 24)}</span><span class="focus-tag-label">${label}</span>`;
         btn.addEventListener('click', () => {
           grid.querySelectorAll('.focus-entry-tag').forEach(b => b.classList.remove('selected'));
           btn.classList.add('selected');
@@ -711,7 +711,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
       overlay.style.setProperty('--focus-cat-color-rgb', hexToRgb(ULTRA_FOCUS_COLOR));
       const badge = document.createElement('span');
       badge.className = 'focus-ultra-badge';
-      badge.textContent = '🔥 Ultra focus';
+      badge.innerHTML = `${icon('fire-fill', 12)}<span>Ultra focus</span>`;
       clockEl.insertAdjacentElement('afterend', badge);
       persistSnapshot();
     }
@@ -887,7 +887,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     wisdomCard.className = 'focus-tool-card focus-wisdom-card';
     const wisdomIcon = document.createElement('span');
     wisdomIcon.className = 'focus-tool-icon';
-    wisdomIcon.textContent = '💡';
+    wisdomIcon.innerHTML = icon('lightbulb', 16);
     const wisdomText = document.createElement('p');
     wisdomText.className = 'focus-tool-text';
     wisdomText.textContent = FOCUS_WISDOM[Math.floor(Math.random() * FOCUS_WISDOM.length)];
@@ -900,7 +900,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     breatheCard.className = 'focus-tool-card focus-tool-card--tile focus-breathe-card';
     const breatheIcon = document.createElement('span');
     breatheIcon.className = 'focus-tool-icon';
-    breatheIcon.textContent = '🌬️';
+    breatheIcon.innerHTML = icon('wind', 16);
     const breatheTitle = document.createElement('p');
     breatheTitle.className = 'focus-tool-label';
     breatheTitle.textContent = 'Box breathing';
@@ -938,7 +938,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     groundCard.className = 'focus-tool-card focus-tool-card--tile';
     const groundIcon = document.createElement('span');
     groundIcon.className = 'focus-tool-icon';
-    groundIcon.textContent = '🌿';
+    groundIcon.innerHTML = icon('leaf', 16);
     const groundTitle = document.createElement('p');
     groundTitle.className = 'focus-tool-label';
     groundTitle.textContent = 'Grounding';
@@ -959,7 +959,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     parkCard.className = 'focus-tool-card focus-park-card';
     const parkIcon = document.createElement('span');
     parkIcon.className = 'focus-tool-icon';
-    parkIcon.textContent = '📝';
+    parkIcon.innerHTML = icon('note-pencil', 16);
     const parkTitle = document.createElement('p');
     parkTitle.className = 'focus-tool-label';
     parkTitle.textContent = 'Remembered something?';
@@ -992,7 +992,7 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     shareCard.className = 'focus-tool-card focus-share-card';
     const shareIcon = document.createElement('span');
     shareIcon.className = 'focus-tool-icon';
-    shareIcon.textContent = '🔗';
+    shareIcon.innerHTML = icon('link', 16);
     const shareTitle = document.createElement('p');
     shareTitle.className = 'focus-tool-label';
     shareTitle.textContent = 'Working on more than one thing?';
@@ -1033,12 +1033,12 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
     const noteCount = n => `${n} note${n === 1 ? '' : 's'}`;
     const boxes = setUpFocusBoxes(screen, grid, [
       {
-        col: leftCol, icon: '📝', title: 'This session',
+        col: leftCol, icon: 'note-pencil', title: 'This session',
         summary: () => [sessionIntention ? `“${sessionIntention}”` : '', sessionNotes.length ? noteCount(sessionNotes.length) : '']
           .filter(Boolean).join(' · ') || 'Your notes will gather here',
       },
       {
-        col: rightCol, icon: '🧘', title: 'Focus tools',
+        col: rightCol, icon: 'flower-lotus', title: 'Focus tools',
         summary: () => 'Breathing, grounding, park a thought',
       },
     ], {
@@ -1433,7 +1433,7 @@ export function checkForCrashedFocusSession() {
 
   const catObj = ctx.getCategoryById(snap.category || 'general');
   const catColor = (catObj && catObj.color) || DEFAULT_AREA_COLOR;
-  const catEmoji = (catObj && catObj.emoji) || '⚡';
+  const catEmoji = (catObj && catObj.emoji) || '⚡'; // emoji-ok: until the area icons branch (NEXT.md)
   const goalIdx = ctx.state.goals.findIndex(g => g.name === snap.goalName);
   // Goal may have been completed/deleted since — a stub still lets the
   // session be logged (exit save guards state.goals[index] itself).

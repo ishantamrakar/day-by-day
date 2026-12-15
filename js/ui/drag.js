@@ -15,6 +15,7 @@
 
 import { formatHours } from '../core/format.js';
 import { goalToBacklogItem, backlogItemToGoal } from '../core/backlog.js';
+import { areaIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(ctx) { _ctx = ctx; }
@@ -308,7 +309,7 @@ function onTaskDragMove(e) {
         'white-space:nowrap',
         'will-change:transform',
       ].join(';');
-      ghost.innerHTML = `<span style="font-size:var(--fs-body);flex-shrink:0">${cat.emoji}</span><span style="overflow:hidden;text-overflow:ellipsis">${goalData.name}</span>`;
+      ghost.innerHTML = `${areaIcon(cat, 16)}<span style="overflow:hidden;text-overflow:ellipsis">${goalData.name}</span>`;
       document.body.appendChild(ghost);
       const gw = ghost.offsetWidth || 200;
       const gh = ghost.offsetHeight || 44;
@@ -541,7 +542,7 @@ export function setupSidebarBacklogDrag(dragEl, backlogItem) {
     const cat = ctx.getCategoryById(backlogItem.category || 'general');
     const ghost = document.createElement('div');
     ghost.className = 'sidebar-drag-ghost';
-    ghost.innerHTML = `<span class="sidebar-drag-ghost-emoji">${cat.emoji}</span><span class="sidebar-drag-ghost-name">${backlogItem.name}</span>`;
+    ghost.innerHTML = `${areaIcon(cat, 16)}<span class="sidebar-drag-ghost-name">${backlogItem.name}</span>`;
     document.body.appendChild(ghost);
 
     // Placeholder slot state — only active while inside the goals card
@@ -672,7 +673,7 @@ export function setupBacklogItemDrag(dragEl, item, index) {
     const cat = ctx.getCategoryById(item.category || 'general');
     const ghost = document.createElement('div');
     ghost.className = 'sidebar-drag-ghost';
-    ghost.innerHTML = `<span class="sidebar-drag-ghost-emoji">${cat.emoji}</span><span class="sidebar-drag-ghost-name">${item.name}</span>`;
+    ghost.innerHTML = `${areaIcon(cat, 16)}<span class="sidebar-drag-ghost-name">${item.name}</span>`;
     document.body.appendChild(ghost);
 
     let placeholder = null;

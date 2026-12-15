@@ -13,6 +13,7 @@ import { monthRecord, monthStart, addMonths, weekStart, recordedDays, shadeLevel
 import { formatHours } from '../../core/format.js';
 import { buildBestHours } from './best-hours.js';
 import { icon } from '../icons.js';
+import { areaLabel } from '../area-icon.js';
 
 let ctx = null;
 let selected = null; // the first day of the month shown, or null for this month
@@ -182,7 +183,7 @@ function buildAreas(mo) {
     li.dataset.category = a.category;
     li.style.setProperty('--cat-color', cat.color);
     const head = el('div', 'history-week-area-head');
-    head.append(el('span', 'history-week-area-name', `${cat.emoji || ''} ${cat.name}`.trim()), el('span', 'history-week-area-hours', hm(a.hours)));
+    head.append(areaLabel(cat, cat.name, 14, 'history-week-area-name'), el('span', 'history-week-area-hours', hm(a.hours)));
     const bar = el('span', 'history-week-area-bar');
     const fill = el('span', 'history-week-area-fill');
     fill.style.width = `${(a.hours / top) * 100}%`;

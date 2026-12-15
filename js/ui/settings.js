@@ -11,6 +11,7 @@
 // (describeBackup), and only then confirm. Never collapse that into one click.
 
 import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -383,7 +384,7 @@ export function openEditFocusModal() {
     btn.className = 'day-modal-cat-btn' + (selectedCats.has(cat.id) ? ' selected' : '');
     btn.dataset.catId = cat.id;
     const allTimeHours = cat.totalHours || 0;
-    btn.innerHTML = `<span class="dmc-emoji">${cat.emoji}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
+    btn.innerHTML = `<span class="dmc-emoji">${areaIcon(cat, 18)}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
     btn.addEventListener('click', () => {
       if (selectedCats.has(cat.id)) {
         selectedCats.delete(cat.id);

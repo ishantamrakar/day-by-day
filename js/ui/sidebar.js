@@ -20,6 +20,7 @@ import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
 import { initSidebarSwipe } from './swipe.js';
 import { icon } from './icons.js';
+import { areaIcon, areaLabel } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -330,7 +331,7 @@ export function renderSidebar() {
     if (ctx.sidebarCatDots) {
       const emojiBtn = document.createElement('button');
       emojiBtn.className = 'sidebar-emoji-btn';
-      emojiBtn.textContent = cat.emoji || '●';
+      emojiBtn.innerHTML = areaIcon(cat, 20);
       emojiBtn.title = cat.name;
       emojiBtn.style.setProperty('--cat-color', cat.color);
       emojiBtn.addEventListener('click', () => ctx.openQuickAddModal(cat));
@@ -370,7 +371,7 @@ export function renderSidebar() {
 
     const emojiEl = document.createElement('span');
     emojiEl.className = 'sidebar-cat-emoji';
-    emojiEl.textContent = cat.emoji || '●';
+    emojiEl.innerHTML = areaIcon(cat, 18);
 
     const nameEl = document.createElement('span');
     nameEl.className = 'sidebar-cat-name';
@@ -718,7 +719,7 @@ export function renderSidebar() {
         row.classList.remove('sidebar-archived-row--confirm');
         const label = document.createElement('span');
         label.className = 'sidebar-archived-label';
-        label.textContent = `${cat.emoji || '●'} ${cat.name}`;
+        label.append(areaLabel(cat, cat.name, 14));
         const hours = document.createElement('span');
         hours.className = 'sidebar-archived-hours';
         hours.textContent = (cat.totalHours || 0) > 0 ? `${(cat.totalHours).toFixed(0)}h` : '';

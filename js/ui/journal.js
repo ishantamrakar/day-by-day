@@ -11,6 +11,7 @@
 import { formatHours } from '../core/format.js';
 import { sessionsNewestFirst, sessionDetailBlocks, sessionReturns } from '../core/journal.js';
 import { icon } from './icons.js';
+import { areaLabel } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -77,13 +78,13 @@ function createFocusSessionEntry(session, index) {
 
   const pillName = document.createElement('span');
   pillName.className = 'focus-session-name';
-  // Resolve the category emoji LIVE from the id so renaming/recoloring a
+  // Resolve the area's icon LIVE from the id so renaming/recoloring a
   // category reflects in past journal entries. goalName stays a snapshot since
   // the goal itself may be renamed or deleted (this is an audit-log row).
   const sessCat = ctx.getCategoryById(session.category || 'general');
   const sharedCount = session.shares && session.shares.length > 1 ? session.shares.length - 1 : 0;
-  pillName.textContent = (sessCat.emoji || session.catEmoji || '⚡') + ' ' + session.goalName + // emoji-ok: until the area icons branch (NEXT.md)
-    (sharedCount ? ` + ${sharedCount} task${sharedCount === 1 ? '' : 's'}` : '');
+  pillName.append(areaLabel(sessCat, session.goalName +
+    (sharedCount ? ` + ${sharedCount} task${sharedCount === 1 ? '' : 's'}` : ''), 14));
 
   pillLeft.append(badge, pillName);
 

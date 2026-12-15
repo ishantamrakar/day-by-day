@@ -16,7 +16,8 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const JS_DATA_FILES = new Set(['js/core/palette.js', 'js/core/state.js', 'js/core/blob-colors.js']);
+// area-icons.js: each picker icon's suggested area colour (2026-12-15).
+const JS_DATA_FILES = new Set(['js/core/palette.js', 'js/core/state.js', 'js/core/blob-colors.js', 'js/core/area-icons.js']);
 // A colour literal: hex or a numeric rgb()/hsl(); in CSS also a common named colour.
 const FUNCS = /#[0-9a-fA-F]{3,8}(?![-\w])|\b(?:rgba?|hsla?)\(\s*[\d.]/g;
 const LITERAL = /#[0-9a-fA-F]{3,8}(?![-\w])|\b(?:rgba?|hsla?)\(\s*[\d.]|(?<![-\w#.])(?:white|black|red|green|blue|gr[ae]y|orange|yellow|purple|pink)(?![-\w])/g;

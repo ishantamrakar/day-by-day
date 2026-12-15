@@ -30,6 +30,7 @@ import { dayRecord } from '../core/history.js';
 import { goodSpells } from '../core/insights.js';
 import { showNoteToast } from './undo-toast.js';
 import { icon } from './icons.js';
+import { areaIcon, areaLabel } from './area-icon.js';
 
 let _ctx = null;
 const shortTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -117,7 +118,6 @@ export function openFocusModal(goal, index) {
 
   const cat = ctx.getCategoryById(goal.category || 'general');
   const catColor = cat ? cat.color : DEFAULT_AREA_COLOR;
-  const catEmoji = cat ? cat.emoji : '⚡'; // emoji-ok: until the area icons branch (NEXT.md)
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay focus-modal-overlay';
@@ -134,7 +134,7 @@ export function openFocusModal(goal, index) {
   const catTag = document.createElement('span');
   catTag.className = 'focus-modal-cat-tag';
   catTag.style.setProperty('--cat-color', catColor);
-  catTag.textContent = `${catEmoji} ${cat ? cat.name : 'General'}`;
+  catTag.append(areaLabel(cat || ctx.getCategoryById('general'), cat ? cat.name : 'General', 14));
 
   const closeBtn = document.createElement('button');
   closeBtn.className = 'focus-modal-close';
@@ -235,7 +235,7 @@ export function openFocusModal(goal, index) {
     commitPendingTime();
     overlay.remove();
     activeFocusOverlay = null;
-    openFullFocusMode(goal, index, catColor, catEmoji, cat);
+    openFullFocusMode(goal, index, catColor, cat);
   });
 
   addBtn = document.createElement('button');
@@ -276,7 +276,7 @@ export function openFocusModal(goal, index) {
 // `resume` (optional): a crash-recovery snapshot from FOCUS_SNAPSHOT_KEY —
 // { snap, toExit }. Restores session state and boots straight to the
 // ambient screen (or the exit screen when toExit is set).
-export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) {
+export function openFullFocusMode(goal, index, catColor, cat, resume) {
   if (activeFocusOverlay) activeFocusOverlay.remove();
 
   const overlay = document.createElement('div');
@@ -622,7 +622,8 @@ export function openFullFocusMode(goal, index, catColor, catEmoji, cat, resume) 
 
     const catEl = document.createElement('div');
     catEl.className = 'focus-ambient-cat';
-    catEl.textContent = catEmoji;
+    // The area's icon, large, above the task (an emoji until 2026-12-15).
+    catEl.innerHTML = areaIcon(cat || ctx.getCategoryById('general'), 40);
 
     const nameEl = document.createElement('h1');
     nameEl.className = 'focus-ambient-name';
@@ -1433,7 +1434,6 @@ export function checkForCrashedFocusSession() {
 
   const catObj = ctx.getCategoryById(snap.category || 'general');
   const catColor = (catObj && catObj.color) || DEFAULT_AREA_COLOR;
-  const catEmoji = (catObj && catObj.emoji) || '⚡'; // emoji-ok: until the area icons branch (NEXT.md)
   const goalIdx = ctx.state.goals.findIndex(g => g.name === snap.goalName);
   // Goal may have been completed/deleted since — a stub still lets the
   // session be logged (exit save guards state.goals[index] itself).
@@ -1471,7 +1471,7 @@ export function checkForCrashedFocusSession() {
   const resumeBtn = makeBtn('Resume the session', 'focus-idle-btn--primary');
   resumeBtn.addEventListener('click', () => {
     overlay.remove();
-    openFullFocusMode(goalObj, goalIdx, catColor, catEmoji, catObj, { snap });
+    openFullFocusMode(goalObj, goalIdx, catColor, catObj, { snap });
   });
 
   const wrapBtn = makeBtn(confirmed > 0
@@ -1479,7 +1479,7 @@ export function checkForCrashedFocusSession() {
     : 'Wrap it up');
   wrapBtn.addEventListener('click', () => {
     overlay.remove();
-    openFullFocusMode(goalObj, goalIdx, catColor, catEmoji, catObj, { snap, toExit: true });
+    openFullFocusMode(goalObj, goalIdx, catColor, catObj, { snap, toExit: true });
   });
 
   const discardBtn = makeBtn('Discard it', 'focus-idle-btn--quiet');

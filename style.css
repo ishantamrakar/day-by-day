@@ -664,6 +664,19 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
    the dart it replaced (maintainer, 2026-12-15). */
 #goals-section .card-chip { color: var(--danger); }
 #done-section .card-chip { color: var(--accent); }
+
+/* A life area's icon (js/ui/area-icon.js): Phosphor duotone in the area's
+   colour. Area colours are data, the same in every theme; on dark a little
+   of the text colour is mixed in, so the deep ones (Career's green) still
+   read. An icon followed by text: .area-label. */
+.area-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+  color: var(--area-color, var(--text-muted));
+}
+:root[data-theme="dark"] .area-icon { color: color-mix(in oklab, var(--area-color, var(--text-muted)) 78%, var(--text)); }
+.area-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 #distractions-section .card-chip { color: var(--danger); }
 #journal-section .card-chip { color: var(--tile-lilac-ink); }
 #backlog-section .card-chip { color: var(--tile-blue-ink); }
@@ -2421,30 +2434,41 @@ html.booting #main-content { transition: none !important; }
   border-radius: 12px;
   box-shadow: 0 4px 24px rgba(var(--shadow-rgb), 0.14), inset 0 1px 0 rgba(var(--glass-rgb), 1);
   padding: 8px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
-  width: 160px;
+  width: min(312px, calc(100vw - 16px));
 }
 
-.sidebar-emoji-pick-btn {
-  font-size: var(--fs-title);
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
+/* The area icon picker (js/ui/modals.js buildIconGrid): every icon in its
+   suggested colour; the current one sits on a soft tile with a ring. */
+.area-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 4px;
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.area-icon-pick {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition);
+  aspect-ratio: 1;
+  min-height: 36px;
   padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--transition), transform var(--transition);
+}
+.area-icon-pick:hover { background: rgba(var(--ink-rgb), 0.05); }
+.area-icon-pick:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.area-icon-pick[aria-checked="true"] {
+  background: rgba(var(--primary-rgb), 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.45);
 }
 
-.sidebar-emoji-pick-btn:hover {
-  background: rgba(var(--primary-rgb), 0.1);
-}
+
 
 .sidebar-cat-top {
   display: flex;
@@ -2872,11 +2896,6 @@ html.booting #main-content { transition: none !important; }
   max-width: 260px;
   box-shadow: 0 12px 36px rgba(var(--shadow-rgb), 0.16), 0 3px 10px rgba(var(--shadow-rgb), 0.08), inset 0 1px 0 rgba(var(--glass-rgb), 1);
 }
-.sidebar-drag-ghost-emoji {
-  font-size: var(--fs-title);
-  flex-shrink: 0;
-  line-height: 1;
-}
 .sidebar-drag-ghost-name {
   font-size: var(--fs-small);
   font-weight: 600;
@@ -3219,34 +3238,8 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* Big emoji display */
-.cat-modal-emoji-display {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  font-size: 2.4rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(var(--glass-rgb), 0.8);
-  border: 2px solid rgba(var(--primary-rgb), 0.15);
-  box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.08), inset 0 1px 0 rgba(var(--glass-rgb), 1);
-  cursor: pointer;
-  transition: all var(--transition);
-  font-family: var(--font);
-}
 
-.cat-modal-emoji-display:hover {
-  border-color: rgba(var(--primary-rgb), 0.35);
-  box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.1), inset 0 1px 0 rgba(var(--glass-rgb), 1);
-  transform: scale(1.04);
-}
 
-.cat-modal-emoji-hint {
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-  margin-top: 6px;
-}
 
 .cat-modal-input {
   width: 100%;
@@ -4168,11 +4161,6 @@ html.booting #main-content { transition: none !important; }
   white-space: nowrap;
 }
 
-.intention-row-emoji {
-  font-size: var(--fs-body);
-  line-height: 1;
-  flex-shrink: 0;
-}
 
 .intention-input {
   font-family: var(--font);

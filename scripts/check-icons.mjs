@@ -14,9 +14,10 @@
 //      256 grid;
 //   4. an emoji in index.html, app.js or js/ (maintainer, 2026-12-15: no
 //      emojis anywhere; an icon instead). Comments are exempt, and so is a
-//      line marked `emoji-ok: <reason>`: only the life areas' and growth
-//      stages' emoji carry it, until their own branches replace them
-//      (NEXT.md). Plain text marks (✓ ✦ × →) aren't emoji.
+//      line marked `emoji-ok: <reason>`: the old-emoji map in
+//      js/core/area-icons.js (it reads areas saved before 2026-12-15) and
+//      the growth stages until their branch (NEXT.md). Plain text marks
+//      (✓ ✦ × →) aren't emoji.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +62,11 @@ for (const file of files) {
     for (const m of text.matchAll(/\b(?:icon|iconMarkup)\(([^()]*?),\s*\d+/g)) {
       for (const q of m[1].matchAll(/'([\w-]+)'/g)) use(q[1], `${file}:${lineOf(text, m.index)}`);
     }
-    for (const m of text.matchAll(/\bicon:\s*'([\w-]+)'/g)) use(m[1], `${file}:${lineOf(text, m.index)}`);
+    // `icon: 'name'` fields name sprite icons, except in js/core, where they
+    // name area icons (checked against AREA_ICONS below).
+    if (!file.startsWith('js/core/')) {
+      for (const m of text.matchAll(/\bicon:\s*'([\w-]+)'/g)) use(m[1], `${file}:${lineOf(text, m.index)}`);
+    }
   }
 }
 // An emoji: Unicode's pictographic set, less the text marks © ™ ®.
@@ -74,6 +79,20 @@ for (const file of files) {
     const m = code.match(EMOJI);
     if (m) bad.push(`${file}:${i + 1}  emoji "${m[0]}": use a Phosphor icon (icon() / icons.svg)`);
   });
+}
+// Area icons are named in js/core/area-icons.js and drawn by name at run
+// time (js/ui/area-icon.js): each, in AREA_ICON_WEIGHT, must be in the
+// sprite, and counts as used.
+const areaSrc = readFileSync(join(ROOT, 'js/core/area-icons.js'), 'utf8');
+const weight = (areaSrc.match(/AREA_ICON_WEIGHT = '([\w-]+)'/) || [])[1];
+const areaNames = [...areaSrc.matchAll(/\['([\w-]+)', '#[0-9a-fA-F]+'\]/g)].map((m) => m[1]);
+const fallback = (areaSrc.match(/FALLBACK_AREA_ICON = '([\w-]+)'/) || [])[1];
+if (!weight || !areaNames.length || !fallback) bad.push('js/core/area-icons.js  couldn\'t read AREA_ICONS, AREA_ICON_WEIGHT or FALLBACK_AREA_ICON');
+for (const n of [...areaNames, fallback]) use(`${n}-${weight}`, 'js/core/area-icons.js (an area icon)');
+// The default areas' icons must be ones the picker offers.
+const stateSrc = readFileSync(join(ROOT, 'js/core/state.js'), 'utf8');
+for (const m of stateSrc.matchAll(/\bicon:\s*'([\w-]+)'/g)) {
+  if (!areaNames.includes(m[1])) bad.push(`js/core/state.js:${lineOf(stateSrc, m.index)}  "${m[1]}" isn't in AREA_ICONS (js/core/area-icons.js)`);
 }
 for (const [name, n] of symbols) if (!n) bad.push(`icons.svg  "${name}" is never used: remove it`);
 

@@ -9,6 +9,7 @@
 
 import { formatHours } from '../core/format.js';
 import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
 
 // Injected app context. This module needs ~14 things from app.js; passing them
 // as parameters would mean a 14-argument call, so they arrive as one object.
@@ -125,7 +126,7 @@ export function showDayTransitionModal(prev) {
       const cat = getCategoryById(g.category || 'general');
       const row = document.createElement('div');
       row.className = 'day-modal-done-item';
-      row.innerHTML = `<span class="day-done-emoji">${cat.emoji}</span><span class="day-done-name">${g.name}</span>${g.hours > 0 ? `<span class="day-done-hours">${g.hours}h</span>` : ''}`;
+      row.innerHTML = `<span class="day-done-emoji">${areaIcon(cat, 14)}</span><span class="day-done-name">${g.name}</span>${g.hours > 0 ? `<span class="day-done-hours">${g.hours}h</span>` : ''}`;
       doneList.appendChild(row);
     });
     prevQuickDone.forEach(q => {
@@ -176,7 +177,7 @@ export function showDayTransitionModal(prev) {
     if (lagging.length > 0) {
       const insightEl = document.createElement('div');
       insightEl.className = 'day-modal-insight-row';
-      const lagNames = lagging.map(c => `${c.emoji} ${c.name}`).join(', ');
+      const lagNames = lagging.map(c => `${areaIcon(c, 14)} ${c.name}`).join(', ');
       const thriveName = thriving.length > 0 ? thriving[0].name : null;
       insightEl.innerHTML = `<strong>${lagNames}</strong> ${lagging.length === 1 ? 'is' : 'are'} lagging behind your other life areas. Consider making space for ${lagging.length === 1 ? 'it' : 'them'} today.${thriveName ? ` <em>${thriveName}</em> already has strong momentum.` : ''}`;
       insights.appendChild(insightEl);
@@ -200,7 +201,7 @@ export function showDayTransitionModal(prev) {
     btn.className = 'day-modal-cat-btn' + (selectedCats.has(cat.id) ? ' selected' : '');
     btn.dataset.catId = cat.id;
     const allTimeHours = cat.totalHours || 0;
-    btn.innerHTML = `<span class="dmc-emoji">${cat.emoji}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
+    btn.innerHTML = `<span class="dmc-emoji">${areaIcon(cat, 18)}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
     btn.addEventListener('click', () => {
       if (selectedCats.has(cat.id)) {
         selectedCats.delete(cat.id);
@@ -314,7 +315,7 @@ export function showDayTransitionModal(prev) {
       const cat = getCategoryById(task.category);
       row.innerHTML = '';
       row.appendChild(cb);
-      row.insertAdjacentHTML('beforeend', `<span class="day-repeat-emoji">${cat.emoji}</span><span class="day-repeat-name">${task.name}</span>${task.progress > 0 ? `<span class="day-repeat-prog">${task.progress}%</span>` : ''}`);
+      row.insertAdjacentHTML('beforeend', `<span class="day-repeat-emoji">${areaIcon(cat, 14)}</span><span class="day-repeat-name">${task.name}</span>${task.progress > 0 ? `<span class="day-repeat-prog">${task.progress}%</span>` : ''}`);
       repeatList.appendChild(row);
     });
     updateCapacityWarning();
@@ -348,7 +349,7 @@ export function showDayTransitionModal(prev) {
       const prog = g.progress || 0;
       const prevH = g.prevHours || 0;
       row.innerHTML =
-        `<span class="day-leftover-emoji">${cat.emoji}</span>` +
+        `<span class="day-leftover-emoji">${areaIcon(cat, 14)}</span>` +
         `<span class="day-leftover-name">${g.name}</span>` +
         (prog > 0 ? `<span class="day-leftover-prog">${prog}%</span>` : '') +
         (prevH > 0 ? `<span class="day-leftover-hours">${formatHours(prevH, '')}</span>` : '');
@@ -401,7 +402,7 @@ export function showDayTransitionModal(prev) {
       const prog = b.progress || 0;
       const hrs = b.hours || 0;
       row.innerHTML =
-        `<span class="day-leftover-emoji">${cat.emoji}</span>` +
+        `<span class="day-leftover-emoji">${areaIcon(cat, 14)}</span>` +
         `<span class="day-leftover-name"></span>` +
         (prog > 0 ? `<span class="day-leftover-prog">${prog}%</span>` : '') +
         (hrs > 0 ? `<span class="day-leftover-hours">${formatHours(hrs, '')}</span>` : '');

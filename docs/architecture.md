@@ -75,7 +75,8 @@ that section header and is headed for the named file.
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
 | Icons: the sprite and `icon(name, size)` | ✅ `icons.svg`, `js/ui/icons.js` (design-system.md § Icons) |
-| Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
+| Category colour palette | ✅ `js/core/palette.js` |
+| A life area's icon: the picker set, old emoji → icon, the resolver | ✅ `js/core/area-icons.js`; drawn by `js/ui/area-icon.js`, picked in `js/ui/modals.js` (`buildIconGrid`) |
 | A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |
 | The hours record: entries, sums, reconcile, opening balance | ✅ `js/core/ledger.js`; the door (`logHours` and helpers) in `app.js` § Hours; the build check `scripts/check-hours.mjs` |
@@ -255,7 +256,7 @@ day-rollover detection in `loadState()`.
 
 **Categories** (`daybyday_categories`):
 ```js
-[{ id, name, emoji, color, totalHours, vision?, seenStage? }]
+[{ id, name, icon, emoji?, color, totalHours, vision?, seenStage? }]   // icon: data-model.md § Categories
 ```
 - 5 defaults: fitness, career, relationships, chores, general
 - `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.

@@ -12,6 +12,7 @@ import { newestFirst, collapsedCounts, makeQuickDone } from '../core/done-today.
 import { pulseBlobEvent } from './blobs.js';
 import { makeInlineHoursEditor } from './time-ring.js';
 import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -128,11 +129,11 @@ function createDoneGoalItem(goal, index, isLatest) {
   row.className = 'done-item done-item-goal' + (isLatest ? ' done-item-entering' : '');
   if (isLatest) requestAnimationFrame(() => row.classList.remove('done-item-entering'));
 
-  // Category emoji badge — static, no edit from done list
+  // The area's icon — static, no edit from the done list
   const cat = ctx.getCategoryById(goal.category || 'general');
   const catBadge = document.createElement('span');
   catBadge.className = 'done-item-cat-badge';
-  catBadge.textContent = cat.emoji || '●';
+  catBadge.innerHTML = areaIcon(cat, 14);
   catBadge.title = cat.name;
   catBadge.style.setProperty('--badge-color', cat.color);
 

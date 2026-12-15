@@ -42,6 +42,7 @@ const SUITES = [
   'scripts/test-shared-time.mjs',    //   8s
   'scripts/test-rollover.mjs',       //   5s
   'scripts/test-growth.mjs',         //   5s
+  'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
 ];
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));

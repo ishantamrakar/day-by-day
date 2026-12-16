@@ -4,6 +4,31 @@ The developer record of each release. What users read is in `js/core/releases.js
 new"); how to cut a release is in [docs/dev-workflow.md](docs/dev-workflow.md) § Releasing. Versions follow
 major.minor.patch: minor for features, patch for fixes only. Earlier history: `git log`.
 
+## 0.13.0 — 2026-12-15
+
+One set of icons and no emoji anywhere, Settings as a window with pages, a calmer good-spell glow, and phone fixes.
+
+### Added
+- Settings is a window with pages (#68): General, Appearance, Data & backup, About, as grouped cards; on phones a
+  list that opens each page, with a back link. Escape closes it.
+- Life-area icons (#71): each area wears one of 48 Phosphor icons, duotone, in its own colour, picked in the New
+  area window or the inline edit (`js/core/area-icons.js`, `js/ui/area-icon.js`, `buildIconGrid`). Old areas get
+  the icon their emoji maps to at load, before the defaults merge; the `emoji` field stays for older versions
+  (data-model.md § Categories). New suite test-area-icons.mjs.
+
+### Changed
+- The good-spell glow breathes, sits centred, and can be turned off in Settings → Appearance; the phone dock is
+  taller with a softer + (#67).
+- Every icon comes from one Phosphor sprite, `icons.svg`, with Phosphor's MIT notice at its top (#69); the app's
+  own emoji became icons (#70). `npm run check:icons` guards the sprite and fails on any emoji in the code.
+- Growth stages are Phosphor plants in the area's colour (#72): seed, seedling, potted, budding, blooming, tree,
+  evergreen (labels changed with them).
+
+### Fixed
+- With Top 5 full, the task window says the task goes to the backlog and the + sheet shows the backlog card (#73).
+- Phones: the page is pinned behind the open areas drawer (`scroll-lock.js` now has 'modal' and 'drawer'
+  holders), and a swipe starting on the bottom bar no longer opens it (#73).
+
 ## 0.12.1 — 2026-12-15
 
 ### Fixed

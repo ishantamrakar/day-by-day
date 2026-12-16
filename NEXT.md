@@ -74,17 +74,13 @@
    the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
-3. **0.13.0 on develop, not released:** #67 (breathing glow), #68 (Settings pages), #69 (icon sprite), #70 (UI emoji
-   → Phosphor icons), area icons (life areas wear a Phosphor icon in their colour; old emoji mapped on load, kept in
-   the data; data-model.md § Categories).
-4. **No emojis anywhere: done** (maintainer, 2026-12-15): area icons and growth plants merged (#72 the last).
-   The only `emoji-ok:` lines left are area-icons.js's old-emoji map, which reads old data.
-5. **`fix/small-fixes-2` (uncommitted, 2026-12-15):** with Top 5 full, + → Task (and Enter in the Top 5 row) opens
-   a window titled "Top 5 is full: add to Backlog" and shows the backlog card, not Top 5 (test-dock). A swipe
-   starting on the phone's bottom bar no longer opens the drawer, and the page is pinned behind the open drawer
-   (scroll-lock.js now has holders: 'modal', 'drawer'; test-touch). Two other loose ends turned out
-   already fixed: Settings' Escape (#68, test-appearance) and undo restoring `_carryover` (test-day-logic).
-6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67–#72 and this.
+3. **Releasing 0.13.0 (2026-12-15):** #67–#73 (glow, Settings pages, icon sprite, no emoji anywhere, area icons,
+   growth plants, small fixes 2). After the deploy: check on the iPhone that the page holds still behind the open
+   areas drawer (Chromium tests can't reproduce WebKit's scrolling there).
+4. **Next user-visible work starts a 0.14.0 entry** (and bumps package.json / package-lock.json).
+5. **Loose end:** `npm run release:draft` counts from the newest tag *reachable from develop*, but release tags sit
+   on main's merge commits, so it reported "since v0.11.0" for 0.13.0. Make it use the newest `v*` tag by version.
+6. **No emojis anywhere: done** (maintainer, 2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

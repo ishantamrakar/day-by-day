@@ -38,7 +38,7 @@ that section header and is headed for the named file.
 | The first-run tour's content: welcome copy, each step's target, text and advance check | `js/ui/tour-steps.js`; started at the end of boot in `app.js` |
 | No pinch/double-tap zoom on phones | `js/ui/no-zoom.js` + viewport meta in `index.html` + style.css § PHONE & TOUCH |
 | Release notes, the app version, who sees which notes | `js/core/releases.js` (`RELEASES`, `APP_VERSION`, `unseenReleases`); the card and the Settings list in `js/ui/whats-new.js`; wired at the end of boot in `app.js`. Release steps: docs/dev-workflow.md § Releasing |
-| Replay the tour: the `?tour` flag, the Settings button | `isReplay`/`REPLAY_PARAM` in `js/core/onboarding.js`; `replayTour` wired in `app.js` (Settings.configure); button in `js/ui/settings.js` § About |
+| Replay the tour: the `?tour` flag, the Settings button | `isReplay`/`REPLAY_PARAM` in `js/core/onboarding.js`; `replayTour` wired in `app.js` (Settings.configure); button in `js/ui/settings.js` § General |
 | The tour's storage sandbox | `js/platform/storage.js` (`startSandbox`, `isSandboxed`, `realStorageSet`) |
 | Undo: the stack, `undoLast()`, Cmd+Z | `app.js` § Undo (`undoStack.push` is hooked to show the touch toast) |
 | Undo toast on touch screens | ✅ `js/ui/undo-toast.js` |
@@ -74,7 +74,9 @@ that section header and is headed for the named file.
 | Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
-| Category colour palette, emoji→colour | ✅ `js/core/palette.js` |
+| Icons: the sprite and `icon(name, size)` | ✅ `icons.svg`, `js/ui/icons.js` (design-system.md § Icons) |
+| Category colour palette | ✅ `js/core/palette.js` |
+| A life area's icon: the picker set, old emoji → icon, the resolver | ✅ `js/core/area-icons.js`; drawn by `js/ui/area-icon.js`, picked in `js/ui/modals.js` (`buildIconGrid`) |
 | A colour in the UI (any theme colour) | `style.css` `:root` tokens: [design-system.md](design-system.md) § Colour tokens; `npm run check:colors` |
 | Overnight session retirement, snapshot read/write | ✅ `js/core/sessions.js` |
 | The hours record: entries, sums, reconcile, opening balance | ✅ `js/core/ledger.js`; the door (`logHours` and helpers) in `app.js` § Hours; the build check `scripts/check-hours.mjs` |
@@ -215,6 +217,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
 | `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
+| `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "In a good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
 | `daybyday_theme` | `'light'` / `'dark'` (Settings → Appearance → Theme, 2026-12-12). Absent = follow the device. `THEME_KEY` in `js/core/keys.js`; read twice: by index.html's head script before first paint (no light flash), then by app.js before the tab lock and the FIRST RUN sandbox (`js/ui/theme.js` keeps `<html data-theme>` in step, live with the device while on System). Rule: `js/core/theme.js` |
 | `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
 | `daybyday_hints_seen` | JSON array of the one-off tips already shown, e.g. `["focus-session"]` (2026-12-10; `HINT_IDS` in `js/core/onboarding.js`, shown by `js/ui/hints.js`). Written when a tip appears, not when it's dismissed, so a reload can't repeat it. Absent = none shown |
@@ -253,7 +256,7 @@ day-rollover detection in `loadState()`.
 
 **Categories** (`daybyday_categories`):
 ```js
-[{ id, name, emoji, color, totalHours, vision?, seenStage? }]
+[{ id, name, icon, emoji?, color, totalHours, vision?, seenStage? }]   // icon: data-model.md § Categories
 ```
 - 5 defaults: fitness, career, relationships, chores, general
 - `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.

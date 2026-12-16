@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-15*
 
 ## Where things stand
 
@@ -70,25 +70,25 @@
 
 ## Next up (agreed plan)
 
-1. **0.12.0 released 2026-12-15** (#63, #64, tag v0.12.0). Its Pages deploy failed on a flaky test-touch check and
-   was rerun: the code was fine.
-2. **`fix/focus-close-pinned` (0.12.1, uncommitted):** the flaky check was real: on a phone each focus-mode screen
-   slid in with a transform, which carried the fixed close button with it; screens now only fade there. The test
-   waits for the next screen's text box (it measured in the 280ms gap) and checks screens never slide.
-3. **Phone check after the deploy:** the dock, the glow, the drawer on reload.
-4. **Icon sprite** (roadmap.md § Backlog): the caret SVGs are copied in day.js, week.js and month.js.
-5. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
+1. **0.12.0 and 0.12.1 live (2026-12-15):** #64 and #66 to main, deployed together (0.12.0's own deploy failed on
+   the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
+   commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
+2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
+3. **Releasing 0.13.0 (2026-12-15):** #67–#73 (glow, Settings pages, icon sprite, no emoji anywhere, area icons,
+   growth plants, small fixes 2). After the deploy: check on the iPhone that the page holds still behind the open
+   areas drawer (Chromium tests can't reproduce WebKit's scrolling there).
+4. **Next user-visible work starts a 0.14.0 entry** (and bumps package.json / package-lock.json).
+5. **Loose end:** `npm run release:draft` counts from the newest tag *reachable from develop*, but release tags sit
+   on main's merge commits, so it reported "since v0.11.0" for 0.13.0. Make it use the newest `v*` tag by version.
+6. **No emojis anywhere: done** (maintainer, 2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.
+7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
-- Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
 - Phone screenshot scripts live in `test-results/` (gitignored).
 - Hours record open questions: should deleting a backlog item take its hours off its area (today it doesn't: the work
   was done)? The sidebar's "today" bar leaves out distraction hours. The live-midnight retire path has no test.
-- Dock: choosing Task when Top 5 is full scrolls to Top 5 though it lands in the backlog. A swipe starting on the
-  bottom bar can open the drawer.
-- Settings has no Escape-to-close (its × works). Other modals close on Escape; worth matching (docs/design-system.md § Modals).
 - Dark mode step 2 (design the dark palette, mock-ups first) waits until after the weekly view and 0.10.0.
 - Lesson from test-touch: in emulated-phone tests, use `p.tap()` only where the tap itself is under test; it scrolls
   the target into view first. Open things by direct click when the check is about something else.

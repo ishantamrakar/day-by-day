@@ -19,6 +19,9 @@ import { getGrowthStage, GROWTH_STAGES } from '../core/growth.js';
 import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
 import { initSidebarSwipe } from './swipe.js';
+import { lockPageScroll, unlockPageScroll } from './scroll-lock.js';
+import { icon } from './icons.js';
+import { areaIcon, areaLabel, plantIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -76,6 +79,9 @@ export function setSidebarOpen(open, { persist = true } = {}) {
   ctx.lifeSidebar.classList.toggle('collapsed', sidebarCollapsed);
   document.getElementById('main-content').classList.toggle('sidebar-open', open);
   if (ctx.sidebarScrim) ctx.sidebarScrim.hidden = !(open && isMobileLayout());
+  // Phones: the open drawer covers the page, so the page holds still behind
+  // it, like behind a modal (js/ui/scroll-lock.js).
+  if (open && isMobileLayout()) lockPageScroll('drawer'); else unlockPageScroll('drawer');
   if (ctx.dockAreasBtn) ctx.dockAreasBtn.setAttribute('aria-expanded', String(open));
   if (persist) ctx.storageSet(SIDEBAR_KEY, open ? 'open' : 'collapsed');
   // Opening is what surfaces a pending growth toast; closing must clear it.
@@ -133,6 +139,7 @@ export function initSidebar() {
     wasMobile = mobile;
     if (mobile && !sidebarCollapsed) setSidebarOpen(false, { persist: false });
     if (!mobile && ctx.sidebarScrim) ctx.sidebarScrim.hidden = true;
+    if (!mobile) unlockPageScroll('drawer'); // the drawer is a sidebar again
   });
 
   ctx.addCategoryBtn.addEventListener('click', () => ctx.openNewCategoryModal(null));
@@ -223,7 +230,7 @@ export function renderSidebar() {
     const first = milestones[0];
     const art = document.createElement('span');
     art.className = 'sidebar-growth-toast-art';
-    art.textContent = first.stage.art;
+    art.innerHTML = plantIcon(first.cat, first.stage, 16);
     const text = document.createElement('div');
     text.className = 'sidebar-growth-toast-text';
     if (milestones.length === 1) {
@@ -329,7 +336,7 @@ export function renderSidebar() {
     if (ctx.sidebarCatDots) {
       const emojiBtn = document.createElement('button');
       emojiBtn.className = 'sidebar-emoji-btn';
-      emojiBtn.textContent = cat.emoji || '●';
+      emojiBtn.innerHTML = areaIcon(cat, 20);
       emojiBtn.title = cat.name;
       emojiBtn.style.setProperty('--cat-color', cat.color);
       emojiBtn.addEventListener('click', () => ctx.openQuickAddModal(cat));
@@ -369,19 +376,19 @@ export function renderSidebar() {
 
     const emojiEl = document.createElement('span');
     emojiEl.className = 'sidebar-cat-emoji';
-    emojiEl.textContent = cat.emoji || '●';
+    emojiEl.innerHTML = areaIcon(cat, 18);
 
     const nameEl = document.createElement('span');
     nameEl.className = 'sidebar-cat-name';
     nameEl.textContent = cat.name;
 
-    // Growth marker: the plant, plus a ×N count once past the last art stage
+    // Growth marker: the plant, plus a ×N count once past the last stage
     // so long-running areas keep visibly climbing.
     const stage = getGrowthStage(cat.totalHours);
     const growthEl = document.createElement('div');
     growthEl.className = 'sidebar-cat-growth'
       + (stage.daysDone === 0 ? ' sidebar-cat-growth-empty' : '');
-    growthEl.textContent = stage.art;
+    growthEl.innerHTML = plantIcon(cat, stage, 20);
     if (justGrew.has(cat.id)) growthEl.classList.add('sidebar-cat-growth-new');
     growthEl.title = stage.daysDone === 0
       ? `${formatHours(cat.totalHours || 0, '0m')} invested — 24h grows a seedling`
@@ -420,7 +427,7 @@ export function renderSidebar() {
     const editBtn = document.createElement('button');
     editBtn.className = 'sidebar-cat-edit-btn';
     editBtn.title = 'Edit';
-    editBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/></svg>';
+    editBtn.innerHTML = icon('pencil-simple', 11);
     editBtn.addEventListener('click', e => {
       e.stopPropagation();
       ctx.openCatInlineEdit(cat, card, top, editBtn);
@@ -565,7 +572,7 @@ export function renderSidebar() {
           if (draggable) {
             const handle = document.createElement('span');
             handle.className = 'sidebar-backlog-drag-handle';
-            handle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 256 256" fill="currentColor"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,0a12,12,0,1,1-12-12A12,12,0,0,1,164,60ZM104,128a12,12,0,1,1-12-12A12,12,0,0,1,104,128Zm60,0a12,12,0,1,1-12-12A12,12,0,0,1,164,128ZM104,196a12,12,0,1,1-12-12A12,12,0,0,1,104,196Zm60,0a12,12,0,1,1-12-12A12,12,0,0,1,164,196Z"/></svg>';
+            handle.innerHTML = icon('dots-six-vertical', 10);
             const nameSpan = document.createElement('span');
             nameSpan.className = 'sidebar-backlog-item-name';
             nameSpan.textContent = item.name;
@@ -578,7 +585,7 @@ export function renderSidebar() {
             const topFull = ctx.getActiveGoals().length >= ctx.MAX_GOALS;
             const upBtn = document.createElement('button');
             upBtn.className = 'sidebar-detail-promote';
-            upBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,106.34l-96-96a8,8,0,0,0-11.32,0l-96,96a8,8,0,0,0,11.32,11.32L120,29.31V216a8,8,0,0,0,16,0V29.31l82.34,88.35a8,8,0,0,0,11.32-11.32Z"/></svg>';
+            upBtn.innerHTML = icon('arrow-up', 10);
             upBtn.disabled = topFull;
             upBtn.title = topFull
               ? `Top 5 is full (${ctx.MAX_GOALS} tasks) — finish or demote one first`
@@ -634,7 +641,7 @@ export function renderSidebar() {
       if (cat.id !== 'general') {
         const archiveBtn = document.createElement('button');
         archiveBtn.className = 'sidebar-archive-btn';
-        archiveBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v96a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm-16,152H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z"/></svg> Archive this area';
+        archiveBtn.innerHTML = icon('archive', 11) + ' Archive this area';
         archiveBtn.title = 'Hide from daily view — hours and history are kept';
         archiveBtn.addEventListener('click', e => {
           e.stopPropagation();
@@ -665,7 +672,7 @@ export function renderSidebar() {
   const editFocusBtn = document.createElement('button');
   editFocusBtn.className = 'sidebar-focus-edit-btn';
   editFocusBtn.title = "Change today's focus areas";
-  editFocusBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/></svg>';
+  editFocusBtn.innerHTML = icon('pencil-simple', 12);
   editFocusBtn.addEventListener('click', ctx.openEditFocusModal);
   focusHeader.append(focusHeaderText, editFocusBtn);
   ctx.sidebarCategoriesEl.appendChild(focusHeader);
@@ -701,7 +708,7 @@ export function renderSidebar() {
   if (archivedCats.length > 0) {
     const archHeader = document.createElement('button');
     archHeader.className = 'sidebar-section-header sidebar-section-header--muted sidebar-archived-toggle';
-    archHeader.innerHTML = `<span>Archived (${archivedCats.length})</span><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 256 256" fill="currentColor" style="transform: rotate(${archivedSectionOpen ? 180 : 0}deg)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>`;
+    archHeader.innerHTML = `<span>Archived (${archivedCats.length})</span>${icon('caret-down', 10, `style="transform: rotate(${archivedSectionOpen ? 180 : 0}deg)"`)}`;
     archHeader.addEventListener('click', () => {
       archivedSectionOpen = !archivedSectionOpen;
       renderSidebar();
@@ -717,7 +724,7 @@ export function renderSidebar() {
         row.classList.remove('sidebar-archived-row--confirm');
         const label = document.createElement('span');
         label.className = 'sidebar-archived-label';
-        label.textContent = `${cat.emoji || '●'} ${cat.name}`;
+        label.append(areaLabel(cat, cat.name, 14));
         const hours = document.createElement('span');
         hours.className = 'sidebar-archived-hours';
         hours.textContent = (cat.totalHours || 0) > 0 ? `${(cat.totalHours).toFixed(0)}h` : '';
@@ -729,7 +736,7 @@ export function renderSidebar() {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'sidebar-archived-delete-btn';
         deleteBtn.title = 'Delete forever';
-        deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/></svg>';
+        deleteBtn.innerHTML = icon('trash', 12);
         deleteBtn.addEventListener('click', renderConfirm);
         row.append(label, hours, restoreBtn, deleteBtn);
       }

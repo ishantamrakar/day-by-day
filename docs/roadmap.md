@@ -68,11 +68,6 @@ the maintainer made on the ambiguous ones are marked **Decision**.
 - **Dark mode** (maintainer, 2026-12-09). Steps 1–4 DONE (2026-12-10 tokens; 2026-12-12 palette A2 from mock-ups,
   Settings → Appearance → Theme, a screenshot sweep of every screen): features.md § Dark mode. Left, if wanted: a
   user's own palette (it only needs to set the five palette channels; the derived colours follow).
-- **Icon sprite** (maintainer, 2026-12-10). The ~56 inline SVG icons are pasted per use across 12 files, and the
-  dock's are hand-drawn rather than Phosphor (docs/design-system.md § Icons). Move every icon into one `icons.svg`
-  of named Phosphor `<symbol>`s, used as `<svg><use href="icons.svg#sun"/></svg>` (an `icon(name)` helper in
-  `js/ui/icons.js` for JS-built ones), plus a check that every icon comes from the sprite. Swap the + sheet's emoji
-  for Phosphor icons in the same change. A refactor branch, before/after screenshots.
 
 
 **Near-term**

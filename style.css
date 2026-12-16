@@ -67,6 +67,8 @@
   --success: #52B788;               /* the done bar */
   --tile-blue: #EEF2FF;             /* icon tiles */
   --tile-lilac: #F0E6FF;
+  --tile-blue-ink: #4A63D9;         /* an icon on those tiles */
+  --tile-lilac-ink: #7E57C2;
   --note-danger-text: #8B2020;      /* text on a pale warning note */
   --note-warm-text: #7A4A00;
   --distraction-rgb: 217, 96, 96;   /* the "to avoid" button */
@@ -123,10 +125,18 @@
   --sidebar-panel-w: calc(var(--sidebar-w) - var(--sidebar-rail-w));
   /* The phone dock bar's height above the home indicator (style.css § Dock);
      the page's bottom padding is worked out from it. */
-  --dock-bar-h: 80px; /* the native tab bar's (Android's is 80dp; iOS's with labels about as tall), 2026-12-14 */
-  /* The phone dock's +: a rounded square, not a circle (maintainer, 2026-12-14). */
-  --dock-add-size: 52px;
-  --dock-add-radius: 16px;
+  /* The phone dock (style.css § Dock): its row of buttons, then room under it
+     for the iPhone's swipe-up bar and rounded corners (maintainer,
+     2026-12-15: the buttons sat in the gesture area). The foot is the real
+     safe area where the browser gives one, never less than the minimum. */
+  --dock-bar-h: 72px;
+  --dock-bar-foot: max(22px, env(safe-area-inset-bottom, 0px));
+  --dock-bar-total: calc(var(--dock-bar-h) + var(--dock-bar-foot));
+  /* The phone dock's +: a softly rounded square (maintainer: a circle was too
+     round, 2026-12-14; then a 52px square too small and too sharp,
+     2026-12-15). */
+  --dock-add-size: 60px;
+  --dock-add-radius: 22px;
   /* The good-spell glow (§ good spell), light: more colour, a coloured core. */
   --spell-wash-top: 55%;
   --spell-wash-mid: 24%;
@@ -192,6 +202,8 @@
   --ring-distraction-light: color-mix(in srgb, var(--ring-distraction) 16%, var(--bg));
   --tile-blue: color-mix(in srgb, #6E8BFF 18%, var(--bg));
   --tile-lilac: color-mix(in srgb, #B48CFF 18%, var(--bg));
+  --tile-blue-ink: #8EA4FF;
+  --tile-lilac-ink: #C3A3FF;
 
   /* Roles */
   --bg-rgb: 17, 21, 19;
@@ -488,11 +500,21 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Header === */
+/* Title | good-spell status | clock: the middle column keeps the status
+   centred however wide the title and the clock are (2026-12-15). */
 #header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
+  column-gap: 24px;
   padding: 20px 0 28px;
+}
+.header-left { grid-column: 1; }
+.header-right { grid-column: 3; justify-self: end; }
+#header > .spell-status { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 0; white-space: nowrap; }
+/* Too narrow to fit between them: under the title, as it used to be. */
+@container main-content (max-width: 900px) {
+  #header > .spell-status { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 10px; }
 }
 
 .header-left {
@@ -637,7 +659,29 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Floating chip — sits centered on top card border === */
+/* The card's icon (Phosphor, 2026-12-15; emoji before), in the card's
+   colour: the same inks as the + sheet's tiles. Top 5's target is red, like
+   the dart it replaced (maintainer, 2026-12-15). */
+#goals-section .card-chip { color: var(--danger); }
+#done-section .card-chip { color: var(--accent); }
+
+/* A life area's icon (js/ui/area-icon.js): Phosphor duotone in the area's
+   colour. Area colours are data, the same in every theme; on dark a little
+   of the text colour is mixed in, so the deep ones (Career's green) still
+   read. An icon followed by text: .area-label. */
+.area-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+  color: var(--area-color, var(--text-muted));
+}
+:root[data-theme="dark"] .area-icon { color: color-mix(in oklab, var(--area-color, var(--text-muted)) 78%, var(--text)); }
+.area-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#distractions-section .card-chip { color: var(--danger); }
+#journal-section .card-chip { color: var(--tile-lilac-ink); }
+#backlog-section .card-chip { color: var(--tile-blue-ink); }
 .card-chip {
+  color: var(--primary);
   position: absolute;
   top: -22px;
   left: 50%;
@@ -1382,6 +1426,7 @@ footer {
 }
 
 /* === Card Drag & Drop (pointer-events based) === */
+.card-drag-handle > .icon { display: block; }
 .card-drag-handle {
   position: absolute;
   top: 10px;
@@ -2389,30 +2434,41 @@ html.booting #main-content { transition: none !important; }
   border-radius: 12px;
   box-shadow: 0 4px 24px rgba(var(--shadow-rgb), 0.14), inset 0 1px 0 rgba(var(--glass-rgb), 1);
   padding: 8px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
-  width: 160px;
+  width: min(312px, calc(100vw - 16px));
 }
 
-.sidebar-emoji-pick-btn {
-  font-size: var(--fs-title);
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
+/* The area icon picker (js/ui/modals.js buildIconGrid): every icon in its
+   suggested colour; the current one sits on a soft tile with a ring. */
+.area-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 4px;
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.area-icon-pick {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition);
+  aspect-ratio: 1;
+  min-height: 36px;
   padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--transition), transform var(--transition);
+}
+.area-icon-pick:hover { background: rgba(var(--ink-rgb), 0.05); }
+.area-icon-pick:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.area-icon-pick[aria-checked="true"] {
+  background: rgba(var(--primary-rgb), 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.45);
 }
 
-.sidebar-emoji-pick-btn:hover {
-  background: rgba(var(--primary-rgb), 0.1);
-}
+
 
 .sidebar-cat-top {
   display: flex;
@@ -2593,13 +2649,10 @@ html.booting #main-content { transition: none !important; }
   transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
 }
 
-/* Nothing earned yet: the bare-soil dot recedes rather than reading as a
-   zero score. */
-.sidebar-cat-growth-empty {
-  color: var(--text-muted);
-  opacity: 0.35;
-  font-size: var(--fs-label);
-}
+/* Nothing earned yet: the seed recedes rather than reading as a zero
+   score. */
+.sidebar-cat-growth-empty { opacity: 0.55; }
+.sidebar-cat-growth-empty .area-icon { color: var(--text-muted); }
 
 .sidebar-cat-growth-mult {
   font-size: var(--fs-label);
@@ -2839,11 +2892,6 @@ html.booting #main-content { transition: none !important; }
   min-width: 160px;
   max-width: 260px;
   box-shadow: 0 12px 36px rgba(var(--shadow-rgb), 0.16), 0 3px 10px rgba(var(--shadow-rgb), 0.08), inset 0 1px 0 rgba(var(--glass-rgb), 1);
-}
-.sidebar-drag-ghost-emoji {
-  font-size: var(--fs-title);
-  flex-shrink: 0;
-  line-height: 1;
 }
 .sidebar-drag-ghost-name {
   font-size: var(--fs-small);
@@ -3187,34 +3235,8 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* Big emoji display */
-.cat-modal-emoji-display {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  font-size: 2.4rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(var(--glass-rgb), 0.8);
-  border: 2px solid rgba(var(--primary-rgb), 0.15);
-  box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.08), inset 0 1px 0 rgba(var(--glass-rgb), 1);
-  cursor: pointer;
-  transition: all var(--transition);
-  font-family: var(--font);
-}
 
-.cat-modal-emoji-display:hover {
-  border-color: rgba(var(--primary-rgb), 0.35);
-  box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.1), inset 0 1px 0 rgba(var(--glass-rgb), 1);
-  transform: scale(1.04);
-}
 
-.cat-modal-emoji-hint {
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-  margin-top: 6px;
-}
 
 .cat-modal-input {
   width: 100%;
@@ -3565,8 +3587,9 @@ html.booting #main-content { transition: none !important; }
     right: 0;
     bottom: 0;
     z-index: 98;
-    height: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px));
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    height: var(--dock-bar-total);
+    /* Sides clear of the screen's rounded corners. */
+    padding: 8px 14px var(--dock-bar-foot);
     /* Solid, not glass: through a translucent bar the card text below read as
        a faint second line under the labels (2026-12-10). */
     background: var(--surface-solid);
@@ -3578,7 +3601,7 @@ html.booting #main-content { transition: none !important; }
     position: relative;
     flex: 1;
     min-width: 44px;
-    height: calc(var(--dock-bar-h) - 16px);
+    height: calc(var(--dock-bar-h) - 8px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3635,7 +3658,7 @@ html.booting #main-content { transition: none !important; }
     justify-content: center;
     width: var(--dock-add-size);
     height: var(--dock-add-size);
-    margin-top: -18px; /* the bar's 8px top padding + 10px above its edge */
+    margin-top: -20px; /* the bar's 8px top padding + 12px above its edge */
     border-radius: var(--dock-add-radius);
     color: var(--on-color);
     background:
@@ -3660,7 +3683,7 @@ html.booting #main-content { transition: none !important; }
   /* The last card ends above the bar, never under it. */
   #main-content,
   #main-content.sidebar-open {
-    padding-bottom: calc(var(--dock-bar-h) + env(safe-area-inset-bottom, 0px) + 20px);
+    padding-bottom: calc(var(--dock-bar-total) + 20px);
   }
 
   /* Stacked columns: the gap between them matches the gap between cards,
@@ -3675,6 +3698,7 @@ html.booting #main-content { transition: none !important; }
   }
 
   #header {
+    display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
@@ -3893,6 +3917,8 @@ html.booting #main-content { transition: none !important; }
 .day-modal-done-quick { opacity: 0.75; }
 
 .day-done-emoji { font-size: var(--fs-small); flex-shrink: 0; }
+.day-done-icon { display: flex; flex-shrink: 0; color: var(--text-muted); }
+.day-modal-warning > .icon { vertical-align: -3px; margin-right: 4px; color: var(--secondary-deep); }
 .day-done-name { flex: 1; }
 .day-done-hours {
   font-size: var(--fs-label);
@@ -4132,11 +4158,6 @@ html.booting #main-content { transition: none !important; }
   white-space: nowrap;
 }
 
-.intention-row-emoji {
-  font-size: var(--fs-body);
-  line-height: 1;
-  flex-shrink: 0;
-}
 
 .intention-input {
   font-family: var(--font);
@@ -5479,9 +5500,9 @@ html.booting #main-content { transition: none !important; }
   transform: translateY(-2px);
 }
 
-.focus-tag-emoji {
-  font-size: 1.5rem;
-  line-height: 1;
+.focus-tag-icon {
+  display: flex;
+  color: rgba(var(--on-night-rgb), 0.85);
 }
 
 .focus-tag-label {
@@ -5709,13 +5730,13 @@ html.booting #main-content { transition: none !important; }
 /* Each tool's icon sits beside its title, and the quote's beside the quote,
    never on a line of its own: the column must fit 640px with any of the
    seven quotes (test-backlog.mjs checks it). */
-.focus-tool-label > .focus-tool-icon { font-size: var(--fs-body); margin-right: 6px; vertical-align: -1px; }
+.focus-tool-label > .focus-tool-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; }
 .focus-wisdom-card { flex-direction: row; align-items: flex-start; gap: 10px; }
-.focus-wisdom-card > .focus-tool-icon { font-size: var(--fs-body); line-height: 1.55; }
+.focus-wisdom-card > .focus-tool-icon { display: flex; padding-top: 3px; }
 
 .focus-tool-icon {
-  font-size: var(--fs-title);
-  line-height: 1;
+  display: inline-flex;
+  color: rgba(var(--on-night-rgb), 0.75);
 }
 
 .focus-tool-label {
@@ -6117,8 +6138,209 @@ html.booting #main-content { transition: none !important; }
    SETTINGS MODAL — reuses cat-modal shell; sections stack
    ============================================================ */
 
+/* ── Settings (js/ui/settings.js; maintainer, 2026-12-15) ──
+   A window of its own: a panel of pages on the left, the open page on the
+   right, its settings in grouped cards (option A of the mock-ups, like
+   iPhone and Mac Settings). On a phone: the panel is a list filling the
+   screen, and a page opens over it with a "‹ Settings" back link. */
 .settings-modal {
-  max-width: 420px;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  width: min(880px, calc(100vw - 48px));
+  height: min(620px, calc(100vh - 60px));
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(var(--glass-rgb), 0.97);
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  box-shadow: 0 24px 80px rgba(var(--shadow-rgb), 0.22), 0 8px 32px rgba(var(--shadow-rgb), 0.1);
+  animation: modalPop 0.22s cubic-bezier(0.34,1.56,0.64,1) both;
+  color: var(--text);
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 22px 12px 16px;
+  background: rgba(var(--ink-rgb), 0.03);
+  border-right: 1px solid rgba(var(--ink-rgb), 0.06);
+  overflow-y: auto;
+}
+.settings-nav-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 16px; }
+.settings-nav-head .settings-close { display: none; } /* the page's close, on a computer */
+.settings-title { font-size: var(--fs-title); font-weight: 700; color: var(--text); }
+.settings-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--transition), color var(--transition);
+}
+.settings-nav-btn:hover { background: rgba(var(--ink-rgb), 0.04); }
+.settings-nav-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.settings-nav-btn[aria-current="page"] { background: rgba(var(--primary-rgb), 0.12); color: var(--primary); font-weight: 600; }
+.settings-nav-icon { display: flex; color: var(--text-muted); }
+.settings-nav-btn[aria-current="page"] .settings-nav-icon { color: var(--primary); }
+.settings-nav-label { flex: 1; }
+.settings-nav-caret { display: none; color: var(--text-muted); opacity: 0.6; }
+.settings-nav-foot { margin-top: auto; padding: 12px 12px 0; font-size: var(--fs-label); color: var(--text-muted); line-height: 1.5; }
+
+.settings-body { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: 26px 34px 34px; }
+.settings-page-head { position: absolute; top: 16px; right: 16px; display: flex; }
+.settings-back { display: none; }
+.settings-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(var(--ink-rgb), 0.05);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.settings-close:hover { background: rgba(var(--ink-rgb), 0.1); color: var(--text); }
+.settings-page-title { font-size: 1.35rem; font-weight: 700; color: var(--text); padding-right: 40px; }
+.settings-page-intro { margin: 4px 0 6px; font-size: var(--fs-small); color: var(--text-muted); line-height: 1.5; }
+.settings-page-note { margin: 16px 4px 0; font-size: var(--fs-small); color: var(--text-muted); line-height: 1.5; font-style: italic; }
+.settings-group-label {
+  margin: 20px 4px 8px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.settings-card {
+  margin-top: 16px;
+  border-radius: 16px;
+  background: var(--surface-solid);
+  border: 1px solid rgba(var(--ink-rgb), 0.06);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.settings-group-label + .settings-card { margin-top: 0; }
+.settings-card > .settings-card-row,
+.settings-card > .settings-toggle-row { padding: 14px 18px; }
+.settings-card > * + .settings-card-row,
+.settings-card > * + .settings-toggle-row { border-top: 1px solid rgba(var(--ink-rgb), 0.06); }
+.settings-card > .settings-confirm { margin: 0 18px 16px; }
+.settings-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.settings-row-controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+/* In a card, a setting's name reads as its title; the hint stays quiet. */
+.settings-card .settings-toggle-text { font-size: var(--fs-body); font-weight: 600; }
+.settings-card .settings-toggle-text .settings-hint { font-weight: 400; margin-top: 1px; }
+.settings-row-controls:empty { display: none; }
+.settings-value { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.settings-body > .settings-page > .settings-status { margin: 10px 4px 0; }
+
+@media (max-width: 800px) {
+  .settings-overlay { align-items: stretch; justify-content: stretch; }
+  .settings-modal {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background: var(--bg);
+    animation: settings-in 0.22s ease both;
+    position: relative;
+  }
+  /* The list: the whole screen, its rows in one card. */
+  .settings-nav {
+    position: absolute;
+    inset: 0;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+    border: none;
+  }
+  .settings-nav-head { padding: 6px 4px 14px; }
+  .settings-nav-head .settings-close { display: flex; }
+  .settings-title { font-size: 1.6rem; }
+  .settings-nav-list {
+    gap: 0;
+    border-radius: 16px;
+    background: var(--surface-solid);
+    border: 1px solid rgba(var(--ink-rgb), 0.06);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .settings-nav-btn { padding: 14px 16px; border-radius: 0; min-height: 52px; }
+  .settings-nav-btn + .settings-nav-btn { border-top: 1px solid rgba(var(--ink-rgb), 0.06); }
+  .settings-nav-btn[aria-current="page"] { background: none; color: var(--text); font-weight: 500; }
+  .settings-nav-icon,
+  .settings-nav-btn[aria-current="page"] .settings-nav-icon {
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(var(--primary-rgb), 0.12);
+    color: var(--primary);
+  }
+  .settings-nav-caret { display: flex; }
+  .settings-nav-foot { margin-top: 14px; padding: 0 4px; }
+  /* A page: over the list, with a back link. */
+  .settings-body {
+    position: absolute;
+    inset: 0;
+    padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+  }
+  .settings-modal.at-list .settings-body { display: none; }
+  .settings-modal:not(.at-list) .settings-nav { display: none; }
+  .settings-page-head { position: static; justify-content: space-between; align-items: center; height: 44px; margin-bottom: 6px; }
+  .settings-back {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: -6px;
+    padding: 8px 6px;
+    border: none;
+    background: none;
+    color: var(--primary);
+    font-family: var(--font);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .settings-close { width: 36px; height: 36px; }
+  /* Rows with buttons or the theme switch: the controls go under their
+     words, full width; a phone is too narrow for both side by side.
+     (.settings-card scoped: the base .settings-theme-row comes later.) */
+  .settings-card .settings-theme-row,
+  .settings-card .settings-card-row:has(.btn) { flex-direction: column; align-items: stretch; gap: 12px; }
+  .settings-card .settings-row-controls { flex-shrink: 1; }
+  .settings-card .settings-row-controls > * { flex: 1; }
+  .settings-theme-row .settings-segment { display: flex; }
+  .settings-theme-row .settings-segment-btn { flex: 1; padding: 8px 12px; }
+  .settings-card .settings-row .btn { flex: 1; }
+}
+@keyframes settings-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-modal { animation: none; }
 }
 
 .settings-hint {
@@ -6147,7 +6369,6 @@ html.booting #main-content { transition: none !important; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
 }
 .settings-segment {
   display: inline-flex;
@@ -6362,6 +6583,9 @@ html.booting #main-content { transition: none !important; }
    stretch. Accent vars are swapped to gold in JS; the badge sits
    under the ambient clock. */
 .focus-ultra-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: center;
   padding: 5px 14px;
   border-radius: 20px;
@@ -6376,13 +6600,16 @@ html.booting #main-content { transition: none !important; }
 
 /* Journal pill marker for ultra sessions */
 .focus-session-ultra {
-  font-size: var(--fs-small);
+  display: inline-flex;
   margin-left: 2px;
+  color: var(--secondary-deep);
 }
 
 /* Estimate marker on a session closed automatically overnight. Quiet by
    design — it qualifies the hours, it isn't a warning about them. */
 .focus-session-estimate {
+  display: inline-flex;
+  vertical-align: -2px;
   font-size: var(--fs-small);
   font-weight: 700;
   margin-left: 3px;
@@ -6564,8 +6791,9 @@ html.booting #main-content { transition: none !important; }
 }
 
 .focus-session-badge {
-  font-size: var(--fs-small);
+  display: inline-flex;
   flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .focus-session-name {
@@ -6742,7 +6970,8 @@ html.booting #main-content { transition: none !important; }
   .tagline { display: none; }
   #header { padding: 0; gap: 0; }
   #header:has(.spell-status.active) { padding: 4px 0 14px; }
-  .spell-status { margin-top: 0; }
+  /* Centred at the top, the only thing in the header. */
+  #header > .spell-status { align-self: center; margin-top: 0; }
 
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
@@ -7011,9 +7240,9 @@ html.booting #main-content { transition: none !important; }
   .focus-box-head:active { background: rgba(var(--on-night-rgb), 0.1); }
 
   .focus-box-icon {
-    font-size: 1.5rem;
-    line-height: 1;
+    display: flex;
     flex-shrink: 0;
+    color: rgba(var(--on-night-rgb), 0.85);
   }
   .focus-box-text {
     display: flex;
@@ -7267,7 +7496,7 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
-   Sits above the page and the dock bar (z 98; its `bottom` must stay above `--dock-bar-h`), below every modal.
+   Sits above the page and, on phones, the dock bar (z 98; its `bottom` clears `--dock-bar-total`, below), below every modal.
    Calm: dark pill, short label, one Undo, fades by itself. */
 .undo-toast.note-toast { padding: 10px 18px; } /* no button to balance */
 .undo-toast {
@@ -7290,6 +7519,10 @@ html.booting #main-content { transition: none !important; }
   font-weight: 600;
   white-space: nowrap;
   animation: undo-toast-in 0.25s ease both;
+}
+/* Phones: above the dock bar, whatever its height. */
+@media (max-width: 800px) {
+  .undo-toast { bottom: calc(var(--dock-bar-total) + 12px); }
 }
 
 .undo-toast-btn {
@@ -8136,9 +8369,11 @@ html:not([data-view="history"]) #history-view { display: none; }
     color-mix(in srgb, var(--spell-neon) var(--spell-wash-mid), transparent) 30%,
     color-mix(in srgb, var(--spell-neon) var(--spell-wash-low), transparent) 65%,
     transparent 100%);
-  animation: spell-breathe 5s ease-in-out infinite alternate;
+  animation: spell-breathe var(--spell-breath) ease-in-out infinite alternate;
 }
-/* The line itself: a hot core and three layers of glow. */
+/* The line itself: a hot core and three layers of glow. It breathes with
+   the light below it, glowing in and fading out, never steadily lit
+   (maintainer, 2026-12-15). */
 .spell-glow::after {
   content: '';
   position: absolute;
@@ -8151,6 +8386,7 @@ html:not([data-view="history"]) #history-view { display: none; }
     0 0 6px 1px var(--spell-neon),
     0 0 18px 4px color-mix(in srgb, var(--spell-neon) 85%, transparent),
     0 0 48px 10px color-mix(in srgb, var(--spell-neon) 50%, transparent);
+  animation: spell-pulse var(--spell-breath) ease-in-out infinite alternate;
 }
 .spell-glow.active { opacity: 1; }
 .spell-status {
@@ -8183,13 +8419,21 @@ html:not([data-view="history"]) #history-view { display: none; }
   .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
   .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
 }
+/* One breath: low to full and back, line and light together. */
+.spell-glow { --spell-breath: 3.5s; }
 @keyframes spell-breathe {
-  from { opacity: 0.45; transform: scaleY(0.8); }
+  from { opacity: 0.1; transform: scaleY(0.7); }
   to { opacity: 1; transform: scaleY(1); }
 }
+@keyframes spell-pulse {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+/* Settings → Appearance → Good-spell glow off (app.js setSpellGlow). */
+html.no-spell-glow .spell-glow { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .spell-glow, .spell-status { transition: none; }
-  .spell-glow::before { animation: none; }
+  .spell-glow::before, .spell-glow::after { animation: none; }
 }
 /* A counted day's mark: a small dot, after the date in the Month calendar
    and under the day's letter on the This Week card. */
@@ -8523,14 +8767,14 @@ html:not([data-view="history"]) #history-view { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-title);
   background: var(--primary-light);
+  color: var(--primary);
 }
-.add-sheet-item--done .add-sheet-icon { background: var(--accent-light); }
-.add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); }
-.add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); }
-.add-sheet-item--win .add-sheet-icon { background: var(--secondary-light); }
-.add-sheet-item--lesson .add-sheet-icon { background: var(--tile-lilac); }
+.add-sheet-item--done .add-sheet-icon { background: var(--accent-light); color: var(--accent); }
+.add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); color: var(--danger); }
+.add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); color: var(--tile-blue-ink); }
+.add-sheet-item--win .add-sheet-icon { background: var(--secondary-light); color: var(--secondary-deep); }
+.add-sheet-item--lesson .add-sheet-icon { background: var(--tile-lilac); color: var(--tile-lilac-ink); }
 
 .add-sheet-label {
   font-size: var(--fs-body);

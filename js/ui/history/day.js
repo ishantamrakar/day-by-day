@@ -11,6 +11,8 @@ import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from 
 import { formatHours } from '../../core/format.js';
 import { goodSpells } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
+import { icon } from '../icons.js';
+import { areaLabel } from '../area-icon.js';
 
 // Height of one hour on the timeline. A 15-minute session is then 14px, still
 // a visible block; shorter ones get MIN_BLOCK_PX.
@@ -24,8 +26,8 @@ let ctx = null;
 let selected = null; // YYYY-MM-DD, or null for the open day
 
 // Phosphor CaretLeft / CaretRight (regular).
-const CARET_LEFT = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></svg>';
-const CARET_RIGHT = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>';
+const CARET_LEFT = icon('caret-left', 18);
+const CARET_RIGHT = icon('caret-right', 18);
 
 export function configureDay(c) { ctx = c; }
 
@@ -113,8 +115,10 @@ function buildReview(rec, sessions) {
     const card = el('div', 'history-review-item');
     card.dataset.session = s.key;
     card.style.setProperty('--cat-color', cat.color);
-    card.appendChild(el('p', 'history-review-text',
-      `${cat.emoji || ''} ${ses.goalName || 'A session'} was left running and closed automatically, with ${formatHours(s.minutes / 60, '0m')} counted. Does that look right?`.trim()));
+    const text = el('p', 'history-review-text');
+    text.append(areaLabel(cat, ses.goalName || 'A session', 14),
+      ` was left running and closed automatically, with ${formatHours(s.minutes / 60, '0m')} counted. Does that look right?`);
+    card.appendChild(text);
     const actions = el('div', 'history-review-actions');
     const keep = el('button', 'btn btn-ghost history-review-keep', 'Looks right');
     keep.type = 'button';
@@ -193,7 +197,7 @@ function buildSummary(rec) {
       const li = el('li', 'history-day-area');
       li.dataset.category = a.category;
       li.style.setProperty('--cat-color', cat.color);
-      li.append(el('span', 'history-day-area-name', `${cat.emoji || ''} ${cat.name}`.trim()),
+      li.append(areaLabel(cat, cat.name, 14, 'history-day-area-name'),
         el('span', 'history-day-area-hours', formatHours(a.hours, '0m')));
       chips.appendChild(li);
     });
@@ -297,7 +301,7 @@ function sessionBlock(s, fromHour) {
   if (height < TWO_LINE_PX) block.classList.add('compact');
 
   const shared = ses.shares && ses.shares.length > 1 ? ` + ${ses.shares.length - 1} more` : '';
-  block.appendChild(el('span', 'history-session-name', `${cat.emoji || ''} ${ses.goalName || 'Focus'}${shared}`.trim()));
+  block.appendChild(areaLabel(cat, `${ses.goalName || 'Focus'}${shared}`, 13, 'history-session-name'));
   const mins = s.minutes;
   let meta = `${clock(s.start)}–${clock(s.end)}${s.crossesMidnight ? ' +1' : ''} · ${formatHours(mins / 60, '0m')}`;
   if (!ses.unattended && ses.focusPct != null) meta += ` · ${ses.focusPct}% focused`;
@@ -327,7 +331,7 @@ function itemRow(x) {
   const cat = ctx.getCategoryById(x.category);
   const li = el('li', 'history-day-item');
   li.style.setProperty('--cat-color', cat.color);
-  li.append(el('span', 'history-day-item-name', `${cat.emoji || ''} ${x.name}`.trim()),
+  li.append(areaLabel(cat, x.name, 14, 'history-day-item-name'),
     el('span', 'history-day-item-hours', x.hours > 0 ? formatHours(x.hours, '') : ''));
   return li;
 }

@@ -178,7 +178,7 @@ maintainer, not a new raw size.
 - **Typography:** Plus Jakarta Sans → system-ui fallback. Sizes come from the type scale (above), never raw values.
 - **Radii:** 16px cards · 12px buttons/inner · 8px small · 20px pills
 - **Shadows:** always 2–3 layers + `inset 0 1px 0` highlight. Never a single flat shadow.
-- **Icons:** Phosphor inline SVGs. No emojis in UI chrome. Drag handles use `DotsSixVertical`.
+- **Icons:** Phosphor, every one from the sprite `icons.svg` (§ Icons). **No emojis anywhere** (maintainer, 2026-12-15), life areas and growth stages included; the ones left are being replaced (NEXT.md). Drag handles use `DotsSixVertical`.
 - **No Apple SDK** — glass is pure CSS (`backdrop-filter` + gradient sheen). No external libs.
 - **Colours:** from a token (§ Colour tokens), never a raw value. A new colour is a new role in `:root` first.
 
@@ -201,7 +201,7 @@ stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § dens
 - **Where:** a swipe-open may start anywhere in the **left 40%** of the screen. Not edge-only: iPhone Safari takes a swipe from the very left edge for "back" and a page can't stop it, so an edge swipe would fight the browser. A swipe-close starts anywhere on the open drawer or the scrim.
 - **Direction is decided after 10px.** If it's vertical (|dy| > |dx|), or the wrong way, the whole gesture is ignored, so page and drawer scrolling are untouched. All listeners are passive; nothing can delay a scroll.
 - **It follows the finger:** the drawer tracks with `translateX` and the scrim fades in proportionally (`.sidebar-swiping` turns the transition off meanwhile). On release it settles open past **35%** of its width, or on a **flick** (over 0.5 px/ms, measured over the last 100ms, so a finger that stopped before lifting isn't a flick); otherwise it snaps back. A flick the other way cancels even past 35%.
-- **Never starts on:** range sliders (`.progress-slider`, any `input`), text fields, selects, contenteditable, drag handles, the drawer's draggable backlog rows, anything that scrolls sideways, anything in a `.modal-overlay` (the ⋯ sheet, focus mode), or while any modal is open.
+- **Never starts on:** range sliders (`.progress-slider`, any `input`), text fields, selects, contenteditable, drag handles, the drawer's draggable backlog rows, the dock bar (`#dock-bar`: a swipe there belongs to its buttons), anything that scrolls sideways, anything in a `.modal-overlay` (the ⋯ sheet, focus mode), or while any modal is open.
 - **During the tour** it only opens, and only on the step that highlights `#dock-areas-btn` (the dock bar's Areas); it never closes the drawer, so a stray swipe can't send the life-area steps back to "open it".
 - **Reduced motion:** no tracking; the swipe is judged on release and the drawer opens or closes.
 
@@ -213,25 +213,28 @@ The way around the app: Today, History, and + to add anything (`js/ui/views.js`,
 Today, History and the dock).
 
 **Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History (36px
-`.dock-btn`, icon only, tooltip like the area emoji), **+** (the same size, the one filled button on the rail: the
-liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area emoji, Settings pinned to the
+`.dock-btn`, icon only, tooltip like the area icons), **+** (the same size, the one filled button on the rail: the
+liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area icons, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
 **Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
 Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
-to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a rounded square in the middle
-(`--dock-add-size`, `--dock-add-radius`) standing about 10px above the bar, no visible label (`aria-label="Add"`).
-Until 2026-12-14 it was a 58px circle rising half out of the bar; the maintainer found it too round and too much.
-Five items keep it centred. **A native tab bar's height** (2026-12-14, so it sits like the store apps' bars):
-`--dock-bar-h` (80px) plus `env(safe-area-inset-bottom)` for the iPhone home indicator; solid `--surface-solid` with a
-hairline on top. The current view gets a 60×32 pill behind its icon, the label under it. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
+to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a softly rounded square in the middle
+(`--dock-add-size` 60px, `--dock-add-radius` 22px) standing about 12px above the bar, no visible label
+(`aria-label="Add"`). History: a 58px circle rising half out of the bar (too round, too much), then a 52px square
+with 16px corners (too small and sharp; maintainer, 2026-12-14/15). Five items keep it centred. **Height:** a row
+of buttons (`--dock-bar-h`, 72px) and under it a foot (`--dock-bar-foot`: the safe area where the browser gives
+one, never under 22px) so the labels stay clear of the iPhone's swipe-up bar; the sides are padded clear of the
+rounded corners. `--dock-bar-total` is both, and the page's bottom padding and the phone undo toast clear it.
+Solid `--surface-solid` with a hairline on top. The current view gets a 60×32 pill behind its icon, the label
+under it. **The page is never under it:** `#main-content` has a bottom padding of the bar's height + the safe
 area + 20px (test-dock.mjs checks the last card and the footer end above the bar). z-index 98: under the drawer's
 scrim (99) and the drawer (100), so an open drawer covers it, and under every modal. The undo toast
 clears it (keep its `bottom` above `--dock-bar-h`).
 
 **The + sheet.** A `.modal-overlay` (§ Modals) at z-index 2100. Desktop: a 420px panel beside the rail, level with the +
 (`--add-sheet-top` from JS), on a light scrim. Phones: a bottom sheet (20px top corners, safe-area padding), like the ⋯
-menu. Six tiles in two columns, each an emoji tile in its card's tint, a label and a one-line hint. Escape or the ✕
+menu. Six tiles in two columns, each an icon tile in its card's tint, a label and a one-line hint. Escape or the ✕
 closes it and returns focus to the +. **Opened from the phone's dock** (2026-12-12): the sheet covers the bar, so a
 collapse button (`.add-sheet-collapse`, the + turned to ✕) sits exactly where the + was, and the header's ✕ goes; an
 accidental open closes with a second tap in the same place. The sheet leaves room for it under the tiles.
@@ -294,4 +297,50 @@ second modal.
 - **Spotlight:** the target gets a 2px mint outline (`.tour-target`, offset 4px), and a borderless ring around it casts a 9999px shadow that dims the rest at `rgba(20,30,25,0.45)`. Four transparent `.tour-blocker`s around the target take every other tap. The ring sits outside the layer at z-index 9799 (just under the card), absolute for on-page targets and fixed for targets in fixed windows, and is never transitioned: animating its position made it trail and stretch during a scroll. While typing, the dimming and blockers drop away (`.tour-typing`).
 - **Coach card:** solid white, 18px radius. On a phone, pinned to the top or bottom edge of the *visible* screen (above the iOS keyboard), whichever side of the target has more room. Above 800px wide, 360px and floating 18px beside the target (`.tour-card-float`), or beside the pop-up window that contains it, or beside a step's `cardBeside` element. A drag step shows `.tour-motion`: a mint fingertip dot that presses, travels the drag path (straight down for a reorder) and lifts, every 2.2s. A highlighted task row shows its hover-only buttons. Progress is a slim bar, not "4 / 22". On explain-only steps the ring takes the tap and moves on. Keep its text to **two lines** when it points into a tall window (the task window), or it covers the window's first field on a phone.
 - **Welcome/finish:** full screen, the app's soft green-and-amber wash at 96%, centred text, a 48px primary button and a quiet text button. Copy is calm and philosophical, never salesy.
+
+## Settings window
+
+A window with pages (maintainer, 2026-12-15; option A of the mock-ups, like iPhone and Mac Settings). A computer:
+880×620 at most, a 230px panel on the left (`.settings-nav`, a faint ink wash) with the pages, the current one a
+`--primary` pill (`aria-current="page"`), and the version at its foot; the page on the right (`.settings-body`),
+its settings in **grouped cards** (`.settings-card`, `--surface-solid`, 16px corners, hairlines between rows) under
+small uppercase group labels. A setting's name is `--fs-body` 600, its hint `--fs-small` muted; the control sits
+on the right. A phone (≤800px): full screen on `--bg`; the panel becomes a list in one card (tinted icon tiles,
+chevrons), and a page opens over it with a `--primary` "‹ Settings" back link; the theme switch and button rows
+put their controls under their words, full width.
+
+## Icons
+
+Every icon is a `<symbol>` in **`icons.svg`** at the root (maintainer, 2026-12-15; before, ~60 were pasted inline
+per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (MIT), copied verbatim from
+`@phosphor-icons/core` `assets/<weight>/<name>.svg`, and named after the file: `x`, `caret-left`, `sun-bold`,
+`gear-six-fill`. The one exception is `nudge`, the nudge banner's old drawing.
+
+- **In JS:** `icon(name, size)` from `js/ui/icons.js` returns the markup (`fill: currentColor`, `aria-hidden`; the
+  button around it carries the name).
+- **In HTML:** `<svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use
+  href="icons.svg#sun-bold"/></svg>`.
+- **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
+  the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
+- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, + `plus-bold`, Areas `plant-bold`, Settings
+  `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
+  Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
+  the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
+  it replaced: `--danger`), plus `chart-bar` for
+  Today's Progress, `calendar-blank` for the week, `notebook` for the journal. **Focus mode:** the moods and the
+  how-did-it-go choices (hourglass, brain, mountains, phone, battery, sparkle / target, waves, wall, spiral; a
+  pencil for "Something else"), the tools (lightbulb, wind, leaf, note-pencil, link), the phone boxes
+  (note-pencil, flower-lotus) and Ultra Focus's `fire-fill`. **The journal:** trophy / book-open per session,
+  fire for ultra, moon for an overnight session.
+- **Life areas** (2026-12-15): each area wears one of 48 curated icons (`AREA_ICONS` in `js/core/area-icons.js`),
+  always in **duotone** (`AREA_ICON_WEIGHT`: an outline over a 20% tint) and in the area's own colour, via
+  `areaIcon(cat, size)` / `areaLabel(cat, text)` in `js/ui/area-icon.js` (`.area-icon`; on dark, 22% of `--text`
+  is mixed in so deep colours like Career's green still read). Duotone was picked from a side-by-side of all four
+  weights at 14–26px: fill read heavy, regular thin beside text. The pickers (new area, the pencil's inline edit)
+  share `buildIconGrid`: every icon in its suggested colour, the current one on a soft ringed tile, a radio group.
+- **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
+  viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
+  symbol nothing uses, and on any emoji in the app's code (comments aside; a line marked `emoji-ok:` is let through: the
+  old-emoji map in `js/core/area-icons.js`, which reads old data). The growth stages' plants are area-style icons too
+  (`plantIcon`), and check:icons requires each one's symbol. The progress rings and the favicon are drawings, not icons, and stay inline.
 

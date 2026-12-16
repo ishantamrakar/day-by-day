@@ -21,6 +21,7 @@ import { goalToBacklogItem } from '../core/backlog.js';
 import { isDragging } from './drag.js';
 import { makeRowMenuButton } from './row-menu.js';
 import { moveOne } from '../core/order.js';
+import { icon } from './icons.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -67,9 +68,13 @@ function addFromModal(result) {
   if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
 }
 
-// The task window, adding to Top 5. Also the dock's + → Task.
+// The task window, adding to Top 5. Also the dock's + → Task. With Top 5
+// full the task goes to the backlog (addFromModal), and the window says so
+// up front: it said "Add to Today's Top 5" until 2026-12-15.
 export function openAddGoalModal(name = '') {
-  ctx.openTaskDetailModal({ name, category: null, repeatable: false }, addFromModal);
+  const full = ctx.getActiveGoals().length >= ctx.MAX_GOALS;
+  ctx.openTaskDetailModal({ name, category: null, repeatable: false,
+    ...(full ? { title: 'Top 5 is full: add to Backlog' } : {}) }, addFromModal);
 }
 
 // The same window, for 5 to Avoid: a name and the life area its time comes
@@ -108,7 +113,7 @@ function createGoalElement(goal, index, displayNumber) {
 
   const dragHandle = document.createElement('span');
   dragHandle.className = 'task-drag-handle';
-  dragHandle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,60ZM108,128a16,16,0,1,1-16-16A16,16,0,0,1,108,128Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,128ZM108,196a16,16,0,1,1-16-16A16,16,0,0,1,108,196Zm56,0a16,16,0,1,1-16-16A16,16,0,0,1,164,196Z"/></svg>';
+  dragHandle.innerHTML = icon('dots-six-vertical-bold', 14);
   dragHandle.title = 'Drag to reorder';
 
   const number = document.createElement('span');
@@ -123,14 +128,14 @@ function createGoalElement(goal, index, displayNumber) {
   const deleteBtn = document.createElement('button');
   // `in-row-menu`: hidden on touch screens, where the ⋯ menu offers it.
   deleteBtn.className = 'task-delete in-row-menu';
-  deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  deleteBtn.innerHTML = icon('x', 12);
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => { ctx.permanentlyDeleteGoal(index); });
 
   const focusBtn = document.createElement('button');
   focusBtn.className = 'task-focus-btn in-row-menu';
   focusBtn.title = 'Focus on this task';
-  focusBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg>';
+  focusBtn.innerHTML = icon('radio-button', 13);
   focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.openFocusModal(goal, index); });
 
   const trailing = [];
@@ -145,7 +150,7 @@ function createGoalElement(goal, index, displayNumber) {
   // Demote button — shown on all goals (fade-in on hover), not just fromBacklog
   const demoteBtn = document.createElement('button');
   demoteBtn.className = 'btn-demote in-row-menu' + (goal.fromBacklog ? '' : ' btn-demote-any');
-  demoteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,149.66l-96,96a8,8,0,0,1-11.32,0l-96-96a8,8,0,0,1,11.32-11.32L120,226.69V40a8,8,0,0,1,16,0V226.69l82.34-88.35a8,8,0,0,1,11.32,11.32Z"/></svg> Backlog';
+  demoteBtn.innerHTML = icon('arrow-down', 11) + ' Backlog';
   demoteBtn.title = 'Move to backlog';
   const demote = () => {
     const goal = ctx.state.goals[index];
@@ -293,7 +298,7 @@ function createDistractionElement(dist, index) {
 
   const dragHandle = document.createElement('span');
   dragHandle.className = 'task-drag-handle';
-  dragHandle.textContent = '☰';
+  dragHandle.innerHTML = icon('dots-six-vertical', 14);
 
   const number = document.createElement('span');
   number.className = 'task-number';
@@ -306,7 +311,7 @@ function createDistractionElement(dist, index) {
 
   const deleteBtn = document.createElement('button');
   deleteBtn.className = 'task-delete';
-  deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  deleteBtn.innerHTML = icon('x', 12);
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => {
     // Its hours leave its life area too, as a deleted task's do; undo puts

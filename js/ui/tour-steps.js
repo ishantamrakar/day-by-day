@@ -410,7 +410,7 @@ function steps(ctx) {
       title: 'Watch it grow',
       back: drawerClosed,
       target: () => inFocusCard('.sidebar-cat-chamber'),
-      text: `Each time the bar fills, the area's plant grows a stage: ${GROWTH_STAGES.slice(1).map(g => g.art).join(' → ')}. Slow on purpose, like the things that matter.`,
+      text: `Each time the bar fills, the area's plant grows a stage, from a seed: ${GROWTH_STAGES.slice(1).map(g => g.label.toLowerCase()).join(' → ')}. Slow on purpose, like the things that matter.`,
       tapToContinue: true,
       next: 'Next',
     },

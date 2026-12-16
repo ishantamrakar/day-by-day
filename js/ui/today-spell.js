@@ -47,8 +47,9 @@ export function renderTodaySpell() {
 }
 
 // The glow lives in the background layer, behind every card, drawer and
-// modal; the words live in the header under the tagline, so neither can sit
-// on top of anything (on a phone a floating pill covered the title).
+// modal; the words live in the header row, centred between the title and the
+// clock (maintainer, 2026-12-15: the middle was empty), so neither can sit on
+// top of anything (on a phone a floating pill covered the title).
 // It's a neon line across the top of the screen in the colour of the life
 // area the spell is in now (maintainer, 2026-12-15; style.css § good spell).
 let status = null;
@@ -61,8 +62,8 @@ function paintGlow(active, areaId) {
   if (!status) {
     status = el('p', 'spell-status');
     status.setAttribute('role', 'status');
-    const home = document.querySelector('#header .header-left');
-    if (home) home.appendChild(status);
+    const header = document.getElementById('header');
+    if (header) header.insertBefore(status, header.querySelector('.header-right'));
   }
   const text = active ? `✦ In a good spell since ${clock(active.spell.start)}` : '';
   if (status.textContent !== text) status.textContent = text;

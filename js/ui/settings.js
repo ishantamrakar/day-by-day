@@ -10,14 +10,16 @@
 // two-step: pick the file, read a summary of what it contains
 // (describeBackup), and only then confirm. Never collapse that into one click.
 
+import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
+
 let _ctx = null;
 export function configure(c) { _ctx = c; }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
 // SETTINGS
-// One organized home for app-level options. Future settings (theme
-// color, blob animation behavior, notification frequency…) each get
-// their own cat-modal-section block inside openSettingsModal().
+// One organized home for app-level options, in pages (PAGES below). A new
+// option goes in a group on its page; a new kind of option may get a page.
 // =========================================================
 
 
@@ -33,33 +35,161 @@ export function downloadExport() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function openSettingsModal() {
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay cat-modal-overlay';
+// A labelled switch row: the text and its hint on the left, the switch on
+// the right; the whole row toggles it.
+function toggleRow({ id, text, hint, checked, onChange }) {
+  const row = document.createElement('label');
+  row.className = 'settings-toggle-row';
+  row.htmlFor = id;
+  const label = document.createElement('span');
+  label.className = 'settings-toggle-text';
+  label.textContent = text;
+  const hintEl = document.createElement('span');
+  hintEl.className = 'settings-hint';
+  hintEl.textContent = hint;
+  label.appendChild(hintEl);
+  const sw = document.createElement('span');
+  sw.className = 'toggle-switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = id;
+  input.checked = checked;
+  // Applies at once, behind the open Settings window: you see the result.
+  input.addEventListener('change', () => onChange(input.checked));
+  const track = document.createElement('span');
+  track.className = 'toggle-track';
+  sw.append(input, track);
+  row.append(label, sw);
+  return row;
+}
 
-  const modal = document.createElement('div');
-  modal.className = 'cat-modal settings-modal';
+// The pages of the Settings window, in the order of its left panel.
+// Icons: sprite names (icons.svg), Phosphor fill.
+const PAGES = [
+  { id: 'general', label: 'General', intro: 'Help getting around, and what changed lately.',
+    icon: 'gear-six-fill' },
+  { id: 'appearance', label: 'Appearance', intro: 'How Day by Day looks. Changes show at once.',
+    icon: 'palette-fill' },
+  { id: 'data', label: 'Data & backup', intro: 'Everything lives in this browser. Export a backup now and then: clearing browser data would erase the app.',
+    icon: 'database-fill' },
+  { id: 'about', label: 'About', intro: 'A finitude-aware daily focus app.',
+    icon: 'info-fill' },
+];
 
-  const header = document.createElement('div');
-  header.className = 'cat-modal-header';
-  const title = document.createElement('h3');
-  title.className = 'cat-modal-title';
-  title.textContent = 'Settings';
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'cat-modal-close';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
-  closeBtn.addEventListener('click', () => overlay.remove());
-  header.append(title, closeBtn);
+// The page Settings opens on: the last one looked at this session.
+let lastPage = 'general';
 
-  // ── Data ─────────────────────────────────────────────────
-  const dataSection = document.createElement('div');
-  dataSection.className = 'cat-modal-section';
-  const dataLabel = document.createElement('p');
-  dataLabel.className = 'cat-modal-label';
-  dataLabel.textContent = 'Data';
-  const dataHint = document.createElement('p');
-  dataHint.className = 'settings-hint';
-  dataHint.textContent = 'Everything lives in this browser. Export a backup now and then — clearing browser data would erase the app.';
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+// A group of rows under a small heading, in one card.
+function group(title, ...rows) {
+  const frag = document.createDocumentFragment();
+  if (title) frag.appendChild(el('p', 'settings-group-label', title));
+  const card = el('div', 'settings-card');
+  rows.forEach(r => card.appendChild(r));
+  frag.appendChild(card);
+  return frag;
+}
+// A row with text and a hint on the left and a control (or controls) on the right.
+function controlRow(text, hint, ...controls) {
+  const row = el('div', 'settings-card-row');
+  const label = el('span', 'settings-toggle-text', text);
+  if (hint) label.appendChild(el('span', 'settings-hint', hint));
+  const right = el('div', 'settings-row-controls');
+  controls.forEach(c => right.appendChild(c));
+  row.append(label, right);
+  return row;
+}
+
+// Settings (maintainer, 2026-12-15): a window of its own, like a
+// professional app's. A left panel of pages (General, Appearance, Data &
+// backup, About) and the open page's controls on the right, in grouped
+// cards. On a phone, the panel is a list, and a page opens over it with a
+// back link (style.css § Settings). docs/features.md § Settings.
+export function openSettingsModal(startPage) {
+  const overlay = el('div', 'modal-overlay cat-modal-overlay settings-overlay');
+  const modal = el('div', 'settings-modal');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'settings-title');
+
+  const nav = el('nav', 'settings-nav');
+  nav.setAttribute('aria-label', 'Settings pages');
+  const navTitle = el('h2', 'settings-title', 'Settings');
+  navTitle.id = 'settings-title';
+  // Escape closes it, unless a window opened on top of it (What's new)
+  // is the one Escape is for.
+  const onKey = e => {
+    if (e.key !== 'Escape') return;
+    const overlays = document.querySelectorAll('body > .modal-overlay');
+    if (overlays[overlays.length - 1] === overlay) close();
+  };
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  document.addEventListener('keydown', onKey);
+  const mkClose = () => {
+    const b = el('button', 'settings-close');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Close settings');
+    b.innerHTML = icon('x', 14);
+    b.addEventListener('click', close);
+    return b;
+  };
+  const navHead = el('div', 'settings-nav-head');
+  navHead.append(navTitle, mkClose());
+  nav.appendChild(navHead);
+  const navList = el('div', 'settings-nav-list');
+  nav.appendChild(navList);
+  const navFoot = el('p', 'settings-nav-foot', `Day by Day v${ctx.APP_VERSION} · your data never leaves this browser.`);
+  nav.appendChild(navFoot);
+
+  const body = el('div', 'settings-body');
+  const pages = {};
+  const navBtns = PAGES.map(pg => {
+    const b = el('button', 'settings-nav-btn');
+    b.type = 'button';
+    b.dataset.page = pg.id;
+    b.innerHTML = `<span class="settings-nav-icon">${icon(pg.icon, 18)}</span><span class="settings-nav-label"></span><span class="settings-nav-caret">${icon('caret-right', 14)}</span>`;
+    b.querySelector('.settings-nav-label').textContent = pg.label;
+    b.addEventListener('click', () => show(pg.id, true));
+    navList.appendChild(b);
+
+    const page = el('section', 'settings-page');
+    page.dataset.page = pg.id;
+    page.setAttribute('aria-labelledby', `settings-page-title-${pg.id}`);
+    const head = el('div', 'settings-page-head');
+    const back = el('button', 'settings-back');
+    back.type = 'button';
+    back.innerHTML = `${icon('caret-left', 16)}<span>Settings</span>`;
+    back.addEventListener('click', () => { modal.classList.add('at-list'); b.focus(); });
+    head.append(back, mkClose());
+    const title = el('h3', 'settings-page-title', pg.label);
+    title.id = `settings-page-title-${pg.id}`;
+    page.append(head, title, el('p', 'settings-page-intro', pg.intro));
+    body.appendChild(page);
+    pages[pg.id] = page;
+    return b;
+  });
+
+  // On a phone the window opens on the list (unless a page was asked for);
+  // on a computer, on the last page looked at.
+  const phone = window.matchMedia('(max-width: 800px)').matches;
+  function show(id, fromNav) {
+    lastPage = id;
+    navBtns.forEach(b => {
+      const on = b.dataset.page === id;
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    Object.values(pages).forEach(p => { p.hidden = p.dataset.page !== id; });
+    modal.classList.remove('at-list');
+    body.scrollTop = 0;
+    if (fromNav && phone) pages[id].querySelector('.settings-back').focus();
+  }
+
+  // ── Data & backup ────────────────────────────────────────
 
   const dataRow = document.createElement('div');
   dataRow.className = 'settings-row';
@@ -139,101 +269,72 @@ export function openSettingsModal() {
   });
 
   dataRow.append(exportBtn, importBtn);
-  dataSection.append(dataLabel, dataHint, dataRow, confirmArea, dataStatus, fileInput);
+  pages.data.append(group(null, controlRow('Backup', 'A file with everything in the app: tasks, history, hours, settings.', dataRow), confirmArea), dataStatus, fileInput);
 
   // ── Appearance ───────────────────────────────────────────
-  const lookSection = document.createElement('div');
-  lookSection.className = 'cat-modal-section';
-  const lookLabel = document.createElement('p');
-  lookLabel.className = 'cat-modal-label';
-  lookLabel.textContent = 'Appearance';
-  const shapesRow = document.createElement('label');
-  shapesRow.className = 'settings-toggle-row';
-  shapesRow.htmlFor = 'settings-shapes-toggle';
-  const shapesText = document.createElement('span');
-  shapesText.className = 'settings-toggle-text';
-  shapesText.textContent = 'Background shapes';
-  const shapesHint = document.createElement('span');
-  shapesHint.className = 'settings-hint';
-  shapesHint.textContent = 'The soft colours drifting behind the page, tinted by today\'s focus areas. Off for a plain background.';
-  shapesText.appendChild(shapesHint);
-  const shapesSwitch = document.createElement('span');
-  shapesSwitch.className = 'toggle-switch';
-  const shapesInput = document.createElement('input');
-  shapesInput.type = 'checkbox';
-  shapesInput.id = 'settings-shapes-toggle';
-  shapesInput.checked = ctx.blobsOn();
-  // Applies at once, behind the open Settings window: you see the result.
-  shapesInput.addEventListener('change', () => ctx.setBackgroundShapes(shapesInput.checked));
-  const shapesTrack = document.createElement('span');
-  shapesTrack.className = 'toggle-track';
-  shapesSwitch.append(shapesInput, shapesTrack);
-  shapesRow.append(shapesText, shapesSwitch);
   // Theme: System / Light / Dark (2026-12-12). System follows the device,
-  // also as it changes. Applies at once, like the shapes switch.
-  const themeRow = document.createElement('div');
-  themeRow.className = 'settings-theme-row';
-  const themeText = document.createElement('span');
-  themeText.className = 'settings-toggle-text';
-  themeText.id = 'settings-theme-label';
-  themeText.textContent = 'Theme';
-  const themeHint = document.createElement('span');
-  themeHint.className = 'settings-hint';
-  themeHint.textContent = 'System follows your phone or computer.';
-  themeText.appendChild(themeHint);
-  const themeGroup = document.createElement('div');
-  themeGroup.className = 'settings-segment';
+  // also as it changes. Applies at once, like the switches.
+  const themeGroup = el('div', 'settings-segment');
   themeGroup.setAttribute('role', 'radiogroup');
   themeGroup.setAttribute('aria-labelledby', 'settings-theme-label');
   const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => {
-    const b = document.createElement('button');
+    const b = el('button', 'settings-segment-btn', label);
     b.type = 'button';
-    b.className = 'settings-segment-btn';
     b.dataset.theme = value;
     b.setAttribute('role', 'radio');
-    b.textContent = label;
     b.addEventListener('click', () => { ctx.setTheme(value); markTheme(); });
     themeGroup.appendChild(b);
     return b;
   });
   const markTheme = () => themeBtns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === ctx.getThemeChoice())));
   markTheme();
-  themeRow.append(themeText, themeGroup);
-  lookSection.append(lookLabel, themeRow, shapesRow);
+  const themeRow = controlRow('Theme', 'System follows your phone or computer.', themeGroup);
+  themeRow.classList.add('settings-theme-row');
+  themeRow.querySelector('.settings-toggle-text').id = 'settings-theme-label';
+  const shapesRow = toggleRow({
+    id: 'settings-shapes-toggle',
+    text: 'Background shapes',
+    hint: 'The soft colours drifting behind the page, tinted by today\'s focus areas. Off for a plain background.',
+    checked: ctx.blobsOn(),
+    onChange: on => ctx.setBackgroundShapes(on),
+  });
+  // The good-spell glow (2026-12-15): the neon line across the top while
+  // you're in one. Off leaves the words in the header.
+  const glowRow = toggleRow({
+    id: 'settings-spell-glow-toggle',
+    text: 'Good-spell glow',
+    hint: 'The neon line breathing across the top while you\'re in a good spell. Off, the words "In a good spell" still show.',
+    checked: ctx.spellGlowOn(),
+    onChange: on => ctx.setSpellGlow(on),
+  });
+  pages.appearance.append(group('Look', themeRow), group('Motion & effects', shapesRow, glowRow));
 
-  // ── About ────────────────────────────────────────────────
-  const aboutSection = document.createElement('div');
-  aboutSection.className = 'cat-modal-section';
-  const aboutLabel = document.createElement('p');
-  aboutLabel.className = 'cat-modal-label';
-  aboutLabel.textContent = 'About';
-  const aboutText = document.createElement('p');
-  aboutText.className = 'settings-hint';
-  aboutText.textContent = `Day by Day v${ctx.APP_VERSION} — a finitude-aware daily focus app. Your data never leaves this browser.`;
+  // ── General ──────────────────────────────────────────────
   // Replay: runs on example data (see js/core/onboarding.js); the user's
   // real tasks are never touched, so no confirmation is needed.
-  const tourRow = document.createElement('div');
-  tourRow.className = 'settings-row';
-  const tourBtn = document.createElement('button');
-  tourBtn.className = 'btn btn-ghost settings-replay-tour';
-  tourBtn.textContent = 'Replay the tour';
+  const tourBtn = el('button', 'btn btn-ghost settings-replay-tour', 'Replay');
+  tourBtn.type = 'button';
   tourBtn.addEventListener('click', () => ctx.replayTour());
-  tourRow.appendChild(tourBtn);
-  const tourHint = document.createElement('p');
-  tourHint.className = 'settings-hint';
-  tourHint.textContent = 'Walk through the app again with example tasks. Your own data stays exactly as it is.';
-  const newsBtn = document.createElement('button');
-  newsBtn.className = 'btn btn-ghost settings-whats-new';
-  newsBtn.textContent = "What's new";
+  const newsBtn = el('button', 'btn btn-ghost settings-whats-new', "What's new");
+  newsBtn.type = 'button';
   // Opens on top of Settings; closing it comes back here.
   newsBtn.addEventListener('click', () => ctx.openWhatsNew());
-  tourRow.appendChild(newsBtn);
-  aboutSection.append(aboutLabel, aboutText, tourHint, tourRow);
+  pages.general.append(group('Getting around',
+    controlRow('The tour', 'Walk through the app again with example tasks. Your own data stays exactly as it is.', tourBtn),
+    controlRow('What\'s new', `The notes for each version, newest first. You're on v${ctx.APP_VERSION}.`, newsBtn)));
 
-  modal.append(header, dataSection, lookSection, aboutSection);
+  // ── About ────────────────────────────────────────────────
+  pages.about.append(group(null,
+    controlRow('Version', null, el('span', 'settings-value', `v${ctx.APP_VERSION}`)),
+    controlRow('Your data', 'Stays in this browser. Nothing is sent anywhere; a backup is a file you keep.')));
+  pages.about.appendChild(el('p', 'settings-page-note', 'Inspired by Oliver Burkeman\'s Four Thousand Weeks: embrace limits, act imperfectly, focus on what matters.'));
+
+  modal.append(nav, body);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
-  overlay.addEventListener('pointerdown', e => { if (e.target === overlay) overlay.remove(); });
+  overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
+  show(startPage || lastPage);
+  if (phone && !startPage) modal.classList.add('at-list');
 }
 
 // Three ways in: the rail's gear (desktop), the dock bar's and the drawer
@@ -241,7 +342,8 @@ export function openSettingsModal() {
 // export, was unreachable on a phone).
 ['settings-btn', 'dock-settings-btn', 'sidebar-settings-btn'].forEach(id => {
   const btn = document.getElementById(id);
-  if (btn) btn.addEventListener('click', openSettingsModal);
+  // A wrapper: the click event must not become startPage.
+  if (btn) btn.addEventListener('click', () => openSettingsModal());
 });
 
 // =========================================================
@@ -264,7 +366,7 @@ export function openEditFocusModal() {
   title.textContent = 'Today\'s focus';
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
-  closeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  closeBtn.innerHTML = icon('x', 14);
   closeBtn.addEventListener('click', () => overlay.remove());
   header.append(title, closeBtn);
 
@@ -282,7 +384,7 @@ export function openEditFocusModal() {
     btn.className = 'day-modal-cat-btn' + (selectedCats.has(cat.id) ? ' selected' : '');
     btn.dataset.catId = cat.id;
     const allTimeHours = cat.totalHours || 0;
-    btn.innerHTML = `<span class="dmc-emoji">${cat.emoji}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
+    btn.innerHTML = `<span class="dmc-emoji">${areaIcon(cat, 18)}</span><span class="dmc-name">${cat.name}</span>${allTimeHours > 0 ? `<span class="dmc-hours">${allTimeHours.toFixed(0)}h</span>` : ''}`;
     btn.addEventListener('click', () => {
       if (selectedCats.has(cat.id)) {
         selectedCats.delete(cat.id);

@@ -14,8 +14,10 @@
 
 import { correctionPlan, itemKey } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
+import { icon } from '../icons.js';
+import { areaLabel } from '../area-icon.js';
 
-const CLOSE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+const CLOSE_SVG = icon('x', 14);
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -31,7 +33,8 @@ const hm = h => formatHours(h, '0m');
 // task, so correcting the session corrects that task too.
 function choices(rec, getCategoryById) {
   const out = [];
-  const label = (x, extra = '') => `${getCategoryById(x.category).emoji || ''} ${x.name}${extra}`.trim();
+  // Plain text: these are <option>s, which can't hold an icon.
+  const label = (x, extra = '') => `${x.name}${extra}`;
   rec.tasks.forEach(t => out.push({ id: `item:${t.key}`, label: label(t), kind: 'task', item: t, current: t.hours }));
   rec.quick.forEach(q => out.push({ id: `item:${q.key}`, label: label(q, ' (Done Today)'), kind: 'quick', item: q, current: q.hours }));
   rec.distractions.forEach(d => out.push({ id: `item:${d.key}`, label: label(d, ' (5 to Avoid)'), kind: 'distraction', item: d, current: d.hours }));
@@ -160,7 +163,9 @@ export function openCorrection({ rec, sessionKey = null, longDate, getCategoryBy
       const name = p.o.sessionKey ? `The session for ${p.o.item.name}` : p.o.item.name;
       effect.appendChild(el('p', null, `${name}, on this day: ${hm(p.before)} → ${hm(p.after)}.`));
       if (p.o.task) effect.appendChild(el('p', null, `${p.o.task.name}, on this day: ${hm(p.o.task.hours)} → ${hm(p.o.task.hours + p.delta100 / 100)}.`));
-      effect.appendChild(el('p', null, `${p.cat.emoji || ''} ${p.cat.name}, all time: ${hm(p.areaBefore)} → ${hm(p.areaAfter)}.`.trim()));
+      const areaLine = el('p');
+      areaLine.append(areaLabel(p.cat, p.cat.name, 14), `, all time: ${hm(p.areaBefore)} → ${hm(p.areaAfter)}.`);
+      effect.appendChild(areaLine);
     }
     save.disabled = !p.ok || !reason.value.trim();
   }

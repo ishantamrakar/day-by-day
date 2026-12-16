@@ -282,6 +282,16 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('…and a quick short flick left closes it', await drawerOpen(p), false);
   await swipe(cdp, p, [Math.round(W * 0.6), plain[1]], [W - 10, plain[1]]);
   check('a swipe starting past the left 40% doesn\'t open it', await drawerOpen(p), false);
+  // Why this exists (2026-12-15): a sideways swipe starting on the dock bar
+  // opened the drawer; a gesture there belongs to the bar's buttons.
+  const bar = await p.evaluate(() => {
+    const r = document.getElementById('dock-bar').getBoundingClientRect();
+    return [16, Math.round(r.top + r.height / 2)];
+  });
+  check('the dock bar sits in the swipe zone', bar[0] < W * 0.4, true);
+  await swipe(cdp, p, bar, [bar[0] + 200, bar[1]]);
+  check('a rightward swipe starting on the dock bar leaves the drawer closed',
+    { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
 
   const y0 = await p.evaluate(() => Math.round(window.scrollY));
   // Mostly up, but with 180px of drift right: enough to open the drawer if
@@ -298,6 +308,36 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   check('a vertical swipe scrolls the page and leaves the drawer alone', {
     tracked, open: await drawerOpen(p), scrolled: (await p.evaluate(() => Math.round(window.scrollY))) > y0,
   }, { tracked: false, open: false, scrolled: true });
+
+  // Why this exists (2026-12-15): with the drawer open, the page behind it
+  // still scrolled under the finger on an iPhone. It's pinned now, like
+  // behind a modal (js/ui/scroll-lock.js), and comes back where it was when
+  // the drawer closes. A window opened from the drawer (New area) and closed
+  // again mustn't free it. Chromium doesn't scroll the page here even
+  // unpinned (WebKit does), so the pin itself is what's checked, as for the
+  // menu above.
+  const y1 = await p.evaluate(() => Math.round(window.scrollY));
+  const pageAt = () => p.evaluate(() => Math.round(document.getElementById('goals-section').getBoundingClientRect().top));
+  const pageBefore = await pageAt();
+  await p.evaluate(() => document.getElementById('dock-areas-btn').click());
+  await p.waitForSelector('#main-content.sidebar-open');
+  await swipe(cdp, p, [W - 20, 620], [W - 20, 250], { steps: 10, holdMs: 150 });
+  const pinned = () => p.evaluate(() => getComputedStyle(document.body).position);
+  check('drawer open: the page is pinned, a drag on it scrolls nothing', { open: await drawerOpen(p), pinned: await pinned(), at: await pageAt() },
+    { open: true, pinned: 'fixed', at: pageBefore });
+  await p.evaluate(() => document.getElementById('add-category-btn').click());
+  await p.waitForSelector('.cat-modal');
+  await p.evaluate(() => document.querySelector('.cat-modal .btn-ghost').click());
+  await p.waitForSelector('.cat-modal', { state: 'detached' });
+  await swipe(cdp, p, [W - 20, 620], [W - 20, 250], { steps: 10, holdMs: 150 });
+  check('…still pinned after a window from the drawer closes', { open: await drawerOpen(p), pinned: await pinned(), at: await pageAt() },
+    { open: true, pinned: 'fixed', at: pageBefore });
+  await p.evaluate(() => document.getElementById('sidebar-scrim').click());
+  check('…and closing the drawer leaves the page where it was, free again', await p.evaluate(() =>
+    ({ open: !!document.querySelector('#main-content.sidebar-open'), y: Math.round(window.scrollY), pinned: document.body.style.position })),
+  { open: false, y: y1, pinned: '' });
+  // Its slide out ends with visibility: hidden; the next swipe must not land on it mid-slide.
+  await p.waitForFunction(() => getComputedStyle(document.getElementById('life-sidebar')).visibility === 'hidden');
 
   // The first goal's slider, touched in the left part of the screen.
   await p.evaluate(() => document.querySelector('#goals-list .progress-slider').scrollIntoView({ block: 'center' }));
@@ -482,6 +522,8 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — Settings from the drawer');
   await p.tap('#sidebar-settings-btn');
+  // On a phone Settings opens on its list of pages (2026-12-15).
+  await p.tap('.settings-nav-btn[data-page="data"]');
   await p.waitForSelector('.modal-overlay button:text-is("Export backup")');
   check('Settings (and export) reachable on a phone', await p.evaluate(() =>
     [...document.querySelectorAll('.modal-overlay button')].some((b) => b.textContent === 'Export backup')), true);

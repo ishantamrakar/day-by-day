@@ -28,7 +28,9 @@ const drifting = async (p) => {
 const pause = async (p) => p.clock.pauseAt(await p.evaluate(() => Date.now()) + 1000);
 const openSettings = async (p) => {
   await p.click('#settings-btn');
-  await p.waitForSelector('#settings-shapes-toggle', { state: 'attached' });
+  // Settings has pages (2026-12-15): these switches are on Appearance.
+  await p.click('.settings-nav-btn[data-page="appearance"]');
+  await p.waitForSelector('label[for="settings-shapes-toggle"]'); // the input itself is visually hidden
 };
 const closeSettings = (p) => p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()));
 
@@ -145,4 +147,89 @@ await runSuite('Appearance: theme', 8339, async ({ page, check }) => {
   }, { ...LIGHT, key: null });
   await closeSettings(p);
   await ctx.close();
+});
+
+// ── Good-spell glow (2026-12-15) ─────────────────────────────────────────
+// Why this exists: the glow must breathe (glow in, fade out), not stay lit,
+// and Settings → Appearance must turn it off for good, leaving the words.
+await runSuite('Appearance: good-spell glow', 8342, async ({ page, check }) => {
+  const glow = () => page.evaluate(() => {
+    const g = document.querySelector('.spell-glow');
+    return {
+      shown: !!g && getComputedStyle(g).display !== 'none',
+      line: g ? getComputedStyle(g, '::after').animationName : '',
+      light: g ? getComputedStyle(g, '::before').animationName : '',
+      key: localStorage.getItem('daybyday_spell_glow'),
+    };
+  });
+  check('on by default; the line and its light both breathe', await glow(),
+    { shown: true, line: 'spell-pulse', light: 'spell-breathe', key: null });
+
+  await openSettings(page);
+  check('Settings → Appearance shows the switch, on', await page.isChecked('#settings-spell-glow-toggle'), true);
+  const storeBefore = await page.evaluate(() => localStorage.getItem('daybyday_store'));
+  await page.click('label[for="settings-spell-glow-toggle"]');
+  check('off: gone at once, remembered, data untouched', { ...(await glow()), data: await page.evaluate(() => localStorage.getItem('daybyday_store')) === storeBefore },
+    { shown: false, line: 'spell-pulse', light: 'spell-breathe', key: 'off', data: true });
+  await closeSettings(page);
+  await page.reload();
+  await booted(page);
+  check('still off after a reload', (await glow()).shown, false);
+  await openSettings(page);
+  check('the switch shows it off', await page.isChecked('#settings-spell-glow-toggle'), false);
+  await page.click('label[for="settings-spell-glow-toggle"]');
+  await closeSettings(page);
+  check('back on: shown, the key gone', await glow(), { shown: true, line: 'spell-pulse', light: 'spell-breathe', key: null });
+});
+
+// ── Settings: a window with pages (2026-12-15) ───────────────────────────
+// Why this exists: Settings became a window of pages (a left panel on a
+// computer; a list that opens each page on a phone). Guards: one page at a
+// time, the panel marks it, reopening returns to it, Escape closes only the
+// top window, and on a phone the list comes first, back returns to it, and
+// no page runs off the side of the screen.
+await runSuite('Settings: pages', 8343, async ({ page, check }) => {
+  const state = () => page.evaluate(() => {
+    const m = document.querySelector('.settings-modal');
+    if (!m) return { open: false };
+    const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const shown = [...m.querySelectorAll('.settings-page')].filter(vis).map((p) => p.dataset.page);
+    const current = m.querySelector('.settings-nav-btn[aria-current="page"]');
+    const wide = [...m.querySelectorAll('.settings-page, .settings-card')].filter(vis)
+      .some((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1);
+    return { open: true, list: vis(m.querySelector('.settings-nav-list')), shown, current: current ? current.dataset.page : null, overflow: wide };
+  });
+
+  await page.click('#settings-btn');
+  check('a computer: opens on General, the panel beside it', await state(),
+    { open: true, list: true, shown: ['general'], current: 'general', overflow: false });
+  await page.click('.settings-nav-btn[data-page="data"]');
+  check('a page from the panel: only it shows, and the panel marks it', await state(),
+    { open: true, list: true, shown: ['data'], current: 'data', overflow: false });
+  await page.keyboard.press('Escape');
+  check('Escape closes it', (await state()).open, false);
+  await page.click('#settings-btn');
+  check('reopens on the page last looked at', (await state()).shown, ['data']);
+
+  await page.click('.settings-nav-btn[data-page="general"]');
+  await page.click('.settings-whats-new');
+  await page.waitForSelector('.whats-new-modal');
+  await page.keyboard.press('Escape');
+  check('Escape over What\'s new closes only What\'s new', {
+    notes: await page.evaluate(() => !!document.querySelector('.whats-new-modal')), settings: (await state()).open,
+  }, { notes: false, settings: true });
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => [...document.querySelectorAll('#dock-settings-btn, #sidebar-settings-btn')].find((b) => b.offsetParent).click());
+  await page.waitForSelector('.settings-modal');
+  check('a phone: opens on the list of pages', { ...(await state()), current: null },
+    { open: true, list: true, shown: [], current: null, overflow: false });
+  for (const pg of ['general', 'appearance', 'data', 'about']) {
+    await page.click(`.settings-nav-btn[data-page="${pg}"]`);
+    check(`a phone: ${pg} fills the screen, nothing off the side`, await state(),
+      { open: true, list: false, shown: [pg], current: pg, overflow: false });
+    await page.click(`.settings-page[data-page="${pg}"] .settings-back`);
+    check(`a phone: back from ${pg} returns to the list`, (await state()).list, true);
+  }
 });

@@ -5,7 +5,7 @@
 // three tappable boxes; on the phone that hid the task and the note box,
 // the two things used all the time. Decided with the maintainer 2026-12-04:
 //
-//   - The task (emoji + name) always sits at the top.
+//   - The task (area icon + name) always sits at the top.
 //   - Two boxes below it: This session (its summary is the intention) and
 //     Focus tools. Tap one: the other goes, it fills the space under the
 //     task name, and Back returns.
@@ -22,10 +22,12 @@
 // can sit above and below the boxes. Above 800px all of it is hidden and the
 // columns show as before.
 
+import { icon as iconMarkup } from './icons.js';
+
 export const FOCUS_BOX_IDLE_MS = 60 * 1000;
 const IDLE_CHECK_MS = 5 * 1000;
 
-// boxes: [{ col, icon, title, summary: () => string }]
+// boxes: [{ col, icon (a sprite name), title, summary: () => string }]
 // opts.composer: the note box (wrapper element) and opts.noteInput its field.
 // opts.isBusy(): true while something is running that the user watches
 //   without touching (box breathing), so idling doesn't hide it.
@@ -38,7 +40,7 @@ export function setUpFocusBoxes(screen, grid, boxes, opts = {}) {
     head.className = 'focus-box-head';
     const icon = document.createElement('span');
     icon.className = 'focus-box-icon';
-    icon.textContent = box.icon;
+    icon.innerHTML = iconMarkup(box.icon, 24); // a sprite name (js/ui/icons.js)
     const text = document.createElement('span');
     text.className = 'focus-box-text';
     const title = document.createElement('span');

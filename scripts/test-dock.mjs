@@ -10,7 +10,7 @@
 //   item under General without asking (time logged to the wrong area);
 // - on a phone the bar never covers the last card, its targets are big
 //   enough for a thumb, and Areas opens the drawer.
-import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal } from './harness.mjs';
+import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal, confirmTaskWindow } from './harness.mjs';
 import { devices } from 'playwright';
 
 const view = (p) => p.evaluate(() => ({
@@ -207,10 +207,10 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
   })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
   // + is how a phone adds (maintainer, 2026-12-12): in the middle, the
-  // cards' add rows gone. A rounded square standing just proud of the bar,
-  // not a circle rising far out of it, and the bar a native tab bar's
-  // height (maintainer, 2026-12-14).
-  check('…+ is a rounded square in the middle, just above the bar; the bar 80px', await p.evaluate(() => {
+  // cards' add rows gone. A softly rounded square standing just proud of the
+  // bar, not a circle rising far out of it (maintainer, 2026-12-14/15); under
+  // the buttons, room for the iPhone's swipe-up bar (2026-12-15).
+  check('…+ is a soft square in the middle, just above the bar; room under the buttons', await p.evaluate(() => {
     const el = document.querySelector('#dock-bar .dock-bar-add-disc');
     const disc = el.getBoundingClientRect();
     const bar = document.querySelector('#dock-bar').getBoundingClientRect();
@@ -218,11 +218,14 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     return {
       centred: Math.abs((disc.left + disc.right) / 2 - innerWidth / 2) <= 1,
       square: Math.round(disc.width) === Math.round(disc.height),
-      notRound: radius > 0 && radius < disc.width / 3,
-      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 14,
-      bar: Math.round(bar.height),
+      big: disc.width >= 56,
+      soft: radius > disc.width / 4 && radius < disc.width / 2,
+      rise: bar.top - disc.top > 4 && bar.top - disc.top <= 16,
+      footRoom: Math.min(...[...document.querySelectorAll('#dock-bar .dock-bar-label')]
+        .filter((l) => l.getClientRects().length && l.offsetWidth > 1)
+        .map((l) => innerHeight - l.getBoundingClientRect().bottom)) >= 20,
     };
-  }), { centred: true, square: true, notRound: true, rise: true, bar: 80 });
+  }), { centred: true, square: true, big: true, soft: true, rise: true, footRoom: true });
   check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
     title: !!document.querySelector('.app-title').getClientRects().length,
     height: Math.round(document.querySelector('#header').getBoundingClientRect().height),
@@ -288,6 +291,29 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     await p.tap('#dock-bar .dock-bar-add');
     await p.waitForSelector('.add-sheet');
   }
+  // Top 5 full (2026-12-15): Task says the task goes to the backlog, so the
+  // backlog is the card brought into view, not Top 5, where it never shows.
+  await p.tap('.add-sheet-collapse');
+  for (let i = 1; i <= 5; i++) {
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.tap('.add-sheet-item[data-add="task"]');
+    await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+    await p.fill('.quick-add-modal .quick-add-input', `Phone task ${i}`);
+    await confirmTaskWindow(p);
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.tap('.add-sheet-item[data-add="task"]');
+  await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+  check('Top 5 full: Task says so and brings the backlog into view, where the task lands', await p.evaluate(() => {
+    const r = document.querySelector('#backlog-section').getBoundingClientRect();
+    return { title: document.querySelector('.quick-add-modal .quick-add-title').textContent,
+      backlogInView: r.top >= 0 && r.top < innerHeight - document.querySelector('#dock-bar').offsetHeight };
+  }), { title: 'Top 5 is full: add to Backlog', backlogInView: true });
+  await p.fill('.quick-add-modal .quick-add-input', 'Phone task 6');
+  await confirmTaskWindow(p);
+  check('…and it does land there', (await getBacklog(p)).map((b) => b.name).includes('Phone task 6'), true);
+  await p.tap('#dock-bar .dock-bar-add');
   await p.tap('.add-sheet-item[data-add="lesson"]');
   await p.waitForSelector('.journal-entry-modal');
   await p.fill('.journal-entry-modal .quick-add-input', 'Phone lesson');
@@ -306,4 +332,28 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
   }), true);
   check('no page errors on the phone', errors, []);
   await context.close();
+});
+
+// ── Icons draw (2026-12-15) ──────────────────────────────────────────────
+// Why this exists: every icon is a <use> of icons.svg (js/ui/icons.js). If
+// the sprite's path or a symbol went wrong, each icon would be an empty
+// box, and check:icons, reading the source, couldn't see it. A drawn icon
+// has a non-empty bounding box; a missing one measures 0×0.
+await runSuite('Icons: drawn from the sprite', 8344, async ({ page, check }) => {
+  await addGoal(page, 'Write the report');
+  const blank = () => page.evaluate(() => [...document.querySelectorAll('svg.icon use')]
+    .filter((u) => u.closest('svg').getClientRects().length)
+    .filter((u) => { const b = u.getBBox(); return !(b.width > 0 && b.height > 0); })
+    .map((u) => u.getAttribute('href')));
+  // The sprite arrives once, after first paint: wait for the rail's sun.
+  await page.waitForFunction(() => {
+    const u = document.querySelector('.dock-btn[data-view-link="today"] use');
+    return u && u.getBBox().width > 0;
+  });
+  const count = await page.evaluate(() => [...document.querySelectorAll('svg.icon')].filter((s) => s.getClientRects().length).length);
+  check('icons are on screen (the rail, the task row)', count >= 6, true);
+  check('every icon on screen draws (from the page and from JS)', await blank(), []);
+  await page.click('.dock-add-btn');
+  await page.waitForSelector('.add-sheet-icon svg.icon');
+  check('the + sheet\'s icons draw', await blank(), []);
 });

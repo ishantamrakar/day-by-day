@@ -75,16 +75,15 @@
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
 3. **0.13.0 on develop, not released:** #67 (breathing glow), #68 (Settings pages), #69 (icon sprite), #70 (UI emoji
-   → Phosphor icons).
-4. **`feature/area-icons` (uncommitted, 2026-12-15), branch (b):** life areas wear a Phosphor icon (duotone, in the
-   area's colour) instead of an emoji. `js/core/area-icons.js` (48 icons, old emoji → icon map, `areaIconName`),
-   `js/ui/area-icon.js` (`areaIcon` / `areaLabel`), pickers via `buildIconGrid` (modals.js). Migration in
-   `loadCategories`: `icon` from the emoji, before the defaults merge; `emoji` kept for older versions
-   (data-model.md § Categories). `emojiToColor` gone from palette.js. check:icons requires every area icon's
-   duotone symbol (104 in the sprite). Test: `test-area-icons.mjs`.
-5. **Next: branch (c), the growth stages** as Phosphor plant icons in the area's colour (agreed: plant → potted plant
-   → flower → tree → evergreen; screenshots first). The last `emoji-ok:` lines then are only area-icons.js's old map.
-6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67, #68 and this.
+   → Phosphor icons), area icons (life areas wear a Phosphor icon in their colour; old emoji mapped on load, kept in
+   the data; data-model.md § Categories).
+4. **`feature/growth-icons` (uncommitted, 2026-12-15), branch (c), the last emoji branch:** growth stages are
+   Phosphor plants in the area's colour, option A of three the maintainer saw: seed (acorn) → seedling → potted →
+   budding (tulip) → blooming (flower) → tree → evergreen. `GROWTH_STAGES` holds `icon` names (labels changed with
+   them); `plantIcon` in `js/ui/area-icon.js`; check:icons requires each stage's symbol (109 in the sprite). The
+   only `emoji-ok:` lines left are area-icons.js's old-emoji map, which reads old data.
+5. **No emojis anywhere is now done** once this merges (maintainer, 2026-12-15).
+6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67–#70, area icons and this.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

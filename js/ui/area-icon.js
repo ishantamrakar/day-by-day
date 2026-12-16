@@ -14,9 +14,19 @@ export const areaSprite = (name) => `${name}-${AREA_ICON_WEIGHT}`;
 
 // An area's icon as markup: a span in the area's colour around the icon.
 export function areaIcon(cat, size = 16) {
+  return tinted(cat, areaIconName(cat), size);
+}
+
+// An area's growth plant (js/core/growth.js GROWTH_STAGES), drawn like its
+// icon: the same weight, in the area's colour.
+export function plantIcon(cat, stage, size = 20) {
+  return tinted(cat, stage.icon, size);
+}
+
+function tinted(cat, name, size) {
   const color = cat && HEX.test(cat.color || '') ? cat.color : '';
   const style = color ? ` style="--area-color:${color}"` : '';
-  return `<span class="area-icon"${style}>${icon(areaSprite(areaIconName(cat)), size)}</span>`;
+  return `<span class="area-icon"${style}>${icon(areaSprite(name), size)}</span>`;
 }
 
 // The icon followed by text, as an element. The text goes in as a text

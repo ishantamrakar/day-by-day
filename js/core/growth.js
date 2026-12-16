@@ -5,19 +5,24 @@
 // Every 24h invested in a life area (one full day of your life) advances its
 // plant one stage. Absolute, not relative: a category never regresses because
 // another one grew, which is the point. Comparison between areas still reads
-// at a glance from the stage art itself.
+// at a glance from the stage's plant itself.
 
 export const HOURS_PER_STAGE = 24;
 
+// Each stage's plant is a Phosphor icon (names only: the UI draws them in
+// the area's colour, in the area icons' weight, js/ui/area-icon.js). Picked
+// by the maintainer from a contact sheet, 2026-12-15: every stage a
+// different shape, readable at sidebar size, and a new area starts as a
+// seed rather than an empty dot. Emoji until then.
 export const GROWTH_STAGES = [
-  { art: '·',  label: 'Bare soil' },
-  { art: '🌱', label: 'Seedling' }, // emoji-ok: until the growth stages branch (NEXT.md)
-  { art: '🌿', label: 'Sprout' }, // emoji-ok: until the growth stages branch (NEXT.md)
-  { art: '☘️', label: 'Growing' }, // emoji-ok: until the growth stages branch (NEXT.md)
-  { art: '🪴', label: 'Potted' }, // emoji-ok: until the growth stages branch (NEXT.md)
-  { art: '🌳', label: 'Tree' }, // emoji-ok: until the growth stages branch (NEXT.md)
-  { art: '🌲', label: 'Evergreen' }, // emoji-ok: until the growth stages branch (NEXT.md)
-];
+  { icon: 'acorn', label: 'Seed' },
+  { icon: 'plant', label: 'Seedling' },
+  { icon: 'potted-plant', label: 'Potted' },
+  { icon: 'flower-tulip', label: 'Budding' },
+  { icon: 'flower', label: 'Blooming' },
+  { icon: 'tree', label: 'Tree' },
+  { icon: 'tree-evergreen', label: 'Evergreen' },
+]
 
 // Where a category's plant stands, plus the climb to the next stage.
 // Past the last art stage the plant stops changing but `daysDone` keeps
@@ -30,7 +35,7 @@ export function getGrowthStage(totalHours) {
   const intoStage = h - daysDone * HOURS_PER_STAGE;
   return {
     daysDone,
-    art: stage.art,
+    icon: stage.icon,
     label: stage.label,
     isMaxArt: daysDone >= GROWTH_STAGES.length - 1,
     intoStage,

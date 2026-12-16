@@ -33,7 +33,7 @@ export const RELEASES = [
       { kind: 'better', text: 'The good-spell glow breathes in and out instead of staying lit, and its words sit centred at the top. Turn the glow off in Settings → Appearance.' },
       { kind: 'better', text: 'Phones: the bar leaves room for the swipe-up bar at the bottom, and the + is bigger and softer.' },
       { kind: 'better', text: 'Settings is a window with pages: General, Appearance, Data & backup and About. On a phone, pick a page from the list.' },
-      { kind: 'better', text: 'One matching set of icons throughout, no more emoji: life areas wear an icon in their own colour (pick from 48), and the cards, focus mode and journal match.' },
+      { kind: 'better', text: 'Clean icons replace every emoji: each life area wears one in its own colour (pick from 48), and its plant grows from a seed to an evergreen.' },
     ],
   },
   {

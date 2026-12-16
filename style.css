@@ -2649,13 +2649,10 @@ html.booting #main-content { transition: none !important; }
   transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
 }
 
-/* Nothing earned yet: the bare-soil dot recedes rather than reading as a
-   zero score. */
-.sidebar-cat-growth-empty {
-  color: var(--text-muted);
-  opacity: 0.35;
-  font-size: var(--fs-label);
-}
+/* Nothing earned yet: the seed recedes rather than reading as a zero
+   score. */
+.sidebar-cat-growth-empty { opacity: 0.55; }
+.sidebar-cat-growth-empty .area-icon { color: var(--text-muted); }
 
 .sidebar-cat-growth-mult {
   font-size: var(--fs-label);

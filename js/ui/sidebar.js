@@ -20,7 +20,7 @@ import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
 import { initSidebarSwipe } from './swipe.js';
 import { icon } from './icons.js';
-import { areaIcon, areaLabel } from './area-icon.js';
+import { areaIcon, areaLabel, plantIcon } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -225,7 +225,7 @@ export function renderSidebar() {
     const first = milestones[0];
     const art = document.createElement('span');
     art.className = 'sidebar-growth-toast-art';
-    art.textContent = first.stage.art;
+    art.innerHTML = plantIcon(first.cat, first.stage, 16);
     const text = document.createElement('div');
     text.className = 'sidebar-growth-toast-text';
     if (milestones.length === 1) {
@@ -377,13 +377,13 @@ export function renderSidebar() {
     nameEl.className = 'sidebar-cat-name';
     nameEl.textContent = cat.name;
 
-    // Growth marker: the plant, plus a ×N count once past the last art stage
+    // Growth marker: the plant, plus a ×N count once past the last stage
     // so long-running areas keep visibly climbing.
     const stage = getGrowthStage(cat.totalHours);
     const growthEl = document.createElement('div');
     growthEl.className = 'sidebar-cat-growth'
       + (stage.daysDone === 0 ? ' sidebar-cat-growth-empty' : '');
-    growthEl.textContent = stage.art;
+    growthEl.innerHTML = plantIcon(cat, stage, 20);
     if (justGrew.has(cat.id)) growthEl.classList.add('sidebar-cat-growth-new');
     growthEl.title = stage.daysDone === 0
       ? `${formatHours(cat.totalHours || 0, '0m')} invested — 24h grows a seedling`

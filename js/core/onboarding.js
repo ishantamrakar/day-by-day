@@ -76,12 +76,12 @@ export function mockSeed(today = getTodayString()) {
     // Merged over the defaults by id (loadCategories), so partial is fine.
     // Every area the day modal is likely to suggest (the least-invested ones
     // with backlog tasks: Chores, General) is past 24h, so the sidebar step
-    // can show a real plant rather than bare soil.
+    // can show a real plant rather than a seed.
     [CATEGORIES_KEY]: JSON.stringify([
-      { id: 'career', totalHours: 52 },        // 🌿 sprout
-      { id: 'fitness', totalHours: 30 },       // 🌱 seedling
-      { id: 'chores', totalHours: 25 },        // 🌱
-      { id: 'general', totalHours: 26 },       // 🌱
+      { id: 'career', totalHours: 52 },        // potted
+      { id: 'fitness', totalHours: 30 },       // seedling
+      { id: 'chores', totalHours: 25 },        // seedling
+      { id: 'general', totalHours: 26 },       // seedling
       { id: 'relationships', totalHours: 8 },
     ]),
   };

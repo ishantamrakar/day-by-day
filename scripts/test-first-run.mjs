@@ -243,8 +243,8 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
       return ring.classList.contains('tour-ring-outlined') && r.top <= bar.getBoundingClientRect().top && r.bottom >= cap.bottom;
     }, sel), true);
   }
-  check('the plant step shows a real plant', await p.evaluate(() =>
-    document.querySelector('#life-sidebar .sidebar-cat-focused .sidebar-cat-chamber')?.textContent.trim()), '🌱');
+  check('the plant step shows a real plant (a seedling, not the seed)', await p.evaluate(() =>
+    document.querySelector('#life-sidebar .sidebar-cat-focused .sidebar-cat-chamber .area-icon use')?.getAttribute('href')), 'icons.svg#plant-duotone');
   check('…and still nothing reaches real storage', await appKeys(p), []);
   await tap('.tour-next');
   await p.waitForSelector('.tour-welcome-title');

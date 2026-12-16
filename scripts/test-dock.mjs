@@ -10,7 +10,7 @@
 //   item under General without asking (time logged to the wrong area);
 // - on a phone the bar never covers the last card, its targets are big
 //   enough for a thumb, and Areas opens the drawer.
-import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal } from './harness.mjs';
+import { runSuite, markOnboarded, newContext, booted, settled, getBacklog, addGoal, confirmTaskWindow } from './harness.mjs';
 import { devices } from 'playwright';
 
 const view = (p) => p.evaluate(() => ({
@@ -291,6 +291,29 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     await p.tap('#dock-bar .dock-bar-add');
     await p.waitForSelector('.add-sheet');
   }
+  // Top 5 full (2026-12-15): Task says the task goes to the backlog, so the
+  // backlog is the card brought into view, not Top 5, where it never shows.
+  await p.tap('.add-sheet-collapse');
+  for (let i = 1; i <= 5; i++) {
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.tap('.add-sheet-item[data-add="task"]');
+    await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+    await p.fill('.quick-add-modal .quick-add-input', `Phone task ${i}`);
+    await confirmTaskWindow(p);
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.tap('.add-sheet-item[data-add="task"]');
+  await p.waitForFunction(() => document.activeElement?.closest('.quick-add-modal'));
+  check('Top 5 full: Task says so and brings the backlog into view, where the task lands', await p.evaluate(() => {
+    const r = document.querySelector('#backlog-section').getBoundingClientRect();
+    return { title: document.querySelector('.quick-add-modal .quick-add-title').textContent,
+      backlogInView: r.top >= 0 && r.top < innerHeight - document.querySelector('#dock-bar').offsetHeight };
+  }), { title: 'Top 5 is full: add to Backlog', backlogInView: true });
+  await p.fill('.quick-add-modal .quick-add-input', 'Phone task 6');
+  await confirmTaskWindow(p);
+  check('…and it does land there', (await getBacklog(p)).map((b) => b.name).includes('Phone task 6'), true);
+  await p.tap('#dock-bar .dock-bar-add');
   await p.tap('.add-sheet-item[data-add="lesson"]');
   await p.waitForSelector('.journal-entry-modal');
   await p.fill('.journal-entry-modal .quick-add-input', 'Phone lesson');

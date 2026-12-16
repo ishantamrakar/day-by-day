@@ -19,6 +19,7 @@ import { getGrowthStage, GROWTH_STAGES } from '../core/growth.js';
 import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
 import { initSidebarSwipe } from './swipe.js';
+import { lockPageScroll, unlockPageScroll } from './scroll-lock.js';
 import { icon } from './icons.js';
 import { areaIcon, areaLabel, plantIcon } from './area-icon.js';
 
@@ -78,6 +79,9 @@ export function setSidebarOpen(open, { persist = true } = {}) {
   ctx.lifeSidebar.classList.toggle('collapsed', sidebarCollapsed);
   document.getElementById('main-content').classList.toggle('sidebar-open', open);
   if (ctx.sidebarScrim) ctx.sidebarScrim.hidden = !(open && isMobileLayout());
+  // Phones: the open drawer covers the page, so the page holds still behind
+  // it, like behind a modal (js/ui/scroll-lock.js).
+  if (open && isMobileLayout()) lockPageScroll('drawer'); else unlockPageScroll('drawer');
   if (ctx.dockAreasBtn) ctx.dockAreasBtn.setAttribute('aria-expanded', String(open));
   if (persist) ctx.storageSet(SIDEBAR_KEY, open ? 'open' : 'collapsed');
   // Opening is what surfaces a pending growth toast; closing must clear it.
@@ -135,6 +139,7 @@ export function initSidebar() {
     wasMobile = mobile;
     if (mobile && !sidebarCollapsed) setSidebarOpen(false, { persist: false });
     if (!mobile && ctx.sidebarScrim) ctx.sidebarScrim.hidden = true;
+    if (!mobile) unlockPageScroll('drawer'); // the drawer is a sidebar again
   });
 
   ctx.addCategoryBtn.addEventListener('click', () => ctx.openNewCategoryModal(null));

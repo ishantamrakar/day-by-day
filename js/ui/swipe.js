@@ -20,10 +20,10 @@
 // listener is passive: nothing here can delay or block a scroll.
 //
 // A swipe never starts on a slider, a text field, anything that scrolls
-// sideways, a drag handle, inside an open modal (the ⋯ sheet, focus mode),
-// or while any modal is up. During the first-run tour it only works on the
-// step that asks the user to open the sidebar; on the later steps a stray
-// swipe can't close the drawer out from under the tour.
+// sideways, a drag handle, the dock bar, inside an open modal (the ⋯ sheet,
+// focus mode), or while any modal is up. During the first-run tour it only
+// works on the step that asks the user to open the sidebar; on the later
+// steps a stray swipe can't close the drawer out from under the tour.
 
 const OPEN_ZONE = 0.4;     // fraction of the screen width a swipe-open may start in
 const DECIDE_PX = 10;      // travel before deciding horizontal vs vertical
@@ -35,6 +35,8 @@ const NO_START = [
   '.progress-slider',
   '.modal-overlay', '.row-menu-sheet', '.focus-fullscreen-overlay',
   '.task-drag-handle', '.backlog-drag-handle', '.sidebar-detail-backlog',
+  // A gesture that starts on the dock bar belongs to its buttons, not the page (maintainer, 2026-12-15).
+  '#dock-bar',
 ].join(', ');
 
 const phone = (isMobileLayout) =>

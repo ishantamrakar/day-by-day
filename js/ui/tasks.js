@@ -68,9 +68,13 @@ function addFromModal(result) {
   if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
 }
 
-// The task window, adding to Top 5. Also the dock's + → Task.
+// The task window, adding to Top 5. Also the dock's + → Task. With Top 5
+// full the task goes to the backlog (addFromModal), and the window says so
+// up front: it said "Add to Today's Top 5" until 2026-12-15.
 export function openAddGoalModal(name = '') {
-  ctx.openTaskDetailModal({ name, category: null, repeatable: false }, addFromModal);
+  const full = ctx.getActiveGoals().length >= ctx.MAX_GOALS;
+  ctx.openTaskDetailModal({ name, category: null, repeatable: false,
+    ...(full ? { title: 'Top 5 is full: add to Backlog' } : {}) }, addFromModal);
 }
 
 // The same window, for 5 to Avoid: a name and the life area its time comes

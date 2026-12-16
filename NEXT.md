@@ -77,25 +77,22 @@
 3. **0.13.0 on develop, not released:** #67 (breathing glow), #68 (Settings pages), #69 (icon sprite), #70 (UI emoji
    → Phosphor icons), area icons (life areas wear a Phosphor icon in their colour; old emoji mapped on load, kept in
    the data; data-model.md § Categories).
-4. **`feature/growth-icons` (uncommitted, 2026-12-15), branch (c), the last emoji branch:** growth stages are
-   Phosphor plants in the area's colour, option A of three the maintainer saw: seed (acorn) → seedling → potted →
-   budding (tulip) → blooming (flower) → tree → evergreen. `GROWTH_STAGES` holds `icon` names (labels changed with
-   them); `plantIcon` in `js/ui/area-icon.js`; check:icons requires each stage's symbol (109 in the sprite). The
-   only `emoji-ok:` lines left are area-icons.js's old-emoji map, which reads old data.
-5. **No emojis anywhere is now done** once this merges (maintainer, 2026-12-15).
-6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67–#70, area icons and this.
+4. **No emojis anywhere: done** (maintainer, 2026-12-15): area icons and growth plants merged (#72 the last).
+   The only `emoji-ok:` lines left are area-icons.js's old-emoji map, which reads old data.
+5. **`fix/small-fixes-2` (uncommitted, 2026-12-15):** with Top 5 full, + → Task (and Enter in the Top 5 row) opens
+   a window titled "Top 5 is full: add to Backlog" and shows the backlog card, not Top 5 (test-dock). A swipe
+   starting on the phone's bottom bar no longer opens the drawer, and the page is pinned behind the open drawer
+   (scroll-lock.js now has holders: 'modal', 'drawer'; test-touch). Two other loose ends turned out
+   already fixed: Settings' Escape (#68, test-appearance) and undo restoring `_carryover` (test-day-logic).
+6. **Release 0.13.0 when the maintainer asks** (not yet, 2026-12-15): #67–#72 and this.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends
 
 - Idle dialog trim label and crash-prompt wrap-up label were never screenshot-checked. Glance at them in a real focus session.
-- Small known bug: undoing a goal delete doesn't restore its `_carryover` entry (roadmap.md § Known Bugs).
 - Phone screenshot scripts live in `test-results/` (gitignored).
 - Hours record open questions: should deleting a backlog item take its hours off its area (today it doesn't: the work
   was done)? The sidebar's "today" bar leaves out distraction hours. The live-midnight retire path has no test.
-- Dock: choosing Task when Top 5 is full scrolls to Top 5 though it lands in the backlog. A swipe starting on the
-  bottom bar can open the drawer.
-- Settings has no Escape-to-close (its × works). Other modals close on Escape; worth matching (docs/design-system.md § Modals).
 - Dark mode step 2 (design the dark palette, mock-ups first) waits until after the weekly view and 0.10.0.
 - Lesson from test-touch: in emulated-phone tests, use `p.tap()` only where the tap itself is under test; it scrolls
   the target into view first. Open things by direct click when the check is about something else.

@@ -34,6 +34,7 @@ export const RELEASES = [
       { kind: 'better', text: 'Phones: the bar leaves room for the swipe-up bar at the bottom, and the + is bigger and softer.' },
       { kind: 'better', text: 'Settings is a window with pages: General, Appearance, Data & backup and About. On a phone, pick a page from the list.' },
       { kind: 'better', text: 'Clean icons replace every emoji: each life area wears one in its own colour (pick from 48), and its plant grows from a seed to an evergreen.' },
+      { kind: 'fixed', text: 'A task added with Top 5 full shows it goes to the backlog. Phones: the page holds still behind the open areas; a swipe on the bottom bar no longer opens them.' },
     ],
   },
   {

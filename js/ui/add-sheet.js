@@ -43,7 +43,10 @@ export function configure(c) {
 // columns leave little room.
 const ITEMS = [
   {
-    id: 'task', label: 'Task', icon: 'target-bold', card: '#goals-section',
+    // A full Top 5 sends the task to the backlog, so that's the card to show
+    // (it scrolled to Top 5 until 2026-12-15, where the task never appeared).
+    id: 'task', label: 'Task', icon: 'target-bold',
+    card: () => (ctx.isTop5Full() ? '#backlog-section' : '#goals-section'),
     hint: () => (ctx.isTop5Full() ? 'Top 5 is full: it goes to the backlog' : 'For today\'s Top 5'),
     run: () => ctx.openAddGoal(),
   },
@@ -144,7 +147,7 @@ export function openAddSheet(anchor) {
       // it was.
       queueMicrotask(() => {
         if (ctx.currentView() !== 'today') ctx.showView('today');
-        revealCard(item.card);
+        revealCard(typeof item.card === 'function' ? item.card() : item.card);
         item.run();
       });
     });

@@ -15,8 +15,8 @@
 //   4. an emoji in index.html, app.js or js/ (maintainer, 2026-12-15: no
 //      emojis anywhere; an icon instead). Comments are exempt, and so is a
 //      line marked `emoji-ok: <reason>`: the old-emoji map in
-//      js/core/area-icons.js (it reads areas saved before 2026-12-15) and
-//      the growth stages until their branch (NEXT.md). Plain text marks
+//      js/core/area-icons.js (it reads areas saved before 2026-12-15).
+//      Plain text marks
 //      (✓ ✦ × →) aren't emoji.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -89,6 +89,11 @@ const areaNames = [...areaSrc.matchAll(/\['([\w-]+)', '#[0-9a-fA-F]+'\]/g)].map(
 const fallback = (areaSrc.match(/FALLBACK_AREA_ICON = '([\w-]+)'/) || [])[1];
 if (!weight || !areaNames.length || !fallback) bad.push('js/core/area-icons.js  couldn\'t read AREA_ICONS, AREA_ICON_WEIGHT or FALLBACK_AREA_ICON');
 for (const n of [...areaNames, fallback]) use(`${n}-${weight}`, 'js/core/area-icons.js (an area icon)');
+// The growth stages' plants (js/core/growth.js) are drawn the same way.
+const growthSrc = readFileSync(join(ROOT, 'js/core/growth.js'), 'utf8');
+const plants = [...growthSrc.matchAll(/\bicon:\s*'([\w-]+)'/g)].map((m) => m[1]);
+if (!plants.length) bad.push('js/core/growth.js  couldn\'t read the GROWTH_STAGES icons');
+for (const n of plants) use(`${n}-${weight}`, 'js/core/growth.js (a growth stage)');
 // The default areas' icons must be ones the picker offers.
 const stateSrc = readFileSync(join(ROOT, 'js/core/state.js'), 'utf8');
 for (const m of stateSrc.matchAll(/\bicon:\s*'([\w-]+)'/g)) {

@@ -341,5 +341,6 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
 - **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
   viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
   symbol nothing uses, and on any emoji in the app's code (comments aside; a line marked `emoji-ok:` is let through: the
-  old-emoji map in `js/core/area-icons.js`, which reads old data, and the growth stages until their branch). The progress rings and the favicon are drawings, not icons, and stay inline.
+  old-emoji map in `js/core/area-icons.js`, which reads old data). The growth stages' plants are area-style icons too
+  (`plantIcon`), and check:icons requires each one's symbol. The progress rings and the favicon are drawings, not icons, and stay inline.
 

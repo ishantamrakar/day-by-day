@@ -61,6 +61,13 @@ await runSuite('Growth stage baselining', 8304, async ({ page, check }) => {
   await page.click('#sidebar-expand-btn');
   const shown = await toast(page);
   check('toast appears on reopen', typeof shown === 'string' && shown.includes('Fitness'), true);
+  // The plants are Phosphor icons in the area's colour (2026-12-15, emoji
+  // before): day 3 is the budding tulip, on the toast and on the card.
+  check('…with the stage\'s plant, in the area\'s colour', await page.evaluate(() => {
+    const a = document.querySelector('.sidebar-growth-toast .area-icon');
+    const fitness = JSON.parse(localStorage.getItem('daybyday_categories')).find((c) => c.id === 'fitness');
+    return a && [a.querySelector('use').getAttribute('href'), a.style.getPropertyValue('--area-color') === fitness.color];
+  }), ['icons.svg#flower-tulip-duotone', true]);
   check('milestone acknowledged once shown', await seenStage(page, 'fitness'), 3);
 
   // And it does not repeat.

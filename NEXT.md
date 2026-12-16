@@ -74,12 +74,12 @@
    the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
-3. **Releasing 0.13.0 (2026-12-15):** #67–#73 (glow, Settings pages, icon sprite, no emoji anywhere, area icons,
-   growth plants, small fixes 2). After the deploy: check on the iPhone that the page holds still behind the open
-   areas drawer (Chromium tests can't reproduce WebKit's scrolling there).
+3. **Released 0.13.0 (2026-12-15, #74, tag `v0.13.0`):** glow, Settings pages, icon sprite, no emoji anywhere,
+   area icons, growth plants, small fixes 2. To check on the iPhone: the page holds still behind the open areas
+   drawer (Chromium tests can't reproduce WebKit's scrolling there).
 4. **Next user-visible work starts a 0.14.0 entry** (and bumps package.json / package-lock.json).
-5. **Loose end:** `npm run release:draft` counts from the newest tag *reachable from develop*, but release tags sit
-   on main's merge commits, so it reported "since v0.11.0" for 0.13.0. Make it use the newest `v*` tag by version.
+5. **`release:draft` fixed (2026-12-15):** it counts from the newest `v*` tag by version; `git describe` on develop
+   missed tags on main's merge commits.
 6. **No emojis anywhere: done** (maintainer, 2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 

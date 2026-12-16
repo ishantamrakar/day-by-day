@@ -3,15 +3,17 @@
 // js/core/releases.js are rewritten by hand for users (docs/dev-workflow.md
 // § Releasing). Run: npm run release:draft
 //
-// "Since the last release" = since the newest v* tag, or, before the first
-// tag exists, since origin/main.
+// "Since the last release" = since the newest v* tag by version, or, before
+// the first tag exists, since origin/main. By version, not `git describe` on
+// develop: release tags sit on main's merge commits, which develop never
+// contains, so describe found an older tag (0.13.0's draft started at
+// v0.11.0). `tag..develop` still leaves out everything the tag shipped.
 import { execSync } from 'node:child_process';
 
 const sh = (cmd) => execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-let base;
-try { base = sh('git describe --tags --abbrev=0 --match "v*" origin/develop'); } catch { base = 'origin/main'; }
+try { sh('git fetch -q --tags origin'); } catch { console.warn('(could not fetch; using local refs)'); }
+const base = sh('git tag --list "v*" --sort=-v:refname').split('\n').filter(Boolean)[0] || 'origin/main';
 const head = 'origin/develop';
-try { sh('git fetch -q origin'); } catch { console.warn('(could not fetch; using local refs)'); }
 
 const subjects = sh(`git log ${base}..${head} --no-merges --format=%s`).split('\n').filter(Boolean);
 const groups = { feat: [], fix: [], other: [] };

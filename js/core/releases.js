@@ -27,6 +27,13 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.14.0',
+    date: '2026-12-16',
+    items: [
+      { kind: 'better', text: 'A much shorter welcome: one card and four quick steps, a sentence each, instead of a long tour.' },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-15',
     items: [

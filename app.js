@@ -1382,9 +1382,7 @@ if (tab.active) (function () {
     startFirstRunTour({
       getGoals: () => state.goals,
       addExampleGoals: () => {
-        // One short of full: the tour's "Bring one up" step promotes a
-        // backlog task into the free spot (js/ui/tour-steps.js).
-        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS - 1);
+        const examples = Onboarding.exampleGoals(state.goals, MAX_GOALS);
         state.goals.push(...examples);
         // Their logged time counts toward the areas, as if logged for real,
         // and is recorded like any other (in the sandbox's own record).
@@ -1393,11 +1391,6 @@ if (tab.active) (function () {
           g.hours = 0; // check-hours: allow — a fresh example, before its time goes through the door
           logHours({ item: g, kind: 'task', delta: h, source: 'example' });
         });
-        saveState(); render();
-      },
-      closeSidebar: () => Sidebar.setSidebarOpen(false, { persist: false }),
-      addExampleDistractions: () => {
-        state.distractions.push(...Onboarding.exampleDistractions(state.distractions, MAX_DISTRACTIONS));
         saveState(); render();
       },
       // The marker goes to REAL storage (the sandbox would forget it), then a

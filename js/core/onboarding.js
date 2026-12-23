@@ -75,7 +75,7 @@ export function mockSeed(today = getTodayString()) {
     ]),
     // Merged over the defaults by id (loadCategories), so partial is fine.
     // Every area the day modal is likely to suggest (the least-invested ones
-    // with backlog tasks: Chores, General) is past 24h, so the sidebar step
+    // with backlog tasks: Chores, General) is past 24h, so the life-areas step
     // can show a real plant rather than a seed.
     [CATEGORIES_KEY]: JSON.stringify([
       { id: 'career', totalHours: 52 },        // potted
@@ -88,15 +88,13 @@ export function mockSeed(today = getTodayString()) {
 }
 
 // After the user adds their own task, the tour fills Top 5 with examples so
-// the next steps (reorder, ⋯ menu, progress) have something to work on.
-// Returns the goals to add: up to `max` active goals in all, skipping names
-// already there. Spread over areas so the list looks like a real day.
+// the list looks like a real day. Returns the goals to add: up to `max`
+// active goals in all, skipping names already there. Spread over areas.
 const EXAMPLE_GOALS = [
   // A little time already logged, so the sidebar's "today" bars (in the
-  // areas the day modal suggests) have something in them to explain. First:
-  // the list is cut to the room left (one Top 5 spot stays free for the
-  // tour's "Bring one up", and leftovers from yesterday take some), so these
-  // go in before the rest.
+  // areas the day modal suggests) have something in them. First: the list
+  // is cut to the room left (yesterday's leftovers take some), so these go
+  // in before the rest.
   { name: 'Tidy the kitchen', category: 'chores', hours: 0.5 },
   { name: 'Read for half an hour', category: 'general', hours: 0.25 },
   { name: 'Reply to the important emails', category: 'career' },
@@ -110,19 +108,4 @@ export function exampleGoals(goals, max) {
     .filter(g => !names.has(g.name))
     .slice(0, Math.max(0, max - active.length))
     .map(g => ({ name: g.name, hours: g.hours || 0, progress: 0, category: g.category }));
-}
-
-// "5 to Avoid" is pre-filled when the tour reaches it, so the step shows a
-// lived-in list rather than asking the user to invent traps on the spot.
-const EXAMPLE_DISTRACTIONS = [
-  'Doomscrolling',
-  'Checking email every ten minutes',
-  'One more YouTube video',
-];
-export function exampleDistractions(distractions, max) {
-  const names = new Set((distractions || []).map(d => d.name));
-  return EXAMPLE_DISTRACTIONS
-    .filter(n => !names.has(n))
-    .slice(0, Math.max(0, max - (distractions || []).length))
-    .map(name => ({ name, hours: 0 }));
 }

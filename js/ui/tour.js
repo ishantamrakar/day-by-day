@@ -15,19 +15,11 @@
 //              function can pick a different element per layout (phone ⋯
 //              menu vs desktop hover buttons) or per moment (a modal opened).
 //   text     — string or function (so copy can follow what's on screen).
-//   next     — label for a "Next" button, for steps that only explain.
+//   next     — label for a "Next" button, for steps that only explain. May
+//              be a function, asked again on every tick: null hides the
+//              button until there's something to see (a drawer opened).
 //   advance  — predicate polled every tick: the step ends by itself when the
 //              user has done the thing (picked an area, added a task, …).
-//   cardBeside — () => element: on wide screens, float the card beside this
-//              instead of the target (a drag step must not cover the rows
-//              the user drags across). Inside a pop-up window this
-//              defaults to the window itself.
-//   motion   — () => [fromEl, toEl]: a looping "press and drag" hint, a
-//              dot travelling from one element to the other (drag to
-//              reorder on desktop).
-//   motionAxis — 'y' keeps that dot on a straight vertical line, down (or
-//              up) to the other element's height, the way a reorder drag
-//              actually moves.
 //   tapToContinue — for steps that only explain: a tap on the highlighted
 //              area moves on (and doesn't reach the UI under it).
 //   skip     — predicate: the step no longer applies, so pass it (pressing
@@ -88,7 +80,10 @@ export function showWelcome(cards, { startLabel, skipLabel }) {
     const skip = el('button', 'tour-btn tour-btn-quiet', skipLabel);
     primary.type = skip.type = 'button';
     cards.forEach(() => dots.appendChild(el('span', 'tour-dot')));
-    card.append(title, text, dots, primary, skip);
+    card.append(title, text);
+    // One card needs no "where am I" dots.
+    if (cards.length > 1) card.append(dots);
+    card.append(primary, skip);
     layer.appendChild(card);
     document.body.appendChild(layer);
 
@@ -136,8 +131,7 @@ export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) 
     card.append(title, text, foot);
     if (hint) { skip.hidden = true; count.hidden = true; card.classList.add('tour-card-hint'); }
     const blockers = [0, 1, 2, 3].map(() => el('div', 'tour-blocker'));
-    const motion = el('div', 'tour-motion');
-    layer.append(...blockers, motion, card);
+    layer.append(...blockers, card);
     document.body.append(layer, ring);
 
     let i = -1;
@@ -208,19 +202,6 @@ export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) 
       card.style.left = `${Math.max(m, Math.min(W - cw - m, left))}px`;
       card.style.top = `${Math.max(m, Math.min(H - ch - m, top))}px`;
       card.style.bottom = '';
-    }
-
-    // The drag hint: from the centre of one element to the other's.
-    function placeMotion() {
-      const pair = step.motion && !typing() ? step.motion() : null;
-      if (!pair || !pair[0] || !pair[1]) { motion.style.display = 'none'; return; }
-      const a = pair[0].getBoundingClientRect(), b = pair[1].getBoundingClientRect();
-      const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
-      Object.assign(motion.style, {
-        display: 'block', left: `${x0}px`, top: `${y0}px`,
-      });
-      motion.style.setProperty('--dx', step.motionAxis === 'y' ? '0px' : `${b.left + b.width / 2 - x0}px`);
-      motion.style.setProperty('--dy', `${b.top + b.height / 2 - y0}px`);
     }
 
     function place() {
@@ -295,14 +276,15 @@ export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) 
       if (float) {
         // A target inside a pop-up window: float beside the WINDOW, level
         // with the target, so the card never covers the window's controls.
-        const box = (step.cardBeside && step.cardBeside()) || target.closest('.modal-overlay > *');
+        const box = target.closest('.modal-overlay > *');
         floatBeside(box ? box.getBoundingClientRect() : unionRect(els), unionRect(els).top);
       }
-      placeMotion();
       layer.classList.toggle('tour-no-target', !target);
       title.textContent = textOf(step.title);
       title.hidden = !title.textContent;
       text.textContent = textOf(step.text);
+      next.textContent = textOf(step.next);
+      next.hidden = !next.textContent;
       // Moved since the last place() (mid-scroll, a re-render, a drawer
       // sliding in)? Then not ready; tick() decides when it is.
       const now = target ? JSON.stringify(unionRect(els)) : 'none';
@@ -338,8 +320,6 @@ export function runSteps(steps, { skipLabel = 'Skip tour', hint = false } = {}) 
       bar.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
       count.setAttribute('aria-label', `Step ${i + 1} of ${steps.length}`);
       ring.classList.toggle('tour-ring-tap', !!step.tapToContinue);
-      next.hidden = !step.next;
-      next.textContent = step.next || '';
       card.classList.remove('tour-fade');
       void card.offsetWidth;
       card.classList.add('tour-fade');

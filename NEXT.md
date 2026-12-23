@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-22*
 
 ## Where things stand
 
@@ -74,13 +74,24 @@
    the flaky check that 0.12.1 fixed, #65). Tags v0.12.0 and v0.12.1; the v0.12.1 tag first went on the wrong
    commit and was moved to main's #66 merge. Next user-visible work starts a 0.13.0 entry.
 2. **Lesson for releases:** `git fetch origin` before tagging `origin/main`, or the tag lands on the old main.
-3. **Released 0.13.0 (2026-12-15, #74, tag `v0.13.0`):** glow, Settings pages, icon sprite, no emoji anywhere,
-   area icons, growth plants, small fixes 2. To check on the iPhone: the page holds still behind the open areas
-   drawer (Chromium tests can't reproduce WebKit's scrolling there).
-4. **Next user-visible work starts a 0.14.0 entry** (and bumps package.json / package-lock.json).
-5. **`release:draft` fixed (2026-12-15):** it counts from the newest `v*` tag by version; `git describe` on develop
-   missed tags on main's merge commits.
-6. **No emojis anywhere: done** (maintainer, 2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.
+3. **Released 0.13.0 (2026-12-15, #74, tag `v0.13.0`).** Check on the iPhone: the page holds still behind the open
+   areas drawer (Chromium tests can't reproduce WebKit's scrolling there).
+4. **"More inviting, less clutter" (maintainer, 2026-12-16), three branches, built with parallel agents:**
+   - `feature/short-tour` (this branch): the tour is one welcome card, 4 steps and a finish card, one sentence each
+     (was 3 cards + 41 steps). A step that takes several taps stays one step (tour.js: `next` may be a function).
+     Starts the 0.14.0 entry (package.json bumped).
+   - Next, the quieter Today (`feature/quiet-today`, built, patch below): mock-up B, with the progress rings KEPT: 5 to Avoid,
+     Journal, Backlog and an empty This Week fold to slim rows until used; subtitles, tagline, quote banner and
+     helper sentences go; task rows one line on desktop, row buttons on hover.
+   - Then the garden (0.15.0; plan: the same `~/.claude/plans/` file as History, now rewritten for it). Glass plants
+     grown from logged hours and days, a plot per area, a Garden page with a Collection, points, a real sky. Built
+     and tested, no UI yet: `feature/garden-core`, then `feature/garden-sky`.
+   - Garden look, round 5 (2026-12-22), mock-ups in progress: plants baked from 3D as white glass and tinted per
+     area; the home header goes (name to the sidebar's foot, clock moved); a small Today card with only the focus
+     areas; focus mode shows only the current area, about the bottom 15%; irregular gusts, rare and seasonal visitors.
+   - **Patches against b943d71 and the mock-ups are in `.claude/worktrees/patches/` and `.claude/worktrees/garden5/`**
+     (git-ignored). Not in the session scratchpad: that gets cleaned, and lost them once.
+5. **No emojis anywhere: done** (2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.
 7. **After 2027-01-01:** retire the four legacy storage keys (G3, sync S1), then the local-only command layer (S2).
 
 ## Open threads / loose ends

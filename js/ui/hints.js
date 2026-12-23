@@ -1,9 +1,9 @@
 // UI: one-off tips, each shown once, the first time its screen appears.
 //
-// The first-run tour ends with "more tips will appear as you go": these are
-// they. Each covers a screen the tour can't open for you (a running focus
-// session, its wrap-up). Same engine as the tour (runSteps, one step, "Got
-// it"), so they look and behave alike. Which have been shown is kept in
+// The first-run tour is short on purpose (js/ui/tour-steps.js): these pick
+// up where it stops. Each covers a screen the tour can't open for you (a
+// running focus session, its wrap-up). Same engine as the tour (runSteps,
+// one step, "Got it"), so they look and behave alike. Which have been shown is kept in
 // HINTS_SEEN_KEY (js/core/onboarding.js).
 //
 // Never during the tour or its replay (example data in the sandbox, and one

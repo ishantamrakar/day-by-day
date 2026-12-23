@@ -1,7 +1,7 @@
 // One-off tips (js/ui/hints.js).
 //
-// Why this exists (2026-12-10): the tour ends promising "more tips will appear
-// as you go". Each tip covers a screen the tour can't open (a running focus
+// Why this exists (2026-12-10): the tour is short and leaves the rest to
+// these tips. Each tip covers a screen the tour can't open (a running focus
 // session, its wrap-up), must show exactly once, and must look like a tip, not
 // a second tour (no "Skip tour", no progress bar). Every other suite marks the
 // tips seen (harness.mjs markOnboarded); this one starts with none seen.

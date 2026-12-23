@@ -66,6 +66,77 @@ the user changed keeps theirs, and the next save stores it. `emoji` is never rem
 reading the same data still has something to show; nothing reads it except that conversion.
 `totalHours` is a running total, changed only through the hours door (below) and checked against the hours record: since 2026-12-10 it equals the sum of the record's entries for that area, so it is rebuildable from them. Under sync it stays a cached sum of hour-delta commands (see [sync.md](sync.md) § Conflict rules).
 
+### Archived day (`daybyday_history` entry)
+```js
+{
+  date, goals, quickDone, distractions, successes, failures, focusSessions,
+  focusIntentions? /* since 2026-12-11, only when set: { [catId]: hours } */,
+  journalAt?       /* since 2026-12-11, only when set: [ms] */,
+  focusCategoryIds? /* since 2026-12-22, only when set: the day's focus areas */
+}
+```
+Written once by `archiveDay` (`js/core/state.js`) and never edited (past hours change through the hours record,
+below). Optional fields are left out when empty, so an older version reading the archive sees the shape it knows.
+`focusCategoryIds` is what the garden needs: only a day an area was in focus feeds its nursery plant. Days archived
+before it have none, so the garden can't grow backwards.
+
+### Garden: derived, then the choices applied
+`computeGarden(input, choices)` (`js/core/garden.js`) works in two layers (maintainer, 2026-12-16):
+
+1. **Derived.** What grows comes from the archive, today's state, the hours record and the categories. Nothing about
+   growth is saved, backups and sync already carry its inputs, and a correction to past hours re-grows it. Per-area
+   hours per day come from `dayRecord` (corrections applied, distractions counted).
+2. **Applied.** What the user chose (convert, clear, replant, place) is the one thing stored, as an append-only log in
+   `daybyday_garden` (below). It is replayed day by day on top of the growth: each action on its `on` day, after that
+   day's growing and before its neglect, in log order. An action that no longer fits (a plant gone, too few points, a
+   stale id after a correction re-grew the plot) is skipped and listed in `skipped`, never thrown. The points balance
+   is derived from the log and stored nowhere.
+
+The replay sees the areas as they are now, so archiving or deleting one later must not undo what was done in it: a
+deleted area has no plot, but it still grows and replays, and its points and collected plants stay (2026-12-22).
+
+The rules are `GARDEN_RULES`, versioned: changing one re-derives everyone's past, so bump `version` and keep the old
+numbers for gardens already grown if that matters. Grid and footprints are `GRID`.
+
+```js
+{
+  rulesVersion,
+  points: { earned, spent, balance },
+  plots: [{ areaId, archived, inFocus, lastTendedDay, daysUntended,
+            plants: [{ id, areaId, species, rarity, size, status /* healthy | wilting | withered */, points,
+                       heritage, replanted, plantedOn, grownFrom, grownTo, hours, days, spanDays, facts,
+                       pos: { x, y } | null /* null: the plot is full; it takes the next spot that frees */ }],
+            seedlings: [{ id, areaId, species, seedling: true, size: 'small', plantedOn, pos,
+                          hours, needHours, days, needDays, spanDays, needSpanDays }],
+            // One each, all fed by the same focus hours; null when nothing grows and the area isn't in focus.
+            nursery: { small, shrub, tree /* each { hours, needHours, days, needDays, spanDays, needSpanDays,
+                                                    startedOn, leaning } */ } | null }],
+  collection: [{ species, name, rarity, size, found, count, alive, lost, converted, lostOn,
+                 plants: [{ id, areaId, plantedOn, lostOn, converted, convertedOn, points? }] }],
+  skipped: [{ index /* in the log */, type, reason }],
+}
+```
+
+Plant ids: `<areaId>#heritage`, `<areaId>#<size><n>` (the n-th of that size the area grew, lost and converted ones
+included), `<areaId>#replant<i>` (i = the replant action's index in the log). `pos` is in the plot's unit disc seen
+from above: x across, y depth (−1 back, +1 front). `layoutPlot(plot)` gives plants and seedlings back to front, for a
+front view.
+
+### Garden choices (`daybyday_garden`)
+```js
+{ v: 1, actions: [
+  { type: 'convert', plantId, on: 'YYYY-MM-DD', at: ISO }, // → points; it leaves the plot, stays in the collection
+  { type: 'clear',   areaId, on, at },                     // converts every living plant in the plot then
+  { type: 'replant', areaId, species, on, at },            // a seedling of a species lost before, for points
+  { type: 'place',   plantId, x, y, on, at },              // snapped to the grid; refused outside or overlapping
+] }
+```
+Append-only: an action is never edited or removed, so its index is a stable id (the replanted seedling's). `on`
+decides when it applies, never earlier than the action before it; `at` is informational. The UI asks `canConvert` /
+`canReplant` / `placeOk` before appending, the same checks the replay uses, so the two can't disagree. `readChoices`
+turns anything unreadable into an empty log; a log with a newer `v` is not applied (each action skipped as
+`version`). Its own independent key (2026-12-16), allowed in the G2 window: the store's format doesn't change.
+
 ## Hours record (`daybyday_ledger`)
 
 The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `setHours` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.

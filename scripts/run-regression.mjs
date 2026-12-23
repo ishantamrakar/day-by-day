@@ -4,7 +4,8 @@
 // you want the whole picture from one run.
 //
 // In parallel (2026-12: one after another took ~4 minutes). Safe because
-// every suite starts its own server on its own port and its own browser, so
+// every suite starts its own server on its own port and its own browser (or,
+// like test-garden-core, is plain node over js/core and needs neither), so
 // nothing is shared. Each suite's output is held back and printed whole when
 // it finishes, so the log stays readable.
 //
@@ -44,6 +45,7 @@ const SUITES = [
   'scripts/test-growth.mjs',         //   5s
   'scripts/test-quiet-today.mjs',    //   9s (local, 2026-12-16)
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
+  'scripts/test-garden-core.mjs',    //  <1s, node only: no server, no browser (2026-12-16)
 ];
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));

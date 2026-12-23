@@ -80,15 +80,21 @@
    - Merged: `feature/short-tour` (#75, 2026-12-22): the tour is one welcome card, 4 steps and a finish card, one sentence each
      (was 3 cards + 41 steps). A step that takes several taps stays one step (tour.js: `next` may be a function).
      Started the 0.14.0 entry (package.json bumped).
-   - The quieter Today (`feature/quiet-today`, this branch): mock-up B, with the progress rings KEPT: 5 to Avoid,
-     Journal, Backlog and an empty This Week fold to slim rows until used; subtitles, tagline, quote banner and
-     helper sentences go; task rows one line on desktop, row buttons on hover.
-   - Then the garden (0.15.0; plan: the same `~/.claude/plans/` file as History, now rewritten for it). Glass plants
-     grown from logged hours and days, a plot per area, a Garden page with a Collection, points, a real sky. Built
-     and tested, no UI yet: `feature/garden-core`, then `feature/garden-sky`, once this merges.
-   - Garden look, round 5 (2026-12-22), mock-ups in progress: plants baked from 3D as white glass and tinted per
-     area; the home header goes (name to the sidebar's foot, clock moved); a small Today card with only the focus
-     areas; focus mode shows only the current area, about the bottom 15%; irregular gusts, rare and seasonal visitors.
+   - Merged: `feature/quiet-today` (#76, 2026-12-22): empty cards fold to slim rows, helper text gone, rings kept.
+   - **The garden (0.15.0)**; plan: the same `~/.claude/plans/` file as History, now rewritten for it. **One branch,
+     `feature/garden`, one commit per step, one PR at the end** (maintainer, 2026-12-22). Merge develop into it now
+     and then. Steps:
+     1. The rules, pure and tested, no UI (`js/core/garden.js`); each archived day now keeps its focus areas, which
+        is what plants grow from.
+     2. The sky: real sun, moon, seasons, "Your city" in Settings. Patch ready.
+     3. The Today scene, then focus mode, then the Garden page, then the creatures. The release line comes with the
+        first step a user can see.
+   - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
+     "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
+     its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom
+     15%, a larger "seedling" until it has a species. A good spell replaces the date.
+   - To decide when the Today scene is wired: where the garden's start date is stored (`computeGarden` takes it as
+     `startDate`). Meadowglass, the "mix of everything" species, had no art; it is being drawn.
    - **Patches against b943d71 and the mock-ups are in `.claude/worktrees/patches/` and `.claude/worktrees/garden5/`**
      (git-ignored). Not in the session scratchpad: that gets cleaned, and lost them once.
 5. **No emojis anywhere: done** (2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.

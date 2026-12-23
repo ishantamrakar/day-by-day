@@ -39,5 +39,12 @@ export const STORE_VERSION = 2;
 // and an absent key is how boot knows to write the opening balance.
 export const LEDGER_KEY = 'daybyday_ledger';
 
+// The garden's choices: an append-only log { v: 1, actions: [...] } of what
+// the user did in it (convert, clear, replant, place), replayed on top of the
+// garden derived from history (js/core/garden.js readChoices, computeGarden).
+// Its own independent key (2026-12-16), which the G2 window allows: the store's
+// format doesn't change, and an older version simply never reads it.
+export const GARDEN_KEY = 'daybyday_garden';
+
 // The prefix backup/restore sweeps. Kept here so it can't drift from the keys.
 export const KEY_PREFIX = 'daybyday_';

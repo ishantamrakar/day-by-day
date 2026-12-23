@@ -46,6 +46,7 @@ that section header and is headed for the named file.
 | One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |
 | Growth stages, milestones, baselining | ✅ `js/core/growth.js` |
+| The Garden's rules: parallel nursery (small, shrub, tree), plots, species and rarity, neglect, heritage, collection, points, choices replay (convert, clear, replant, place), layout grid | ✅ `js/core/garden.js` (`computeGarden(input, choices)`, `GARDEN_RULES`, `GRID`, `SPECIES`, `focusByDayFrom`, `decideSpecies`, `plantPoints`, `replantCost`, `canConvert`, `canReplant`, `placeOk`, `layoutPlot`, `readChoices`); growth derived from history (per-day hours via `dayRecord`), the user's choices from `daybyday_garden`; `archiveDay` (state.js) keeps `focusCategoryIds`. Tested in node by `scripts/test-garden-core.mjs`. No UI yet |
 | Daily intentions rules (reading, input parsing, selection filter) | ✅ `js/core/intentions.js` |
 | Intention fields under the focus pickers (`makeIntentionFields`) | ✅ `js/ui/intentions.js` |
 | Dates, `dayHasWork`, `findLastActiveDay`, default state | ✅ `js/core/day.js` |
@@ -210,7 +211,7 @@ The layering above exists so a native port is a port, not a rewrite:
 |-----|----------|
 | `daybyday_store` | **Unified store (source of truth, Phase 3).** See [data-model.md](data-model.md). |
 | `daybyday_data` | Today's state object — legacy, still written as a backup |
-| `daybyday_history` | Every archived day, kept for good: `{date, goals, quickDone, distractions, successes, failures, focusSessions, focusIntentions?}` (`archiveDay`, `js/core/state.js`). Until 2026-12-10 only the last 30 were kept and `quickDone` was left out; `focusIntentions` and `journalAt` (only when set) since 2026-12-11 |
+| `daybyday_history` | Every archived day, kept for good: `{date, goals, quickDone, distractions, successes, failures, focusSessions, focusIntentions?, journalAt?, focusCategoryIds?}` (`archiveDay`, `js/core/state.js`). Until 2026-12-10 only the last 30 were kept and `quickDone` was left out; `focusIntentions` and `journalAt` (only when set) since 2026-12-11; `focusCategoryIds` (only when set) since 2026-12-16, for the garden |
 | `daybyday_layout` | Card column order (JSON) |
 | `daybyday_backlog` | Persistent backlog array |
 | `daybyday_categories` | Categories with all-time `totalHours` |
@@ -223,6 +224,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
 | `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
+| `daybyday_garden` | The garden's choices (2026-12-16): an append-only log `{ v: 1, actions: [{ type: 'convert' \| 'clear' \| 'replant' \| 'place', on, at, … }] }` (`GARDEN_KEY`, `js/core/keys.js`), replayed on top of the garden grown from history; the points balance is derived from it. Absent = no choices yet. See [data-model.md](data-model.md) § Garden choices |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 
 ## Data model

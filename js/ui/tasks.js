@@ -22,6 +22,7 @@ import { isDragging } from './drag.js';
 import { makeRowMenuButton } from './row-menu.js';
 import { moveOne } from '../core/order.js';
 import { icon } from './icons.js';
+import { syncFold } from './card-fold.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -65,7 +66,6 @@ function addFromModal(result) {
   ctx.state.goals.push({ name: result.name, hours: 0, progress: 0, category: result.category || null, repeatable: result.repeatable });
   goalInputEl.value = '';
   ctx.saveState(); ctx.render(); pulseBlobEvent('add');
-  if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
 }
 
 // The task window, adding to Top 5. Also the dock's + → Task. With Top 5
@@ -101,6 +101,10 @@ export function renderGoals() {
     const realIndex = ctx.state.goals.indexOf(goal);
     goalsListEl.appendChild(createGoalElement(goal, realIndex, i + 1));
   });
+  // Phones only (style.css): with no add row, an empty Top 5 says where
+  // adding lives.
+  const hint = document.getElementById('goals-empty-hint');
+  if (hint) hint.hidden = active.length > 0;
 }
 
 function createGoalElement(goal, index, displayNumber) {
@@ -183,9 +187,13 @@ function createGoalElement(goal, index, displayNumber) {
     ];
   });
 
-  trailing.push(demoteBtn);
-  trailing.push(focusBtn);
-  trailing.push(deleteBtn);
+  // The hover buttons, together: on a computer they float over the row's
+  // top edge instead of taking room from the name (style.css § One line per
+  // Top 5 task); elsewhere the wrapper is display: contents.
+  const tools = document.createElement('span');
+  tools.className = 'task-row-tools';
+  tools.append(demoteBtn, focusBtn, deleteBtn);
+  trailing.push(tools);
   trailing.push(menuBtn);
   topRow.append(dragHandle, number, name, ...trailing);
 
@@ -214,8 +222,9 @@ function createGoalElement(goal, index, displayNumber) {
     render: renderHoursPill,
   });
 
+  // No "Progress" word beside it (maintainer, 2026-12-16): the slider and its
+  // % say it, and the aria-label names it.
   const pg = document.createElement('div'); pg.className = 'log-group';
-  const pl = document.createElement('label'); pl.textContent = 'Progress';
   const ps = document.createElement('input');
   ps.type = 'range'; ps.className = 'progress-slider'; ps.setAttribute('aria-label', 'Progress'); ps.min = '0'; ps.max = '100'; ps.step = '5';
   ps.value = goal.progress || 0;
@@ -245,7 +254,7 @@ function createGoalElement(goal, index, displayNumber) {
       ctx.renderSummary();
     }
   });
-  pg.append(pl, ps, pv);
+  pg.append(ps, pv);
 
   // Repeat icon — sits in log row, only visible when repeatable
   const repeatIcon = document.createElement('span');
@@ -286,6 +295,7 @@ export function renderDistractions() {
     distractionsListEl.appendChild(el);
     ctx.setupTaskDrag(el, distractionsListEl, 'distraction');
   });
+  syncFold('distractions', ctx.state.distractions.length === 0);
 }
 
 function createDistractionElement(dist, index) {

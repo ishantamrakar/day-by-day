@@ -90,11 +90,10 @@ that section header and is headed for the named file.
 | Adding Top 5 goals and distractions (inputs, + buttons) | ✅ `js/ui/tasks.js` |
 | Top 5 goal rows and distraction rows (`renderGoals`, `renderDistractions`) | ✅ `js/ui/tasks.js` |
 | Click-to-edit text (`makeEditable`), progress slider fill (`updateSliderFill`) | ✅ `js/ui/editable.js` |
-| Summary card (figures, four rings, breakdown bars, encouragement line) | ✅ `js/ui/summary.js` |
+| Progress card (figures, four rings) | ✅ `js/ui/summary.js` |
 | Summary maths (hour totals, average progress, ring fractions and caps) | ✅ `js/core/summary.js` |
 | Backlog visibility (focus filter, General as inbox, visible slot → index) | ✅ `js/core/backlog.js` |
-| Nudge banner (show, dismiss, timers, "All 5 goals set") | ✅ `js/ui/nudges.js` |
-| Nudge messages, focus-check message, nudge intervals | ✅ `js/core/nudges.js` |
+| Empty cards folding to a slim row, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty)`, called by each card's renderer: tasks.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
 
 **Core modules take their data as arguments.** `pendingGrowthMilestones(cats)`,
 `intentionsAllMetToday(state, categories)` and friends never read module state,
@@ -293,7 +292,7 @@ IIFE in `'use strict'`. What it does, top to bottom:
 
 **`window.DayByDayApp`.** `{ getState, getGoals, getDistractions, getStore, storageGet, storageSet, activity }`. Read by the smoke and regression scripts; no module in `js/` depends on it.
 
-**Boot.** Restore card layout → `render()` → day-transition modal or legacy carryover banner → card drag handles → crashed-focus-session check → `initSidebar()` → `initNudges()`.
+**Boot.** Restore card layout → `render()` → day-transition modal or legacy carryover banner → card drag handles → crashed-focus-session check → `initSidebar()`.
 
 ## Module internals worth knowing
 
@@ -351,12 +350,3 @@ Notes on code that used to live in `app.js`, kept here because they explain *why
 - Cards have `data-card-id` + `draggable-card` for reordering
 - Scripts: a single `<script type="module" src="app.js">` (auto-deferred, runs after parse). Everything else is imported from it.
 - **No carryover banner** (removed 2026-11). The day-transition modal is the only UI that consumes `_carryover`. If leftovers are pending at boot with no new day to announce (the tab crossed midnight, which saves the new day at once, then the page reloaded before the modal was answered), `settlePendingCarryover()` in app.js reopens the modal for the most recent archived day; if there were none, it rescues to the backlog rather than leave leftovers pending.
-
-## Nudges (js/core/nudges.js, js/ui/nudges.js)
-
-- Motivational nudge every 25 min, guilt-trip check every 40 min (`NUDGE_INTERVAL_MS`, `GUILT_CHECK_INTERVAL_MS` in core)
-- Nudge banner stays until dismissed; new messages replace current text
-- 15 wisdom messages (4,000 Weeks) + 10 motivational messages, both in `js/core/nudges.js`. `buildGuiltTripMessage(goals, dists)` takes the day's data as arguments and returns `null` when there is nothing to reflect on; the 40-min timer then shows a wisdom line instead
-- **No browser (OS) notifications.** Removed 2026-11: the Notification API never delivered reliably, and real notifications are planned for the native macOS/iOS/Android builds instead (roadmap.md § Product Vision). The global keeps its `DayByDayNotifications` name so callers didn't change
-- Public API: `window.DayByDayNotifications = { onGoalsUpdated, showNudge, getWisdom }`, published by `initNudges()`. Callers in `js/ui/` still go through the global, guarded by `if (window.DayByDayNotifications)`
-- `initNudges({ getGoals, getDistractions })` is the last call of app.js boot, so the global is absent during the boot render (as it was when the nudges lived in a classic script loaded after app.js). It starts the timers 50 ms later and shows the first nudge 1.5 s after that

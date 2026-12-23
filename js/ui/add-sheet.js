@@ -145,11 +145,7 @@ export function openAddSheet(anchor) {
       // removal, so it runs before this one). Scrolling while the page is
       // still pinned does nothing, and the next window would pin it where
       // it was.
-      queueMicrotask(() => {
-        if (ctx.currentView() !== 'today') ctx.showView('today');
-        revealCard(typeof item.card === 'function' ? item.card() : item.card);
-        item.run();
-      });
+      queueMicrotask(() => runItem(item));
     });
     grid.appendChild(b);
   });
@@ -163,6 +159,22 @@ export function openAddSheet(anchor) {
   addCollapse(overlay, sheet, anchor, close);
   const first = grid.querySelector('button:not(:disabled)');
   if (first) first.focus({ preventScroll: true });
+}
+
+function runItem(item) {
+  if (ctx.currentView() !== 'today') ctx.showView('today');
+  revealCard(typeof item.card === 'function' ? item.card() : item.card);
+  item.run();
+}
+
+// One choice without the sheet: a folded card's slim row on a phone opens
+// its own choice straight away (js/ui/card-fold.js). Called from a tap, so
+// the keyboard is primed the same way.
+export function runChoice(id) {
+  const item = ITEMS.find(i => i.id === id);
+  if (!item || (item.disabled && item.disabled())) return;
+  primeKeyboard();
+  runItem(item);
 }
 
 // iPhone Safari opens the keyboard only for a field focused during the tap

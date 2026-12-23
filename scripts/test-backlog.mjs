@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession, noonToday } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, openCard, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession, noonToday } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -109,19 +109,18 @@ await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
   // layout changes under the pointer: hover the handle first (Playwright
   // waits until it's stable and hittable), let the page settle, THEN measure
   // where to press. Measuring first pressed the hours pill instead.
-  //
-  // And wait for the first nudge banner (js/ui/nudges.js shows it on a timer
-  // after boot; it then stays). It pushes the whole page down, and when it
-  // arrived mid-drag on a slow CI machine the press missed the handle (2026-12-10).
-  await page.waitForSelector('#nudge-banner:not(.hidden)');
   const handle = page.locator('#goals-list .task-item', { hasText: 'Charlie' }).locator('.task-drag-handle');
   await handle.hover();
   await settled(page);
   const hb = await handle.boundingBox();
   const from = { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 };
+  // The backlog is empty, so its card is folded to its slim row
+  // (js/ui/card-fold.js): the drop lands on the row, and must still demote.
+  check('the empty backlog is a slim row to drop on', await page.evaluate(() =>
+    document.getElementById('backlog-section').classList.contains('card-folded')), true);
   const to = await page.evaluate(() => {
-    const r = document.getElementById('backlog-list').getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + 10 };
+    const r = document.getElementById('backlog-section').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -251,17 +250,7 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
 });
 
 await runSuite('Small UI rules', 8310, async ({ page, check }) => {
-  // ── The encouragement line agrees in number ──
-  await addGoal(page, 'Only goal');
-  await page.evaluate(() => {
-    const s = document.querySelector('#goals-list .progress-slider');
-    s.value = '100';
-    s.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  // The line updates when Top 5 re-renders after the completion animation.
-  await page.waitForFunction(() => !document.querySelector('#goals-list .task-item'));
-  const line = await page.textContent('#encouragement-text');
-  check('one finished goal is not "All 1 goals"', /All 1 goals/.test(line), false);
+  // ── Counts read right ──
   check('the backup summary says "1 task", not "1 tasks"', describeBackup({ keys: {
     daybyday_store: JSON.stringify({ entities: { a: {} }, sessions: [{}], categories: [{}] }),
   } }), '1 task · 1 focus session · 1 life area');
@@ -325,6 +314,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
   const modalOpen = () => page.waitForSelector('.quick-add-modal-overlay .quick-add-title');
 
   // ── 1. The backlog card's + opens the modal ──
+  await openCard(page, 'backlog');
   await page.click('#add-backlog-btn');
   await modalOpen();
   check('+ with nothing typed opens the modal, titled for the backlog', await modalTitle(), 'Add to Backlog');

@@ -31,7 +31,7 @@ export async function markOnboarded(pageOrContext) {
 }
 
 // Randomness is pinned in every test page: the app picks a random focus
-// quote, nudge and background-shape layout, and a test whose outcome depends
+// quote and background-shape layout, and a test whose outcome depends
 // on which one it got is a test that fails one run in five and never locally
 // (2026-12: one of the seven quotes overflowed the focus tools). Math.random
 // becomes a seeded generator (mulberry32), restarted on every navigation, so
@@ -198,9 +198,20 @@ export async function addGoal(page, name) {
 }
 
 export async function addBacklogItem(page, name) {
+  await openCard(page, 'backlog');
   await page.fill('#backlog-input', name);
   await page.press('#backlog-input', 'Enter');
   await confirmTaskWindow(page);
+}
+
+// An empty 5 to Avoid, Journal, Backlog or This week is folded to its slim
+// row (js/ui/card-fold.js), with no add row to type in: a click on the row
+// opens it (on a computer). Nothing to do if the card is already open. The
+// fold is drawn by the same render that drew the card, so visibility now is
+// the answer, not a race.
+export async function openCard(page, id) {
+  const slim = page.locator(`[data-card-id="${id}"] .card-slim-btn`);
+  if (await slim.isVisible()) await slim.click();
 }
 
 // Presses the open task window's Add (or Log completed task's "Mark as done").

@@ -7,14 +7,18 @@
 - Live clock — synced to system minute boundary, no seconds
 - **Top 5 goals** — hour logging, progress slider, rank badges (#1–#5), intra-list drag reorder
 - **Goal completion** — slider hits 100% → `.task-completing` animation → moves to Done Today. The re-render that removes it waits for any drag or inline edit in progress to finish (see drag-drop.md § The completion window)
-- **Done Today** — two groups (Top 5 / Quick wins), top 3 visible, `+ N more` toggle, entrance animation on newest item (`js/ui/done-today.js`)
+- **Done today** — two groups (finished Top 5 goals, then quick wins; no group headers since 2026-12-16, the rows' looks tell them apart), top 3 visible, `+ N more` toggle, entrance animation on newest item (`js/ui/done-today.js`)
 - **Quick wins** — ad-hoc completed tasks with optional hours; hours badge is inline-editable; clickable category pill assigns/changes the life area (reuses the shared `createCategoryPill` picker)
 - **5 Distractions** — hour logging, drag reorder
-- **Summary rings** — 4 SVG rings: avg progress (green), goal hours (mint), distraction hours (rose), quick wins hours (orange). Painted by `js/ui/summary.js`; totals, average and fill fractions come from `js/core/summary.js`
+- **Progress card** (titled "Progress") — 4 SVG rings, no per-goal bars under them (2026-12-16): avg progress (green), goal hours (mint), distraction hours (rose), quick wins hours (orange). Painted by `js/ui/summary.js`; totals, average and fill fractions come from `js/core/summary.js`
 - **Journal** — wins + lessons, mood/sentiment tracking, and today's focus sessions as collapsed pills with an expandable detail panel (`js/ui/journal.js`)
-- **Backlog** — unlimited items. **Adding:** Enter in the card's input and the card's **+** both open the task modal (name, life area, repeatable), pre-filled with anything already typed, the same modal Top 5's + uses, titled "Add to Backlog" (`openAddToBacklogModal` in `js/ui/backlog.js`, shared with focus mode); promote (→ Top 5) / demote (→ backlog); `fromBacklog: true` flag on promoted goals. **Hours and progress survive the round trip** — shelve a part-done task and resume exactly where you left off. All four demote paths (Backlog button, cross-card drag, `rescueCarryoverToBacklog`) and all three promote paths (Promote button, backlog-card drag, sidebar drag) carry `hours` + `progress` + `prevHours` (earlier days' hours, the goal's "Xh prev" badge); backlog entities persist `progress` and `prevHours` in the store. Every promote/demote copy is built by `goalToBacklogItem` / `backlogItemToGoal` in `js/core/backlog.js`, so no route can drop a field. Category totals are unaffected — they accumulate on hours-editor deltas only, so a round trip can't double-count. The card shows items in today's focus categories (`state.focusCategoryIds`) **plus everything in General**; with no focus set it shows all. General is the backlog's inbox — newly typed items are stamped `category: 'general'` and are never hidden by the focus filter, so a task can't vanish the moment it's entered. File it into a life area via the category picker whenever you like. Hidden items get a muted "N more tasks in other life areas" note and stay reachable via the sidebar category expansions (`isBacklogItemVisible` / `backlogVisibleSlotToIndex` in `js/core/backlog.js` decide visibility and map visible drop slots back to array indices; `app.js` keeps thin wrappers bound to the live state)
+- **Backlog** — unlimited items. **Adding:** Enter in the card's input and the card's **+** both open the task modal (name, life area, repeatable), pre-filled with anything already typed, the same modal Top 5's + uses, titled "Add to Backlog" (`openAddToBacklogModal` in `js/ui/backlog.js`, shared with focus mode); promote (→ Top 5) / demote (→ backlog); `fromBacklog: true` flag on promoted goals. **Hours and progress survive the round trip** — shelve a part-done task and resume exactly where you left off. All four demote paths (Backlog button, cross-card drag, `rescueCarryoverToBacklog`) and all three promote paths (Promote button, backlog-card drag, sidebar drag) carry `hours` + `progress` + `prevHours` (earlier days' hours, the goal's "Xh prev" badge); backlog entities persist `progress` and `prevHours` in the store. Every promote/demote copy is built by `goalToBacklogItem` / `backlogItemToGoal` in `js/core/backlog.js`, so no route can drop a field. Category totals are unaffected — they accumulate on hours-editor deltas only, so a round trip can't double-count. The card shows items in today's focus categories (`state.focusCategoryIds`) **plus everything in General**; with no focus set it shows all. General is the backlog's inbox — newly typed items are stamped `category: 'general'` and are never hidden by the focus filter, so a task can't vanish the moment it's entered. File it into a life area via the category picker whenever you like. Hidden items stay reachable via the sidebar category expansions (no note counts them, 2026-12-16; with nothing to show the card folds to its slim row) (`isBacklogItemVisible` / `backlogVisibleSlotToIndex` in `js/core/backlog.js` decide visibility and map visible drop slots back to array indices; `app.js` keeps thin wrappers bound to the live state)
 - **Day carryover** — archives every day for good (tasks, Done Today, distractions, journal, sessions); incomplete goals carried forward
-- **Nudges** — in-app banner only: wisdom + motivational messages (25 min), reflective focus check (40 min), dismissable (`js/ui/nudges.js`; messages and intervals in `js/core/nudges.js`). Browser/OS notifications were removed 2026-11; they return with the native builds
+- **A quieter Today** (maintainer, 2026-12-16; proposal "B" of three mock-ups, keeping the Progress card) — fewer words: no quote/nudge banner (the feature is gone: `js/ui/nudges.js`, `js/core/nudges.js`, the "All 5 goals set" line), no tagline, no card subtitles, no green encouragement card, no "Progress" word on each task, no per-goal bars in Progress, no backlog "N more" note, no sidebar helper sentences or "1 active · 1 backlog" counts. Short titles: Top 5, Done today, Progress, This week, Journal (5 to Avoid and Backlog unchanged).
+  - **Progressive cards** (`js/ui/card-fold.js`): 5 to Avoid, Journal, Backlog and This week (a week with no hours or tasks done) fold to one slim row while empty: the card's icon, its title, a + (This week: a caret). The row is a `<button>` inside an `<h2>` (`.card-slim` in index.html), `aria-expanded="false"`. Each card's renderer reports whether it's empty (`syncFold(id, empty)`), so every path that fills or empties a card folds it. Clicking the row on a computer opens the card and focuses its add row (This week focuses "See the week"); on a phone (no add rows) it opens the + sheet's matching choice (`runChoice` in `js/ui/add-sheet.js`: Distraction, Win, Backlog), and the card opens once the item lands; This week just expands. A card opened by hand stays open until reload. Top 5, Done today and Progress never fold. Folded cards drag like any other (their handle sits left of the +).
+  - **"+ Lesson"**: an empty Lessons block is a quiet "+ Lesson" button in the open Journal (computers only; phones use the + sheet), which opens the block at its field.
+  - **Phones**: an empty Top 5 shows "Tap + to add what matters today" (`#goals-empty-hint`, toggled by `renderGoals`).
+  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, focus, delete) float over the row's top edge on hover or focus and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
 - **Undo** — Cmd/Ctrl+Z for goals, distractions, journal (wins/lessons and focus sessions), backlog, quick wins, and **demoting a goal** to the backlog (button or drag): the goal returns to its old Top 5 position and the backlog copy is removed. Skipped if that copy is gone or Top 5 is full
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
@@ -37,7 +41,7 @@
 - **Delete a life area** — trash icon on an Archived row (archive first = cooling-off), behind an inline confirm. Deletion is a **tombstone** (`deleted: true`, never removed from the array): past sessions/journal/history keep resolving the real name/icon/color via `getCategoryById`, and the `DEFAULT_CATEGORIES` merge in `loadCategories()` can't resurrect it. Only live references move to General — backlog items (else unreachable) and today's *active* goals (future logging must not flow into a deleted area); completed items and all past records stay untouched. Deleted areas free their color for reuse; archived ones keep holding theirs
 - **Repeatable tasks** — flagged goals/backlog items carry forward automatically; ↻ badge in log row
 - **Sidebar** — fixed left rail (52px) + expandable panel (320px, total width 372px); category cards with hours bar, task counts, inline edit
-- **Today's focus editor** — pencil button on the sidebar's "Today's focus" section header (header always renders; with no focus set it shows a muted "None set" hint) opens a picker (`openEditFocusModal`, same chips + up-to-3 rule as the day-transition modal). Covers a skipped day-start modal or a mid-day change of plan; saving updates `state.focusCategoryIds`, the backlog card filter, sidebar focus split, and blob colors. Zero selected = no filter
+- **Today's focus editor** — pencil button on the sidebar's "Today's focus" section header (header always renders; with no focus set, every area follows it and the pencil is the way in) opens a picker (`openEditFocusModal`, same chips + up-to-3 rule as the day-transition modal). Covers a skipped day-start modal or a mid-day change of plan; saving updates `state.focusCategoryIds`, the backlog card filter, sidebar focus split, and blob colors. Zero selected = no filter
 - **Day Transition Modal** — shown on new day: yesterday summary, category insights, focus area picker (max 3), repeatable task checklist
 - **Time-add ring** (`makeTimeAddRing` in `js/ui/time-ring.js`) — the goal's ⚡ opens a modal whose centrepiece is a dial showing **only what this interaction is about to log**, starting at zero. **Staged, not live:** nothing reaches the task until "Add" is pressed, so dismissing the modal (×, Escape, backdrop) adds nothing.
   - **One full turn = 1 hour.** Whole hours collect as pips beneath the ring, so a 3h log doesn't read as a bare circle. The centre shows the running total (`1h 30m`), the footer button spells out the commit (`Add 1h 30m`) and is disabled at zero.
@@ -57,8 +61,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
 
 - **Views** (`js/ui/views.js`): **Today** (the cards, unchanged) and **History**. The URL hash decides: `#history` is
   History, no hash is Today, so Back/Forward work and History can be linked. The dock's buttons push a history entry;
-  popstate and hashchange bring a Back or a typed hash in. `<html data-view>` drives the CSS: `.today-only` (the nudge
-  banner and the cards) hides on History, `#history-view` shows only there. Nothing is rebuilt on a switch, and Today's
+  popstate and hashchange bring a Back or a typed hash in. `<html data-view>` drives the CSS: `.today-only` (the cards)
+  hides on History, `#history-view` shows only there. Nothing is rebuilt on a switch, and Today's
   scroll position is kept for the way back. The tour always runs on Today (`showView('today', { replace: true })`
   before it starts).
 - **History** (`js/ui/history/history-page.js`, built on first visit): a title and three tabs, **Day / Week / Month**
@@ -137,7 +141,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
     was no more than the break limit ago), a neon line glows across the full width of the top of the screen, its
     light breathing down over the page, in the background layer (`#blob-layer`, kept when background shapes are
-    off), and "✦ In a good spell since 9:00 AM" shows under the tagline in a matching neon pill (maintainer,
+    off), and "✦ In a good spell since 9:00 AM" shows under the title in a matching neon pill (maintainer,
     2026-12-15: the soft orange patch was too quiet). **Its colour is the life area the spell is in now**: that of
     its latest session (`spellArea` in js/core/insights.js), so switching areas mid-spell moves the glow with you.
     The area's hue is lifted to neon (style.css § good spell), so a dark or muted area colour still glows; light and
@@ -156,8 +160,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
     corrected hours (not distractions). No intentions: neutral. Day: "You did what you set out to: 2 of 3 intentions
     met."; Week and Month: "on N days" (never "of how many"); a small dot on the day in the Month calendar and on
     the This Week card. The archive keeps each day's `focusIntentions` from 2026-12-11.
-- **This Week card on Today** (H5, `js/ui/week-card.js`, after Today's Progress): seven small stacked bars (today
-  marked, days ahead faint), "5h so far · 2 done", and **See the week**, which opens History → Week. Redrawn with the
+- **This week card on Today** (H5, `js/ui/week-card.js`, after Progress): seven small stacked bars (today
+  marked, days ahead faint) and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout
   now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
 - **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
@@ -166,7 +170,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
   (maintainer, 2026-12-12): a softly rounded 60px square in the middle of the bar, standing just above it (2026-12-15), and the cards have no add rows there (the space
   goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. No "Day by Day"
-  title or tagline on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
+  title on phones either: the header is flat, and only holds the good-spell status while you're in one. The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
@@ -293,7 +297,7 @@ Moving a task to or from the backlog, and carrying it to the next day, create or
 
 - Two zones: **rail** (`--sidebar-rail-w`, 52px, always visible) + **panel** (`--sidebar-panel-w`, 320px, toggle via hamburger). Total `--sidebar-w` is 372px; widen that one var and the panel and content offset follow.
 - Rail: the dock on top (Today, History, +; see § Today, History and the dock), then the hamburger + one icon button per category (the area's icon in its colour) → opens quick-add modal
-- Panel: category cards showing the growth marker, progress-to-next-stage bar, `N active · N done · N backlog`
+- Panel: category cards showing the growth marker, progress-to-next-stage bar and a ✓N for goals done today (the `N active · N backlog` line went 2026-12-16)
 
 ### Daily intentions
 

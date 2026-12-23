@@ -301,24 +301,17 @@ export function renderSidebar() {
   // so seenStage is persisted even if the tab closes before the toast fades.
   const justGrew = new Set(milestones.map(m => m.cat.id));
 
-  // Count active, completed, and backlogged goals per category today
-  const todayActive = {};
+  // Goals finished and hours given per area today
   const todayCompleted = {};
-  const todayBacklog = {};
   const todayHours = {};
   ctx.state.goals.forEach(g => {
     const id = g.category || 'general';
     if ((g.progress || 0) >= 100) todayCompleted[id] = (todayCompleted[id] || 0) + 1;
-    else todayActive[id] = (todayActive[id] || 0) + 1;
     if ((g.hours || 0) > 0) todayHours[id] = (todayHours[id] || 0) + (g.hours || 0);
   });
   (ctx.state.quickDone || []).forEach(q => {
     const id = q.category || 'general';
     if ((q.hours || 0) > 0) todayHours[id] = (todayHours[id] || 0) + (q.hours || 0);
-  });
-  ctx.backlog.forEach(b => {
-    const id = b.category || 'general';
-    todayBacklog[id] = (todayBacklog[id] || 0) + 1;
   });
 
   const liveCats = ctx.activeCategories();
@@ -460,15 +453,8 @@ export function renderSidebar() {
     bar.style.width = growth.pctToNext + '%';
     barContainer.appendChild(bar);
 
-    const active = todayActive[cat.id] || 0;
-    const backlogged = todayBacklog[cat.id] || 0;
-    const parts = [];
-    if (active > 0) parts.push(`${active} active`);
-    if (completed > 0) parts.push(`${completed} done`);
-    if (backlogged > 0) parts.push(`${backlogged} backlog`);
-    const countEl = document.createElement('div');
-    countEl.className = 'sidebar-cat-task-count';
-    countEl.textContent = parts.join(' · ');
+    // No "1 active · 1 backlog" line under the bars (maintainer, 2026-12-16):
+    // tapping the card lists them.
 
     // ── Today's intention pipe ──
     // Sits directly above the growth bar so the card reads as two pipes in
@@ -535,7 +521,6 @@ export function renderSidebar() {
         true,
       ));
     }
-    content.appendChild(countEl);
 
     // The growth chamber is a focused-card affordance only: on the other
     // areas it would be five more things to scan for no decision it informs.
@@ -598,7 +583,6 @@ export function renderSidebar() {
               ctx.state.goals.push(backlogItemToGoal(item));
               ctx.backlog.splice(i, 1);
               ctx.saveState(); ctx.saveBacklog(); ctx.render(); renderSidebar();
-              if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
             });
 
             const delBtn = document.createElement('button');
@@ -680,14 +664,6 @@ export function renderSidebar() {
   if (focusCats.length > 0) {
     focusCats.forEach(cat => ctx.sidebarCategoriesEl.appendChild(buildCard(cat, true)));
 
-    const divider = document.createElement('div');
-    divider.className = 'sidebar-section-divider';
-    const dividerText = document.createElement('p');
-    dividerText.className = 'sidebar-section-divider-text';
-    dividerText.textContent = 'You chose to go deep on these areas today. The rest are standing by — progress compounds when you focus.';
-    divider.appendChild(dividerText);
-    ctx.sidebarCategoriesEl.appendChild(divider);
-
     const restHeader = document.createElement('div');
     restHeader.className = 'sidebar-section-header sidebar-section-header--muted';
     restHeader.textContent = 'Other areas';
@@ -695,11 +671,8 @@ export function renderSidebar() {
 
     restCats.forEach(cat => ctx.sidebarCategoriesEl.appendChild(buildCard(cat, false)));
   } else {
-    // No focus set — gentle hint under the header, then all cards
-    const noneHint = document.createElement('p');
-    noneHint.className = 'sidebar-focus-none';
-    noneHint.textContent = 'None set — tap the pencil to pick up to 3 areas.';
-    ctx.sidebarCategoriesEl.appendChild(noneHint);
+    // No focus set: every card under the header, and its pencil (titled
+    // "Change today's focus areas") is the way to pick them.
     [...liveCats].sort((a, b) => (a.totalHours || 0) - (b.totalHours || 0))
       .forEach(cat => ctx.sidebarCategoriesEl.appendChild(buildCard(cat, false)));
   }

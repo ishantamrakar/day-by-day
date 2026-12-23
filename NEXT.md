@@ -77,15 +77,15 @@
 3. **Released 0.13.0 (2026-12-15, #74, tag `v0.13.0`).** Check on the iPhone: the page holds still behind the open
    areas drawer (Chromium tests can't reproduce WebKit's scrolling there).
 4. **"More inviting, less clutter" (maintainer, 2026-12-16), three branches, built with parallel agents:**
-   - `feature/short-tour` (this branch): the tour is one welcome card, 4 steps and a finish card, one sentence each
+   - Merged: `feature/short-tour` (#75, 2026-12-22): the tour is one welcome card, 4 steps and a finish card, one sentence each
      (was 3 cards + 41 steps). A step that takes several taps stays one step (tour.js: `next` may be a function).
-     Starts the 0.14.0 entry (package.json bumped).
-   - Next, the quieter Today (`feature/quiet-today`, built, patch below): mock-up B, with the progress rings KEPT: 5 to Avoid,
+     Started the 0.14.0 entry (package.json bumped).
+   - The quieter Today (`feature/quiet-today`, this branch): mock-up B, with the progress rings KEPT: 5 to Avoid,
      Journal, Backlog and an empty This Week fold to slim rows until used; subtitles, tagline, quote banner and
      helper sentences go; task rows one line on desktop, row buttons on hover.
    - Then the garden (0.15.0; plan: the same `~/.claude/plans/` file as History, now rewritten for it). Glass plants
      grown from logged hours and days, a plot per area, a Garden page with a Collection, points, a real sky. Built
-     and tested, no UI yet: `feature/garden-core`, then `feature/garden-sky`.
+     and tested, no UI yet: `feature/garden-core`, then `feature/garden-sky`, once this merges.
    - Garden look, round 5 (2026-12-22), mock-ups in progress: plants baked from 3D as white glass and tinted per
      area; the home header goes (name to the sidebar's foot, clock moved); a small Today card with only the focus
      areas; focus mode shows only the current area, about the bottom 15%; irregular gusts, rare and seasonal visitors.

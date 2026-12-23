@@ -31,6 +31,8 @@ export const RELEASES = [
     date: '2026-12-16',
     items: [
       { kind: 'better', text: 'A much shorter welcome: one card and four quick steps, a sentence each, instead of a long tour.' },
+      { kind: 'better', text: 'A quieter Today: empty cards fold to a slim row until you need them, and the extra helper text is gone.' },
+      { kind: 'better', text: 'On a computer, tasks are more compact: hours and progress sit beside the name, and buttons appear when you point at it.' },
     ],
   },
   {

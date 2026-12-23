@@ -84,8 +84,9 @@ export function showWhatsNewIfUnseen(ctx) {
   actions.appendChild(ok);
 
   card.append(head, body, actions);
-  const anchor = document.getElementById('nudge-banner');
-  if (anchor) anchor.before(card);
+  // Under the title, above the day.
+  const header = document.getElementById('header');
+  if (header) header.after(card);
   else document.getElementById('main-content')?.prepend(card);
   return true;
 }

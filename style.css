@@ -262,9 +262,6 @@
 }
 /* White text on a green fill: on dark the palette greens are lifted for
    green text, too light under white, so these fills use the button green. */
-:root[data-theme="dark"] .card-encouragement {
-  background: linear-gradient(135deg, var(--action), color-mix(in srgb, var(--action) 65%, var(--bg)));
-}
 :root[data-theme="dark"] .whats-new-tag-new { background: var(--action); }
 /* "+ hrs" sits on the page colour in light (a recessed slot); on dark that
    read as a black hole. */
@@ -543,14 +540,6 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
     0 24px 48px rgba(var(--primary-rgb), 0.10);
 }
 
-.tagline {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-  font-weight: 500;
-  letter-spacing: 0.1px;
-  opacity: 0.8;
-}
-
 .header-right {
   text-align: right;
 }
@@ -643,21 +632,6 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   background: linear-gradient(160deg, rgba(var(--grey-faint-rgb), 0.75) 0%, rgba(var(--glass-rgb), 0.65) 60%);
 }
 
-.card-encouragement {
-  background: linear-gradient(135deg, var(--primary), var(--accent));
-  color: var(--on-color);
-  text-align: center;
-  padding: 32px 28px;
-  padding-top: 32px; /* no chip, override the draggable-card padding-top */
-}
-
-.encouragement-body {
-  font-size: var(--fs-body);
-  line-height: 1.7;
-  font-weight: 400;
-  opacity: 0.95;
-}
-
 /* === Floating chip — sits centered on top card border === */
 /* The card's icon (Phosphor, 2026-12-15; emoji before), in the card's
    colour: the same inks as the + sheet's tiles. Top 5's target is red, like
@@ -677,9 +651,9 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 :root[data-theme="dark"] .area-icon { color: color-mix(in oklab, var(--area-color, var(--text-muted)) 78%, var(--text)); }
 .area-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-#distractions-section .card-chip { color: var(--danger); }
-#journal-section .card-chip { color: var(--tile-lilac-ink); }
-#backlog-section .card-chip { color: var(--tile-blue-ink); }
+#distractions-section :is(.card-chip, .card-slim-icon) { color: var(--danger); }
+#journal-section :is(.card-chip, .card-slim-icon) { color: var(--tile-lilac-ink); }
+#backlog-section :is(.card-chip, .card-slim-icon) { color: var(--tile-blue-ink); }
 .card-chip {
   color: var(--primary);
   position: absolute;
@@ -738,11 +712,83 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   line-height: 1.3;
 }
 
-.card-subtitle {
-  font-size: var(--fs-small);
+/* === Progressive cards (js/ui/card-fold.js) ===
+   5 to Avoid, Journal, Backlog and This week, while empty, are one slim row:
+   the card's icon, its title, a + (or This week's caret). The row is a
+   button inside an h2, so the card keeps its heading. Its drag handle stays:
+   folded cards reorder like any other (docs/drag-drop.md). */
+.card.card-folded { padding: 0; }
+.card-folded > :not(.card-slim):not(.card-drag-handle) { display: none; }
+.card-slim { margin: 0; font-size: inherit; }
+.card-slim-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px 12px 14px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.card-slim-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.card-slim-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: rgba(var(--glass-rgb), 0.75);
+  border: 1px solid rgba(var(--glass-rgb), 0.8);
+  border-bottom-color: rgba(var(--ink-rgb), 0.07);
+}
+:root[data-theme="dark"] .card-slim-icon { border-color: rgba(var(--ink-rgb), 0.09); }
+.card-slim-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.card-slim-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   color: var(--text-muted);
-  margin-top: 3px;
-  font-weight: 400;
+  background: rgba(var(--ink-rgb), 0.05);
+  transition: background var(--transition), color var(--transition);
+}
+.card-slim-btn:hover .card-slim-action { color: var(--text); background: rgba(var(--ink-rgb), 0.09); }
+/* Centred on the row, left of the +, instead of the card's corner. (Not a
+   transform: the handle's :hover sets one.) */
+.card-folded > .card-drag-handle { top: calc(50% - 13px); right: 58px; }
+/* No chip sticks out above a slim row, so two in a row sit closer. */
+.col > .card-folded + .card-folded { margin-top: -20px; }
+
+/* Phones have no add rows: an empty Top 5 says where adding lives. */
+.goals-empty-hint { display: none; }
+@media (max-width: 800px) {
+  .goals-empty-hint:not([hidden]) {
+    display: block;
+    margin: 0;
+    padding: 2px 0 4px;
+    text-align: center;
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+  .col > .card-folded + .card-folded { margin-top: -16px; }
+  /* The second column's padding is room for its first card's chip; a slim
+     row has none, so it moves up to the usual gap. */
+  .col + .col > .card-folded:first-child { margin-top: -24px; }
 }
 
 /* === Task List === */
@@ -993,6 +1039,59 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   font-size: var(--fs-small);
 }
 
+/* One line per Top 5 task on a computer (maintainer, 2026-12-16): name,
+   hours, slider and % side by side. A column is ~400px wide beside the
+   life areas panel, so everything on the line is trimmed for the name: the
+   drag handle sits in the row's left padding instead of before the number,
+   the slider is shorter, and the hover buttons (.task-row-tools) take no
+   room at all: they float over the row's top edge while it is hovered or
+   has focus. In the row they took ~160px, more than the name had left. A
+   long name wraps onto a second line beside the controls. Phones keep two
+   lines: their ⋯ menu (hover: none) is always there. */
+@media (min-width: 801px) {
+  #goals-list .task-item {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px 12px 28px;
+  }
+  #goals-list .task-top-row { flex: 1; min-width: 0; gap: 10px; }
+  #goals-list .task-drag-handle { position: absolute; left: 4px; top: calc(50% - 12px); padding: 4px 2px; }
+  #goals-list .task-logging-row {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding-top: 0;
+    border-top: 0;
+  }
+  #goals-list .log-group { gap: 6px; }
+  #goals-list .progress-slider { width: 64px; }
+}
+.task-row-tools { display: contents; }
+@media (min-width: 801px) and (hover: hover) {
+  #goals-list .task-row-tools {
+    position: absolute;
+    top: -12px;
+    right: 14px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 20px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+  /* The tour points at the focus button (js/ui/tour-steps.js): shown then too. */
+  #goals-list .task-item:is(:hover, :focus-within) .task-row-tools,
+  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; }
+  #goals-list .task-item:focus-within .in-row-menu { opacity: 1; }
+}
+
 /* === Add Task Row === */
 .add-task-row {
   display: flex;
@@ -1230,69 +1329,9 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   font-weight: 500;
 }
 
-/* === Summary Breakdown === */
-#summary-breakdown {
-  margin-bottom: 16px;
-}
-
-.breakdown-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-small);
-}
-
-.breakdown-item:last-child {
-  border-bottom: none;
-}
-
-.breakdown-name {
-  flex: 1;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.breakdown-hours {
-  color: var(--text-muted);
-  margin-right: 14px;
-  font-size: var(--fs-small);
-  font-weight: 500;
-}
-
-.breakdown-bar-container {
-  width: 80px;
-  height: 6px;
-  background: var(--border);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.breakdown-bar {
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary), var(--accent));
-  border-radius: 3px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 .summary-actions {
   text-align: center;
   padding-top: 12px;
-}
-
-/* === Nudge Banner === */
-.nudge-banner {
-  background: linear-gradient(135deg, var(--primary-light) 0%, var(--accent-light) 100%);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 14px 20px;
-  margin-bottom: 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  animation: slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-sm);
 }
 
 /* === What's new (js/ui/whats-new.js) ===
@@ -1371,34 +1410,6 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 .whats-new-modal .whats-new-release + .whats-new-release {
   border-top: 1px solid var(--border-subtle);
   padding-top: 14px;
-}
-
-#nudge-icon {
-  font-size: var(--fs-title);
-  flex-shrink: 0;
-}
-
-.nudge-banner #nudge-text {
-  font-size: var(--fs-small);
-  color: var(--primary);
-  flex: 1;
-  font-weight: 500;
-}
-
-.nudge-dismiss {
-  background: none;
-  border: none;
-  font-size: var(--fs-title);
-  color: var(--primary);
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 6px;
-  opacity: 0.5;
-  transition: opacity var(--transition);
-}
-
-.nudge-dismiss:hover {
-  opacity: 1;
 }
 
 @keyframes slideDown {
@@ -1631,31 +1642,6 @@ footer {
   gap: 5px;
 }
 
-.done-group-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.done-group-label {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--text-muted);
-}
-
-.done-group-count {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  background: var(--border);
-  color: var(--text-muted);
-  border-radius: 20px;
-  padding: 1px 7px;
-  line-height: 1.6;
-}
-
 .done-group-list {
   display: flex;
   flex-direction: column;
@@ -1853,14 +1839,6 @@ footer {
   margin-bottom: 4px;
 }
 
-/* Note shown when backlog items outside today's focus categories are hidden */
-.backlog-hidden-note {
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-  padding: 4px 14px 2px;
-  font-style: italic;
-}
-
 .backlog-item {
   display: flex;
   align-items: center;
@@ -1905,16 +1883,6 @@ footer {
   margin-right: 4px;
 }
 
-/* Summary breakdown done state */
-.breakdown-name-done {
-  text-decoration: line-through;
-  opacity: 0.6;
-}
-
-.breakdown-bar-done {
-  background: linear-gradient(90deg, var(--accent), var(--success)) !important;
-}
-
 /* === Journal === */
 .card-journal {
   background: var(--surface);
@@ -1928,9 +1896,29 @@ footer {
   margin-bottom: 20px;
 }
 
-.journal-block:last-child {
+.journal-block:last-of-type {
   margin-bottom: 0;
 }
+
+/* "+ Lesson": an empty Lessons block until it's asked for (js/ui/journal.js).
+   Computers only; phones add lessons through the dock's +. */
+.journal-open-lessons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.journal-open-lessons:hover { color: var(--text); }
+.journal-open-lessons[hidden] { display: none; }
+@media (max-width: 800px) { .journal-open-lessons { display: none; } }
 
 .journal-heading {
   font-size: var(--fs-small);
@@ -2279,21 +2267,6 @@ html.booting #main-content { transition: none !important; }
 .sidebar-section-header--muted {
   color: var(--text-muted);
   margin-top: 8px;
-}
-
-.sidebar-section-divider {
-  margin: 8px 0 4px;
-  padding: 8px 10px;
-  background: rgba(var(--primary-rgb), 0.06);
-  border-radius: 8px;
-  border-left: 2px solid rgba(var(--primary-rgb), 0.3);
-}
-.sidebar-section-divider-text {
-  font-size: var(--fs-label);
-  line-height: 1.5;
-  color: var(--text-muted);
-  font-style: italic;
-  margin: 0;
 }
 
 .sidebar-cat-card {
@@ -2725,14 +2698,6 @@ html.booting #main-content { transition: none !important; }
   border-radius: 2px;
   transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
   min-width: 2px;
-}
-
-.sidebar-cat-task-count {
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-  margin-top: 3px;
-  font-weight: 500;
-  min-height: 10px;
 }
 
 .sidebar-cat-expanded {
@@ -3723,11 +3688,6 @@ html.booting #main-content { transition: none !important; }
     letter-spacing: -0.5px;
   }
 
-  .nudge-banner {
-    padding: 12px 14px;
-    margin-bottom: 16px;
-  }
-
   /* Phone density (2026-12-08): a phone has little room, so cards, rows
      and gaps are tighter than on desktop. The top stays 22px: the floating
      chip overlaps it by that much. */
@@ -3761,8 +3721,8 @@ html.booting #main-content { transition: none !important; }
     gap: 10px;
   }
 
-  /* The slider and its % say "progress" on their own; the word made the
-     line too wide for a phone. (The slider keeps an aria-label.) */
+  /* 5 to Avoid's "Hours spent": the input says it, and the word made the
+     line too wide for a phone. (Top 5's slider has no label at all.) */
   .log-group > label {
     display: none;
   }
@@ -5984,13 +5944,6 @@ html.booting #main-content { transition: none !important; }
   transform: translateY(-1px);
 }
 
-.sidebar-focus-none {
-  font-size: var(--fs-label);
-  font-style: italic;
-  color: var(--text-muted);
-  padding: 0 2px 6px;
-}
-
 /* ── Archive a life area (expanded card detail) + Archived section ── */
 
 .sidebar-archive-btn {
@@ -6962,12 +6915,11 @@ html.booting #main-content { transition: none !important; }
     display: none;
   }
 
-  /* No title or tagline on phones either (maintainer, 2026-12-12): the
+  /* No title on phones either (maintainer, 2026-12-12): the
      screen goes to the cards. The header stays, empty and flat, as the home
      of the good-spell status (js/ui/today-spell.js), which shows only while
      you're in one. */
-  .app-title,
-  .tagline { display: none; }
+  .app-title { display: none; }
   #header { padding: 0; gap: 0; }
   #header:has(.spell-status.active) { padding: 4px 0 14px; }
   /* Centred at the top, the only thing in the header. */

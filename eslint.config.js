@@ -11,9 +11,8 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.browser,
-        // Globals app.js and js/ui/nudges.js publish on window.
+        // The global app.js publishes on window.
         DayByDayApp: 'readonly',
-        DayByDayNotifications: 'readonly',
       },
     },
     rules: {

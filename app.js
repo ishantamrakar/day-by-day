@@ -75,6 +75,8 @@ import { configureMonth } from './js/ui/history/month.js';
 import { showTab as showHistoryTab, refreshHistory } from './js/ui/history/history-page.js';
 import * as WeekCard from './js/ui/week-card.js';
 import * as TodaySpell from './js/ui/today-spell.js';
+import * as GardenData from './js/ui/garden/garden-data.js';
+import { initTodayGarden, refreshGarden } from './js/ui/garden/today-garden.js';
 
 // Settings → Appearance: the theme. Before the tab lock, so a second tab
 // (which boots nothing else) still follows the device's light and dark; and
@@ -910,7 +912,7 @@ if (tab.active) (function () {
   // FocusMode and DoneToday configure() calls above pass renderSummary by
   // value, and a const here would still be in its temporal dead zone then.
   // The week card follows every change the summary does (hours, done).
-  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); }
+  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); refreshGarden(); }
 
   function updateAddButtonVisibility() {
     const activeGoalCount = getActiveGoals().length;
@@ -990,6 +992,12 @@ if (tab.active) (function () {
     loadHistory: CoreState.loadHistory,
     getLedger: () => ledger,
     getCategoryById,
+  });
+  GardenData.configure({
+    getState: () => state,
+    getLedger: () => ledger,
+    getCategories: () => categories,
+    loadHistory: CoreState.loadHistory,
   });
   TodaySpell.configure({ getState: () => state, getLedger: () => ledger, getCategoryById });
   WeekCard.configure({
@@ -1362,6 +1370,7 @@ if (tab.active) (function () {
   initCardDragHandles();
   checkForCrashedFocusSession();
   initSidebar();
+  initTodayGarden({ getFocusIds: () => state.focusCategoryIds || [], getCategoryById });
   // The panel has its place: animations back on, after a frame has painted
   // it there (removed at once, the closing slide could still start).
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));

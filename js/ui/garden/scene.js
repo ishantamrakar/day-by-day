@@ -1,0 +1,384 @@
+// UI: the garden's painter: one 2D canvas, back to front.
+//
+// A layout (clearing.js) says where the ground, the stream and the plants
+// are; this paints them in the light of the real sun or moon. Everything that
+// doesn't move (sky, ground, shadows, coloured plants) is painted once when
+// the scene is made; a frame only draws those pictures again, bent by the
+// wind, so it stays cheap enough to run all day.
+//
+// Colours here are computed from the areas' own colours and the light, so
+// they aren't design tokens; the page's background is, and is passed in.
+
+import { hexRgb, mix, css, hex, toLch, fromLch } from './color.js';
+import { smooth } from './clearing.js';
+import { stream as randomStream } from './rng.js';
+import { sprite, tinted, glow as glowOf } from './tint.js';
+import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.js';
+
+const WHITE = [255, 255, 255];
+const TAU = Math.PI * 2;
+const canvasOf = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w));
+  c.height = Math.max(1, Math.ceil(h));
+  return c;
+};
+
+// The light at a moment and a place: which body lights the scene, how warm.
+export function skyLight(date, { lat, lon }) {
+  const sun = sunPosition(date, lat, lon), phase = skyPhase(date, lat, lon);
+  const night = phase === 'night';
+  const low = 1 - smooth(2, 22, sun.altitude);
+  return {
+    night, low, dusk: 1 - smooth(-6, 9, sun.altitude),
+    body: night ? moonPosition(date, lat, lon) : sun,
+    moon: moonPhase(date),
+    light: night ? [196, 210, 255] : mix([255, 244, 214], phase === 'day' ? [255, 190, 120] : [255, 158, 134], low),
+  };
+}
+
+// Area colours that clash are brought into one light: strength capped (the
+// first area keeps most), lightness pulled together, a breath of the sky in
+// all of them. Hue never changes, so an area stays recognisably itself.
+export function harmonise(color, rank, light, dark) {
+  const [L, C, H] = toLch(color);
+  const c = fromLch([L + (.68 - L) * .45, Math.min(C, [.18, .145, .13, .12][rank] ?? .12), H]);
+  return hex(mix(c, light, dark ? .06 : .09));
+}
+
+// canvas, W × H (css px), phone, dark; bg: the page's background [r, g, b];
+// sky: skyLight(); layout: clearing(); wind(x, t);
+// areas: [{ color, items: showcase() }], in focus order.
+// → { frame(t) }, t in seconds. The sprites must be loaded (tint.js).
+export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, areas, seed = 7 }) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  const g = canvas.getContext('2d');
+  const rnd = randomStream(seed);
+  const hazeColor = dark ? mix(bg, sky.light, .16) : mix(bg, mix([190, 214, 222], sky.light, .35), .6);
+  const lamp = lampAt();
+
+  const colors = areas.map((a, i) => harmonise(a.color, i, sky.light, dark));
+  const plants = areas.flatMap((a, rank) => a.items.map((item, i) => {
+    const art = sprite(item.key), at = layout.place(rank, i, item);
+    if (!art || !at) return null;
+    // A Braidstem carries the colours of two areas.
+    const color2 = item.species === 'braidstem' ? colors[rank ? 0 : 1] : null;
+    return makePlant(item, art, colors[rank], color2, at);
+  })).filter(Boolean).sort((a, b) => a.y - b.y);
+  const layers = layout.layers.map(paintGround);
+  const motes = Array.from({ length: phone ? 9 : 16 }, () => ({ u: rnd(), v: rnd(), s: .3 + rnd() * .7, f: rnd() * 7 }));
+  const skyPicture = paintSky();
+
+  // Where the light is: the real sun or moon on its arc.
+  function lampAt() {
+    const { arc } = layout, { azimuth, altitude } = sky.body;
+    const t = Math.min(1, Math.max(0, (azimuth - 80) / 200));
+    const up = Math.min(1, Math.max(0, altitude / 48));
+    return { x: W * (arc.x0 + (arc.x1 - arc.x0) * t), y: arc.hor + (arc.top - arc.hor) * up ** .8, on: altitude > -5, altitude };
+  }
+
+  function makePlant(item, art, color, color2, at) {
+    const shrink = phone ? .66 : 1;
+    // The tall ones never touch the top edge.
+    const fit = Math.min(at.k, (at.y - (phone ? 3 : 7)) / (art.h * art.scale * shrink));
+    const k = art.scale * fit * shrink;
+    const w = art.w * k, h = art.h * k;
+    const open = layout.openSky; // step out of the corner that stays empty
+    if (open && at.x - w / 2 < open.right && at.y - h < open.bottom) at = { ...at, x: at.x + Math.min(34, open.right - (at.x - w / 2)) };
+    const flip = lamp.x > at.x && !item.sprout; // the bake is lit from the left
+    const picture = canvasOf(w * dpr, h * dpr), x = picture.getContext('2d');
+    const mirror = ctx => { if (flip) { ctx.translate(picture.width, 0); ctx.scale(-1, 1); } };
+    x.imageSmoothingQuality = 'high';
+    mirror(x);
+    // Distance: colour drains into the air and edges soften.
+    if (at.haze > .3) x.filter = `blur(${(at.haze - .2) * .9 * dpr}px)`;
+    x.drawImage(tinted(item.key, color2 ? [color, color2] : color, dark ? 'dark' : 'light'), 0, 0, picture.width, picture.height);
+    x.filter = 'none';
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    const far = fromLch([dark ? .42 : .9, dark ? .07 : .055, toLch(color)[2]]);
+    x.fillStyle = css(mix(hazeColor, far, .6), at.haze * .9);
+    x.fillRect(0, 0, picture.width, picture.height);
+    if (lamp.on) {
+      const lit = x.createLinearGradient(flip ? picture.width : 0, 0, flip ? 0 : picture.width, picture.height * .5);
+      lit.addColorStop(0, css(sky.light, .2 + .16 * sky.low));
+      lit.addColorStop(.6, css(sky.light, 0));
+      x.fillStyle = lit;
+      x.fillRect(0, 0, picture.width, picture.height);
+    }
+    let glow = null; // a lantern's or a seed's own light
+    const light = glowOf(item.key);
+    if (light) {
+      glow = canvasOf(picture.width, picture.height);
+      const y = glow.getContext('2d');
+      mirror(y);
+      y.globalAlpha = 1 - at.haze;
+      y.drawImage(light, 0, 0, glow.width, glow.height);
+    }
+    return {
+      color, picture, glow, x: at.x, y: at.y, w, h, haze: at.haze, shadow: shadowOf(picture, w, h),
+      bx: (flip ? art.w - art.baseX : art.baseX) * k, by: art.baseY * k,
+      bend: 1.15 - .28 * item.z, // small plants whip, trees barely move
+    };
+  }
+
+  function shadowOf(picture, w, h) {
+    const c = canvasOf(w * dpr / 2, h * dpr / 2), x = c.getContext('2d');
+    x.filter = `blur(${1.2 * dpr}px)`;
+    x.drawImage(picture, 0, 0, c.width, c.height);
+    x.filter = 'none';
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = dark ? css([0, 0, 0], .72) : css([38, 74, 66], .5);
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  // One hill: its body, its lit edge, and on the near one everything that
+  // lies on the ground.
+  function paintGround(layer, i) {
+    const near = i === layout.layers.length - 1;
+    const c = canvasOf(W * dpr, H * dpr), x = c.getContext('2d');
+    x.scale(dpr, dpr);
+    const body = dark ? mix([54, 84, 78], [70, 104, 98], 1 - layer.tone) : mix([176, 206, 190], [196, 216, 220], 1 - layer.tone);
+    const lit = mix(body, sky.light, dark ? .3 : .55);
+    for (let q = 0; q < W; q += 2) {
+      const y = layer.ground(q), a = layout.solid(q) * (dark ? .62 : .8) * (.45 + .55 * layer.tone);
+      if (a < .004) continue;
+      const glowHere = lamp.on ? Math.exp(-(((q - lamp.x) / (W * .2)) ** 2)) : 0;
+      const col = mix(body, lit, .25 + .75 * glowHere), fall = x.createLinearGradient(0, y, 0, y + layer.fade);
+      fall.addColorStop(0, css(col, a));
+      fall.addColorStop(.35, css(col, a * .62));
+      fall.addColorStop(1, css(col, 0));
+      x.fillStyle = fall;
+      x.fillRect(q, y, 2, layer.fade);
+      // Faint on purpose: it shows through clear glass standing in front.
+      const rim = layout.solid(q) * (.12 + .7 * glowHere * (lamp.on ? 1 : .2)) * (dark ? .25 : .5);
+      x.fillStyle = css(dark ? sky.light : WHITE, rim);
+      x.fillRect(q, y - .4, 2, 1);
+    }
+    if (near) {
+      plants.forEach(p => paintColorPool(x, p));
+      paintStream(x);
+      if (lamp.on) plants.forEach(p => paintShadow(x, p));
+    }
+    return { picture: c, blades: near ? growGrass(layer) : [], near };
+  }
+
+  // The colour a plant's glass lays on the ground, away from the light.
+  function paintColorPool(x, p) {
+    const r = Math.max(9, p.w * .75), rgb = hexRgb(p.color);
+    const dx = lamp.on ? Math.sign(p.x - lamp.x) * Math.min(r * .5, Math.abs(p.x - lamp.x) * .1) : 0;
+    x.save();
+    x.translate(p.x + dx, p.y + 1);
+    x.scale(1, .26);
+    const pool = x.createRadialGradient(0, 0, 0, 0, 0, r);
+    pool.addColorStop(0, css(rgb, (dark ? .34 : .26) * (1 - p.haze * .7)));
+    pool.addColorStop(1, css(rgb, 0));
+    x.fillStyle = pool;
+    x.beginPath();
+    x.arc(0, 0, r, 0, TAU);
+    x.fill();
+    x.restore();
+  }
+
+  // Cast shadows: long when the light is low.
+  function paintShadow(x, p) {
+    const len = .16 + .3 * (1 - smooth(4, 40, lamp.altitude));
+    const slant = Math.max(-1.1, Math.min(1.1, (p.x - lamp.x) / (W * .22)));
+    x.save();
+    x.globalAlpha = (dark ? .5 : .34) * (1 - p.haze);
+    x.transform(1, 0, -slant, -len, p.x, p.y);
+    x.drawImage(p.shadow, -p.bx, p.by - p.h, p.w, p.h);
+    x.restore();
+  }
+
+  // Flat pools of light laid along the bend, widest and faintest first.
+  function paintStream(x) {
+    const S = layout.stream, col = lamp.on ? sky.light : (dark ? [150, 180, 190] : WHITE);
+    const c = dark ? mix(col, [120, 170, 175], .35) : mix(WHITE, col, .22);
+    for (const [size, alpha, soft] of [[2.3, .2, 5], [1.45, .34, 2.4], [.9, dark ? .42 : .9, .7]]) {
+      const t = canvasOf(W * dpr, H * dpr), y = t.getContext('2d');
+      y.scale(dpr, dpr);
+      y.fillStyle = css(c, 1);
+      for (let v = 0; v <= S.end; v += .0025) {
+        const w = S.wide(v) * size;
+        y.beginPath();
+        y.ellipse(S.x(v), S.Y(v), w, Math.max(.6, w * .2), 0, 0, TAU);
+        y.fill();
+      }
+      const fade = y.createLinearGradient(0, S.Y(0), 0, S.Y(S.end));
+      [[0, .25], [.25, 1], [.62, .8], [1, 0]].forEach(([at, a]) => fade.addColorStop(at, css([0, 0, 0], a)));
+      y.globalCompositeOperation = 'destination-in';
+      y.fillStyle = fade;
+      y.fillRect(0, 0, W, H);
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalAlpha = alpha;
+      x.filter = `blur(${soft * dpr * (phone ? .6 : 1)}px)`;
+      x.drawImage(t, 0, 0);
+      x.restore();
+    }
+  }
+
+  // Clear glass blades, thicker round the plants.
+  function growGrass(layer) {
+    const blades = [], S = layout.stream, tufts = Math.round(layer.grass * W / (phone ? 20 : 26));
+    const base = dark ? mix([92, 138, 122], sky.light, .15) : mix([126, 172, 150], WHITE, .18);
+    for (let b = 0; b < tufts; b++) {
+      const by = plants.length && rnd() < .55 ? plants[Math.floor(rnd() * plants.length)] : null;
+      const q = by ? by.x + (rnd() + rnd() - 1) * 46 : rnd() * W;
+      const v = rnd(), at = layer.spread(v, q);
+      if (Math.abs(q - S.x(v)) < S.wide(v) * 1.3) continue;
+      const tint = by && rnd() < .5 ? hexRgb(by.color) : null, k = at.k * (phone ? .7 : 1);
+      const tall = (4 + rnd() * rnd() * 12) * k, count = 2 + Math.floor(rnd() * 3);
+      const alpha = layout.solid(q) * (.3 + .3 * rnd()) * (.45 + .55 * v);
+      for (let j = 0; j < count; j++) {
+        const f = j / (count - 1) - .5;
+        blades.push({
+          x: q + f * 2.4 * k, y: at.y, h: tall * (1 - Math.abs(f) * .7 * rnd()), lean: f * 1.5 + (rnd() - .5) * .3,
+          color: css(tint ? mix(base, tint, .45) : base, alpha), width: .6 + rnd() * .5,
+        });
+      }
+    }
+    return blades;
+  }
+
+  function paintSky() {
+    const c = canvasOf(W * dpr, H * dpr), x = c.getContext('2d'), { arc } = layout;
+    x.scale(dpr, dpr);
+    const blob = (cx, cy, r, squash, col, a) => {
+      x.save();
+      x.translate(cx, cy);
+      x.scale(1, squash);
+      const gr = x.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, css(col, a));
+      gr.addColorStop(.45, css(col, a * .42));
+      gr.addColorStop(1, css(col, 0));
+      x.fillStyle = gr;
+      x.fillRect(-r, -r, 2 * r, 2 * r);
+      x.restore();
+    };
+    const R = W * (phone ? .55 : Math.min(.42, 560 / W)), strength = lamp.on ? 1 : .3;
+    blob(lamp.x, lamp.y, R, .55, mix(sky.light, sky.night ? [130, 140, 255] : [255, 200, 150], .25), (dark ? .16 : .5) * strength * (.6 + .4 * sky.low));
+    if (sky.night) {
+      if (!dark) blob(lamp.x, lamp.y, R * 1.3, .6, [168, 178, 226], .3);
+      for (let i = phone ? 14 : 34; i > 0; i--) {
+        const sx = rnd() * W, sy = rnd() * arc.hor * .9, size = rnd();
+        x.fillStyle = css(dark ? [220, 230, 255] : [150, 160, 205], (.25 + .6 * size) * layout.solid(sx));
+        x.beginPath();
+        x.arc(sx, sy, .5 + size * .6, 0, TAU);
+        x.fill();
+      }
+    } else {
+      blob(lamp.x, arc.hor, R * 1.2, .16, mix(sky.light, [255, 170, 150], sky.low * .5), (dark ? .13 : .42) * strength);
+    }
+    if (lamp.on) {
+      const r = (sky.night ? 9 : 11 + 5 * sky.low) * (phone ? .7 : 1);
+      blob(lamp.x, lamp.y, r * 4, 1, sky.light, dark ? .4 : .75);
+      if (sky.night) paintMoon(x, r); else paintSun(x, r);
+    }
+    // The sky has no frame: it thins out at the sides, the top and into the ground.
+    x.globalCompositeOperation = 'destination-in';
+    const mask = (gr, stops) => {
+      stops.forEach(([at, a]) => gr.addColorStop(at, css([0, 0, 0], a)));
+      x.fillStyle = gr;
+      x.fillRect(0, 0, W, H);
+    };
+    mask(x.createLinearGradient(0, 0, 0, H), [[0, .75], [phone ? .2 : .1, 1], [phone ? .71 : .65, 1], [1, 0]]);
+    if (!phone) mask(x.createLinearGradient(0, 0, W, 0), [[0, 0], [.22, 1], [1, 1]]);
+    return c;
+  }
+
+  function paintSun(x, r) {
+    const gr = x.createRadialGradient(lamp.x - r * .3, lamp.y - r * .3, 0, lamp.x, lamp.y, r);
+    gr.addColorStop(0, css([255, 255, 246], .98));
+    gr.addColorStop(1, css(mix(sky.light, [255, 214, 130], .4), .96));
+    x.fillStyle = gr;
+    x.beginPath();
+    x.arc(lamp.x, lamp.y, r, 0, TAU);
+    x.fill();
+  }
+
+  // The moon at its real phase: the lit half's edge, then the terminator.
+  function paintMoon(x, r) {
+    const gr = x.createRadialGradient(lamp.x - r * .3, lamp.y - r * .3, 0, lamp.x, lamp.y, r);
+    gr.addColorStop(0, css(WHITE));
+    gr.addColorStop(1, css(dark ? [213, 220, 245] : [244, 245, 255]));
+    x.fillStyle = gr;
+    if (!dark) { x.shadowColor = css([90, 100, 170], .75); x.shadowBlur = 9 * dpr; }
+    const f = sky.moon.illumination, waxing = sky.moon.waxing;
+    x.beginPath();
+    x.arc(lamp.x, lamp.y, r, -Math.PI / 2, Math.PI / 2, !waxing);
+    x.ellipse(lamp.x, lamp.y, Math.abs(1 - 2 * f) * r, r, 0, Math.PI / 2, -Math.PI / 2, (f < .5) === waxing);
+    x.fill();
+    x.shadowBlur = 0;
+  }
+
+  // A plant bends as a stem does: drawn in thin slices, each pushed further
+  // than the one below it.
+  function drawPlant(p, t) {
+    const lean = p.h * .13 * wind(p.x, t) * p.bend * (1 - p.haze * .4);
+    const tall = p.picture.height, step = Math.max(2, Math.round(tall / 70));
+    const slices = img => {
+      for (let y = 0; y < tall; y += step) {
+        const h = Math.min(step, tall - y), dx = lean * (1 - y / tall) ** 1.8;
+        g.drawImage(img, 0, y, img.width, h, Math.round((p.x - p.bx + dx) * dpr), Math.round((p.y - p.by) * dpr) + y, img.width, h);
+      }
+    };
+    slices(p.picture);
+    // Plainly over the plant, never additive: warm light added to blue glass goes white.
+    const lit = p.glow ? sky.dusk * (dark ? .92 : .75) : 0;
+    if (lit > .02) {
+      g.globalAlpha = lit * (.94 + .06 * Math.sin(t * .9 + p.x));
+      slices(p.glow);
+      g.globalAlpha = 1;
+    }
+  }
+
+  function drawBlades(blades, t) {
+    g.lineCap = 'round';
+    for (const b of blades) {
+      const w = wind(b.x, t) + b.lean;
+      g.strokeStyle = b.color;
+      g.lineWidth = b.width;
+      g.beginPath();
+      g.moveTo(b.x, b.y);
+      g.quadraticCurveTo(b.x + w * b.h * .1, b.y - b.h * .6, b.x + w * b.h * .55, b.y - b.h);
+      g.stroke();
+    }
+  }
+
+  // Glints carried down the stream.
+  function drawMotes(t) {
+    const S = layout.stream;
+    for (const m of motes) {
+      const v = (m.v + t * .018 * m.s) % 1;
+      const a = Math.max(0, Math.sin(t * .8 * m.s + m.f)) * smooth(0, .2, v) * (dark ? .7 : 1);
+      g.fillStyle = css(WHITE, a);
+      g.beginPath();
+      g.ellipse(S.x(v) + (m.u - .5) * 1.5 * S.wide(v), S.Y(v), 1 + 3 * v * m.s, .5 + .5 * v, 0, 0, TAU);
+      g.fill();
+    }
+  }
+
+  function frame(t) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(skyPicture, 0, 0);
+    for (const layer of layers) {
+      g.drawImage(layer.picture, 0, 0);
+      if (!layer.near) continue;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBlades(layer.blades, t);
+      drawMotes(t);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      plants.forEach(p => drawPlant(p, t));
+    }
+  }
+
+  return { frame };
+}

@@ -497,87 +497,65 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Header === */
-/* Title | good-spell status | clock: the middle column keeps the status
-   centred however wide the title and the clock are (2026-12-15). */
+/* The clock stands at the left, on the garden's open sky (js/ui/garden/).
+   Its height is fixed: the cards start where they did when the app's name
+   stood here (maintainer, 2026-12-22), and a good spell moves nothing. */
 #header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 24px;
-  padding: 20px 0 28px;
+  position: relative;
+  height: 112px;
+  padding-top: 6px;
 }
-.header-left { grid-column: 1; }
-.header-right { grid-column: 3; justify-self: end; }
-#header > .spell-status { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 0; white-space: nowrap; }
-/* Too narrow to fit between them: under the title, as it used to be. */
-@container main-content (max-width: 900px) {
-  #header > .spell-status { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 10px; }
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
+/* Still the page's heading, for screen readers only. */
 .app-title {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: 2.6rem;
-  font-weight: 900;
-  letter-spacing: -1.5px;
-  line-height: 1;
-  /* Solid dark base so shadows have something to push against */
-  color: var(--text);
-  text-shadow:
-    /* Sharp white highlight on the very top edge — the "lit" face */
-    0 1px 0 rgba(var(--glass-rgb), 0.95),
-    /* Second softer highlight — fills the top curve */
-    0 2px 2px rgba(var(--glass-rgb), 0.5),
-    /* Mid lift — color-tinted haze, gives the floating feeling */
-    0 4px 12px rgba(var(--primary-rgb), 0.35),
-    /* Long tail — the cast shadow on the surface below */
-    0 12px 32px rgba(var(--primary-rgb), 0.22),
-    0 24px 48px rgba(var(--primary-rgb), 0.10);
-}
-
-.header-right {
-  text-align: right;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 #clock {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  gap: 6px;
 }
 
 #time {
   font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: 2.6rem;
-  font-weight: 900;
-  letter-spacing: -1.5px;
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -1px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--primary);
-  text-shadow:
-    0 1px 0 rgba(var(--glass-rgb), 0.95),
-    0 2px 2px rgba(var(--glass-rgb), 0.5),
-    0 4px 12px rgba(var(--primary-rgb), 0.35),
-    0 12px 32px rgba(var(--primary-rgb), 0.22),
-    0 24px 48px rgba(var(--primary-rgb), 0.10);
+  color: var(--text);
+  text-shadow: 0 1px 0 rgba(var(--glass-rgb), 0.7);
 }
 
 #date {
   font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.2px;
   color: var(--text-muted);
-  text-shadow:
-    0 1px 0 rgba(var(--glass-rgb), 0.9),
-    0 2px 8px rgba(var(--shadow-rgb), 0.08);
 }
+/* A good spell takes the date's line while it lasts. */
+#header:has(.spell-status.active) #date { display: none; }
+
+/* History names its own day, so it needs neither the clock nor the garden. */
+html[data-view="history"] #header,
+html[data-view="history"] .garden-scene { display: none; }
+
+/* === The garden across the top of Today (js/ui/garden/today-garden.js) ===
+   Behind the page, out of its flow: nothing on Today depends on it. */
+.garden-scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.garden-scene canvas { display: block; }
 
 /* === Two-Column Layout === */
 .two-col {
@@ -2002,6 +1980,26 @@ html.booting #main-content { transition: none !important; }
   width: var(--sidebar-w);
   box-shadow: 4px 0 40px rgba(var(--shadow-rgb), 0.12), 2px 0 12px rgba(var(--primary-rgb), 0.08);
 }
+
+.brand-rail {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  margin-top: 6px;
+  color: var(--primary);
+  opacity: 0.75;
+}
+.brand-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 18px 4px 2px;
+  color: var(--text-muted);
+  font: 700 var(--fs-small)/1 'DM Sans', system-ui, sans-serif;
+}
+/* Beside the rail's own mark it would show twice; a phone has no rail. */
+.brand-foot .brand-mark { display: none; color: var(--primary); }
 
 .life-sidebar.collapsed .sidebar-panel {
   opacity: 0;
@@ -3660,32 +3658,6 @@ html.booting #main-content { transition: none !important; }
 
   .col {
     gap: 30px;
-  }
-
-  #header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 6px 0 14px;
-  }
-
-  .header-right {
-    text-align: left;
-  }
-
-  #clock {
-    align-items: flex-start;
-  }
-
-  #time {
-    font-size: 2rem;
-    letter-spacing: -0.5px;
-  }
-
-  .app-title {
-    font-size: 1.75rem;
-    letter-spacing: -0.5px;
   }
 
   /* Phone density (2026-12-08): a phone has little room, so cards, rows
@@ -6954,15 +6926,20 @@ html.booting #main-content { transition: none !important; }
     display: none;
   }
 
-  /* No title on phones either (maintainer, 2026-12-12): the
-     screen goes to the cards. The header stays, empty and flat, as the home
-     of the good-spell status (js/ui/today-spell.js), which shows only while
-     you're in one. */
-  .app-title { display: none; }
-  #header { padding: 0; gap: 0; }
-  #header:has(.spell-status.active) { padding: 4px 0 14px; }
-  /* Centred at the top, the only thing in the header. */
-  #header > .spell-status { align-self: center; margin-top: 0; }
+  /* The garden has the top of the page to itself, whatever card comes first
+     (cards can be moved anywhere; maintainer, 2026-12-22). */
+  #header { height: 80px; padding: 0; }
+  .brand-foot .brand-mark { display: block; }
+  /* No clock here: a good spell stands in the open sky at the garden's left. */
+  #header > .spell-status {
+    position: absolute;
+    top: -2px;
+    left: 4px;
+    margin: 0;
+    max-width: 92px;
+    font-size: var(--fs-label);
+    line-height: 1.35;
+  }
 
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
@@ -7774,9 +7751,6 @@ html:not([data-view="history"]) #history-view { display: none; }
 /* Heading and tabs: stacked on a phone, one row on a wide screen, so the
    day starts higher up the page. */
 @media (min-width: 900px) {
-  /* History has no banner under the header, so the header's own bottom
-     padding and the view's top margin left a gap (maintainer, 2026-12-12). */
-  html[data-view="history"] #header { padding-bottom: 20px; }
   html[data-view="history"] .history-view { margin-top: 0; }
   .history-top {
     display: flex;
@@ -8354,16 +8328,9 @@ html:not([data-view="history"]) #history-view { display: none; }
 .spell-status {
   --spell-color: var(--secondary);
   --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
-  display: inline-block;
-  margin-top: 8px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--spell-neon) 16%, transparent);
-  box-shadow:
-    0 0 0 1px var(--spell-neon),
-    0 0 12px color-mix(in srgb, var(--spell-neon) 75%, transparent),
-    0 0 28px color-mix(in srgb, var(--spell-neon) 40%, transparent);
-  color: var(--text);
+  margin-top: 6px; /* the clock's own gap: exactly the date's line */
+  color: color-mix(in srgb, var(--spell-neon) 55%, var(--text));
+  font-family: 'DM Sans', system-ui, sans-serif;
   font-size: var(--fs-small);
   font-weight: 600;
   opacity: 0;
@@ -8379,7 +8346,7 @@ html:not([data-view="history"]) #history-view { display: none; }
 @supports not (color: color-mix(in srgb, red 50%, white)) {
   .spell-glow::before { background: linear-gradient(180deg, rgba(var(--secondary-rgb), 0.45), rgba(var(--secondary-rgb), 0.12) 35%, transparent); }
   .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
-  .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
+  .spell-status { color: var(--text); }
 }
 /* One breath: low to full and back, line and light together. */
 .spell-glow { --spell-breath: 3.5s; }

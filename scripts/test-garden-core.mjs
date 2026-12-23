@@ -20,7 +20,7 @@
 import { addDays } from '../js/core/history.js';
 import {
   computeGarden, focusByDayFrom, decideSpecies, heritageSize, plantPoints, replantCost, canConvert, canReplant,
-  placeOk, layoutPlot, readChoices, GARDEN_RULES, GRID, SPECIES,
+  placeOk, layoutPlot, readChoices, gardenStart, GARDEN_RULES, GRID, SPECIES,
 } from '../js/core/garden.js';
 import { archiveDay, loadHistory, configureStorage } from '../js/core/state.js';
 import { HISTORY_KEY, GARDEN_KEY } from '../js/core/keys.js';
@@ -429,6 +429,22 @@ console.log('\nGarden: plants have a place in the round plot');
   const later = garden(daily, 90, { categories: cats, actions: [act(1, 'place', { plantId: 'career#heritage', x: 0, y: -0.5 })] });
   check('a moved plant keeps its spot; new plants fill in around it, still without overlap',
     [plot(later).plants[0].pos, overlapFree(plot(later).plants), plot(later).plants[1].pos], [{ x: 0, y: -0.5 }, true, GRID.anchor]);
+}
+
+// --- The day the garden began ---------------------------------------------------
+// Every plant is grown from this date, so writing it twice would re-grow (and
+// so lose) a garden, and overwriting a log we can't read would lose choices.
+console.log('\nGarden: the day it began');
+{
+  const first = gardenStart(null, d(0));
+  check('nothing saved: it begins today, and that is saved with an empty log',
+    [first.startedOn, JSON.parse(first.save)], [d(0), { v: 1, startedOn: d(0), actions: [] }]);
+  check('…and later days never move it', gardenStart(first.save, d(50)), { startedOn: d(0), save: null });
+  const acts = [act(1, 'convert', { plantId: 'x' })];
+  check('choices with no date: the date is added and the choices kept',
+    JSON.parse(gardenStart(JSON.stringify({ v: 1, actions: acts }), d(2)).save), { v: 1, actions: acts, startedOn: d(2) });
+  check('an unreadable log, one of another shape, or a newer version is never overwritten',
+    ['{oops', '{"v":1}', 'null', '{"v":2,"actions":[]}'].map(x => gardenStart(x, d(0)).save), [null, null, null, null]);
 }
 
 // --- Archiving or deleting an area later ----------------------------------------

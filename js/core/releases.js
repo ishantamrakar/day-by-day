@@ -27,6 +27,15 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.15.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: 'A garden across the top of Today: glass plants that grow from the time you give each focus area.' },
+      { kind: 'new', text: 'How you work decides what grows: mornings, long sessions, steady days and comebacks each have their own plant.' },
+      { kind: 'new', text: 'Its sun and moon are the real ones, where they are right now. Set your city in Settings, or leave it to your time zone.' },
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-12-16',
     items: [

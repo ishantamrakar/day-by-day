@@ -142,7 +142,8 @@ background:
 
 ## Glass Text
 
-Used on app title and clock only. Requires `font-weight: 800`.
+No longer used on Today (2026-12-23): the clock is plain `--text` on the garden's sky, and the app title is for screen
+readers only. Requires `font-weight: 800`.
 
 ```css
 background: linear-gradient(160deg, rgba(27,67,50,0.9), rgba(45,106,79,0.65), rgba(64,145,108,0.5));
@@ -165,7 +166,7 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 | `--fs-body` | 15px (0.9375rem) | task names, body text |
 | `--fs-title` | 18px (1.125rem) | card titles |
 
-**Display text is the only exception:** the app title, the clock, focus-mode timers, big stat numbers and emoji icons are
+**Display text is the only exception:** the clock, focus-mode timers, big stat numbers and emoji icons are
 set where they're used, at 1.3rem (about 21px) and up.
 
 **Why:** by December 2026 the stylesheet had 43 font sizes, some only 0.3px apart, down to 9px. Life-area names in the
@@ -355,6 +356,8 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   is mixed in so deep colours like Career's green still read). Duotone was picked from a side-by-side of all four
   weights at 14–26px: fill read heavy, regular thin beside text. The pickers (new area, the pencil's inline edit)
   share `buildIconGrid`: every icon in its suggested colour, the current one on a soft ringed tile, a radio group.
+- **The app's mark** (`day-by-day-mark`, 2026-12-22) is the sprite's one drawing that isn't Phosphor: a D on its flat side
+  is a sun on the horizon, with a leaf in it. It sits at the sidebar's foot (the rail; beside the name in the phone drawer).
 - **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
   viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
   symbol nothing uses, and on any emoji in the app's code (comments aside; a line marked `emoji-ok:` is let through: the

@@ -226,10 +226,10 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
         .map((l) => innerHeight - l.getBoundingClientRect().bottom)) >= 20,
     };
   }), { centred: true, square: true, big: true, soft: true, rise: true, footRoom: true });
-  check('…no title at the top: the header is flat until a good spell shows in it', await p.evaluate(() => ({
-    title: !!document.querySelector('.app-title').getClientRects().length,
+  check('…no clock at the top: the garden\'s 80px, and nothing else', await p.evaluate(() => ({
+    clock: document.querySelector('#clock').getClientRects().length,
     height: Math.round(document.querySelector('#header').getBoundingClientRect().height),
-  })), { title: false, height: 0 });
+  })), { clock: 0, height: 80 });
   check('…and no card has an add row', await p.evaluate(() =>
     [...document.querySelectorAll('.add-task-row')].filter((r) => r.getClientRects().length).length), 0);
   check('…each target at least 44px', await p.evaluate(() =>

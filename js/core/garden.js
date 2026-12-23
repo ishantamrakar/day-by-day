@@ -390,7 +390,29 @@ export function readChoices(raw) {
   let v = raw;
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
   if (!v || typeof v !== 'object' || !Array.isArray(v.actions)) return { v: CHOICES_VERSION, actions: [] };
-  return { v: Number(v.v) || CHOICES_VERSION, actions: v.actions };
+  return {
+    v: Number(v.v) || CHOICES_VERSION,
+    ...(typeof v.startedOn === 'string' && DATE_RE.test(v.startedOn) ? { startedOn: v.startedOn } : {}),
+    actions: v.actions,
+  };
+}
+
+// The day this garden began, and what to save if that isn't known yet.
+// → { startedOn, save: string | null }
+//
+// The date is stored because nothing else can say it: it is the day this
+// person first opened a version with a garden, and every plant is grown from
+// it (moving it re-grows the whole garden). It lives with the choices, so a
+// backup carries both or neither (2026-12-22).
+// Something unreadable, or from a newer version, is never overwritten: the
+// garden then begins today, for this visit only.
+export function gardenStart(raw, today) {
+  const log = readChoices(raw);
+  if (log.startedOn) return { startedOn: log.startedOn, save: null };
+  let known = null;
+  if (raw) { try { known = JSON.parse(raw); } catch { known = undefined; } }
+  const mayWrite = !raw || (known && Array.isArray(known.actions) && log.v === CHOICES_VERSION);
+  return { startedOn: today, save: mayWrite ? JSON.stringify({ ...known, v: CHOICES_VERSION, startedOn: today, actions: log.actions }) : null };
 }
 
 // --- Per-day hours ------------------------------------------------------

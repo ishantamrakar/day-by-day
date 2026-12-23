@@ -3,7 +3,7 @@
 // While you're in a good spell of focus (js/core/insights.js activeSpell:
 // it reached two hours, and your last session or journal entry was no more
 // than the allowed break ago), a warm glow breathes slowly along the top of
-// the app, like a power-up that's on, with a small "In a good spell since
+// the app, like a power-up that's on, with a small "Good spell since
 // 9:00" (maintainer: at the top of the app, not on a card; not on the focus
 // screen, which has Ultra Focus). It fades away by itself when the break
 // runs out. The sidebar shows today's rhythm: focus per quarter hour, the
@@ -47,9 +47,9 @@ export function renderTodaySpell() {
 }
 
 // The glow lives in the background layer, behind every card, drawer and
-// modal; the words live in the header row, centred between the title and the
-// clock (maintainer, 2026-12-15: the middle was empty), so neither can sit on
-// top of anything (on a phone a floating pill covered the title).
+// modal. The words take the date's place under the clock while the spell
+// lasts, so nothing moves when it starts; a phone has no clock, so there they
+// stand in the open sky at the garden's left (maintainer, 2026-12-22).
 // It's a neon line across the top of the screen in the colour of the life
 // area the spell is in now (maintainer, 2026-12-15; style.css § good spell).
 let status = null;
@@ -63,9 +63,9 @@ function paintGlow(active, areaId) {
     status = el('p', 'spell-status');
     status.setAttribute('role', 'status');
     const header = document.getElementById('header');
-    if (header) header.insertBefore(status, header.querySelector('.header-right'));
+    if (header) header.append(status); // after the clock: it takes the date's line (style.css § Header)
   }
-  const text = active ? `✦ In a good spell since ${clock(active.spell.start)}` : '';
+  const text = active ? `Good spell since ${clock(active.spell.start)}` : '';
   if (status.textContent !== text) status.textContent = text;
   // Kept when it fades, so it fades out in the colour it had.
   if (areaId) {

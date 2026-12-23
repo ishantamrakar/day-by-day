@@ -124,7 +124,8 @@ front view.
 
 ### Garden choices (`daybyday_garden`)
 ```js
-{ v: 1, actions: [
+{ v: 1, startedOn: 'YYYY-MM-DD', // the day the garden began; written once, the first time a version with a garden opens
+  actions: [
   { type: 'convert', plantId, on: 'YYYY-MM-DD', at: ISO }, // → points; it leaves the plot, stays in the collection
   { type: 'clear',   areaId, on, at },                     // converts every living plant in the plot then
   { type: 'replant', areaId, species, on, at },            // a seedling of a species lost before, for points

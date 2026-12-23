@@ -58,6 +58,10 @@ that section header and is headed for the named file.
 | The Garden's sky: sun position, sunrise/sunset, moon phase and position, season, dawn/day/dusk/night | ✅ `js/core/sky.js` (pure; NOAA solar equations, Meeus ch. 47 truncated for the moon). Tested in `scripts/test-sky.mjs` |
 | The city list, time-zone stand-ins, city search, which place the sky uses (`resolvePlace`) | ✅ `js/core/places.js` (pure data) |
 | The saved city and the device's time zone → the sky's place (`currentPlace`) | ✅ `js/ui/place.js`; the picker is `placePicker` in `js/ui/settings.js` § General |
+| The live garden from the app's data, and the day it began | ✅ `js/ui/garden/garden-data.js` (`currentGarden`; every screen reads this one) |
+| The garden across the top of Today: when it draws and when it moves | ✅ `js/ui/garden/today-garden.js` |
+| Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
+| The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: NEXT.md § The garden |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
 | Time-add ring, chip dials, inline hours editor | ✅ `js/ui/time-ring.js` |
@@ -220,7 +224,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
 | `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
-| `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "In a good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
+| `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "Good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
 | `daybyday_place` | The Garden's city: an id from `js/core/places.js` (Settings → General → Your city, 2026-12-16). Absent = the device's time zone stands in. `PLACE_KEY` in `js/core/keys.js`; read and written by `js/ui/place.js`. Used only while the city's time zone is the device's (`resolvePlace`), so a backup restored elsewhere, or travel, falls back to the device's zone by itself |
 | `daybyday_theme` | `'light'` / `'dark'` (Settings → Appearance → Theme, 2026-12-12). Absent = follow the device. `THEME_KEY` in `js/core/keys.js`; read twice: by index.html's head script before first paint (no light flash), then by app.js before the tab lock and the FIRST RUN sandbox (`js/ui/theme.js` keeps `<html data-theme>` in step, live with the device while on System). Rule: `js/core/theme.js` |
 | `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
@@ -228,7 +232,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
 | `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
-| `daybyday_garden` | The garden's choices (2026-12-16): an append-only log `{ v: 1, actions: [{ type: 'convert' \| 'clear' \| 'replant' \| 'place', on, at, … }] }` (`GARDEN_KEY`, `js/core/keys.js`), replayed on top of the garden grown from history; the points balance is derived from it. Absent = no choices yet. See [data-model.md](data-model.md) § Garden choices |
+| `daybyday_garden` | The day the garden began, and its choices (2026-12-16): an append-only log `{ v: 1, startedOn, actions: [{ type: 'convert' \| 'clear' \| 'replant' \| 'place', on, at, … }] }` (`GARDEN_KEY`, `js/core/keys.js`), replayed on top of the garden grown from history; the points balance is derived from it. Absent = no choices yet. See [data-model.md](data-model.md) § Garden choices |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 
 ## Data model
@@ -323,7 +327,7 @@ Notes on code that used to live in `app.js`, kept here because they explain *why
 **Day transition:**
 - `getTodayString()` (`js/core/day.js`) — local date `YYYY-MM-DD`, never UTC.
 - `loadState(archiveDay)` (`js/core/state.js`) — detects a new day on boot → archives the stored day → builds fresh state with `_carryover` (`buildCarryover`) and returns the previous day, which `initState()` hands to app.js as `_prevDayForModal`.
-- `archiveDay()` (`js/core/state.js`) — pushes snapshot to history (max 30). Does not touch `totalHours`. The snapshot carries `focusSessions` (added so a session retired at rollover isn't dropped the moment it's recorded); days archived before that change simply have no key, and every reader defaults it to `[]`.
+- `archiveDay()` (`js/core/state.js`) — pushes snapshot to history (every day is kept). Does not touch `totalHours`. The snapshot carries `focusSessions` (added so a session retired at rollover isn't dropped the moment it's recorded); days archived before that change simply have no key, and every reader defaults it to `[]`.
 - `dayHasWork(d)` (`js/core/day.js`) — true if a day has any goal hours/progress, quick wins, distraction hours, or successes. Distinguishes a real working day from one where the app was merely opened.
 - Demote/promote preserve `hours` + `progress` both ways, so a shelved task resumes where it left off.
 - `rescueCarryoverToBacklog()` (app.js wrapper over `rescueItems()` in `js/core/carryover.js`) — **the only place `_carryover` may be cleared.** Moves every leftover unfinished task into `backlog` (skipping ones already in Top 5 or already in the backlog), then deletes `_carryover`. Returns the count rescued. Both exit paths (day-modal "Start my day" / "Start fresh") call it, as does boot's last-resort fallback in `settlePendingCarryover()`, so unfinished work can never be silently dropped. Not filtered by focus categories — see [features.md](features.md) § Unfinished task rollover.

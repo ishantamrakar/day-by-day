@@ -56,6 +56,10 @@
         <button id="settings-btn" class="sidebar-settings-btn" title="Settings">
           <svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#gear-six-bold"/></svg>
         </button>
+        <!-- The mark: a D laid on its flat side is a sun on the horizon, with
+             one leaf in it. The app's name lives here, at the sidebar's foot,
+             and the top of Today is the garden's (maintainer, 2026-12-22). -->
+        <span class="brand-rail" title="Day by Day"><svg class="icon brand-mark" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#day-by-day-mark"/></svg></span>
       </div>
       <div class="sidebar-panel" id="sidebar-panel">
         <div class="sidebar-header">
@@ -74,6 +78,7 @@
           <svg class="icon" width="13" height="13" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg>
           New area
         </button>
+        <p class="brand-foot"><svg class="icon brand-mark" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#day-by-day-mark"/></svg>Day by Day</p>
       </div>
     </aside>
 
@@ -101,9 +106,8 @@
 
     <!-- Top Bar -->
     <header id="header">
-      <div class="header-left">
-        <h1 class="app-title">Day by Day</h1>
-      </div>
+      <!-- For screen readers: on screen the name is at the sidebar's foot. -->
+      <h1 class="app-title">Day by Day</h1>
       <div class="header-right">
         <div id="clock">
           <span id="time"></span>

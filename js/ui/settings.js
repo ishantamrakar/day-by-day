@@ -305,7 +305,7 @@ export function openSettingsModal(startPage) {
   const glowRow = toggleRow({
     id: 'settings-spell-glow-toggle',
     text: 'Good-spell glow',
-    hint: 'The neon line breathing across the top while you\'re in a good spell. Off, the words "In a good spell" still show.',
+    hint: 'The neon line breathing across the top while you\'re in a good spell. Off, the words "Good spell" still show.',
     checked: ctx.spellGlowOn(),
     onChange: on => ctx.setSpellGlow(on),
   });

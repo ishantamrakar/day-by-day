@@ -88,14 +88,19 @@
         is what plants grow from.
      2. The sky (`js/core/sky.js`, `js/core/places.js`): real sun, moon and seasons, and "Your city" in Settings.
         Nothing draws it yet.
-     3. The Today scene, then focus mode, then the Garden page, then the creatures. The release line comes with the
-        first step a user can see.
+     3. The Today scene (`js/ui/garden/`, art in `art/flora/`), 2026-12-23. Started the 0.15.0 entry.
+     4. Next: focus mode (the growing plant; the phone's "one quiet row"; wrap-up: Save & close, Back to the session,
+        "Discard this session" asking once, instead of the X and Skip, on computers too).
+     5. Then the Garden page, Collection, arranging and points; then the creatures. Still to retire when the page
+        lands: the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
+     The art is baked by `garden5/flora/bake/` (git-ignored): move it into the repo before that folder is cleaned up.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom
      15%, a larger "seedling" until it has a species. A good spell replaces the date.
-   - To decide when the Today scene is wired: where the garden's start date is stored (`computeGarden` takes it as
-     `startDate`). Meadowglass, the "mix of everything" species, had no art; it is being drawn.
+   - Decided 2026-12-22: seed and seedling at the small size; Top 5 stays at y 160 on desktop, plants a little larger;
+     the phone strip is 80 px, an empty meadow when no area is in focus; phone focus mode is "one quiet row" (Note,
+     Tools, Done, no X), with "Discard this session" on the wrap-up. Being mocked in `garden5/home/`.
    - **Patches against b943d71 and the mock-ups are in `.claude/worktrees/patches/` and `.claude/worktrees/garden5/`**
      (git-ignored). Not in the session scratchpad: that gets cleaned, and lost them once.
 5. **No emojis anywhere: done** (2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.

@@ -212,24 +212,17 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   check('two hours in: a quiet note naming the spell', await page.evaluate(() =>
     /^✦ A good spell of focus: \d{1,2}:\d{2} AM–\d{1,2}:\d{2} (AM|PM)$/.test(document.querySelector('.note-toast')?.textContent || '')), true);
   const [on, pill] = await glow();
-  check('…the glow at the top of the app, saying since when', [on, /^✦ In a good spell since \d{1,2}:\d{2} AM$/.test(pill)], [true, true]);
+  check('…the glow at the top of the app, saying since when', [on, /^Good spell since \d{1,2}:\d{2} AM$/.test(pill)], [true, true]);
   const areaColor = (id) => page.evaluate((cid) => JSON.parse(localStorage.getItem('daybyday_categories')).find((c) => c.id === cid).color, id);
   const glowColor = () => page.evaluate(() => [document.querySelector('.spell-glow').style.getPropertyValue('--spell-color'),
     document.querySelector('.spell-status').style.getPropertyValue('--spell-color')]);
-  // Centred in the header row, between the title and the clock (maintainer,
-  // 2026-12-15), on a page wide enough for that; narrower, under the title.
-  const pillPlace = () => page.evaluate(() => {
-    const s = document.querySelector('.spell-status').getBoundingClientRect();
-    const h = document.getElementById('header').getBoundingClientRect();
-    const t = document.querySelector('.app-title').getBoundingClientRect();
-    return { centred: Math.abs((s.left + s.right) / 2 - (h.left + h.right) / 2) <= 2, underTitle: s.top >= t.bottom };
-  });
-  const size = page.viewportSize();
-  await page.setViewportSize({ width: 1600, height: size.height });
-  check('…its words centred between the title and the clock', await pillPlace(), { centred: true, underTitle: false });
-  await page.setViewportSize({ width: 900, height: size.height });
-  check('…or under the title when the page is too narrow for that', (await pillPlace()).underTitle, true);
-  await page.setViewportSize(size);
+  // It takes the date's line under the clock, so nothing moves when it starts
+  // (maintainer, 2026-12-22).
+  check('…its words in the date\'s place, under the clock', await page.evaluate(() => {
+    const time = document.getElementById('time').getBoundingClientRect();
+    const spell = document.querySelector('.spell-status').getBoundingClientRect();
+    return { date: document.getElementById('date').getClientRects().length, under: spell.top >= time.bottom && spell.top - time.bottom < 12, left: Math.abs(spell.left - time.left) <= 2 };
+  }), { date: 0, under: true, left: true });
   const general = await areaColor('general');
   check('…in the colour of the spell\'s life area', await glowColor(), [general, general]);
   check('…and today\'s rhythm in the sidebar, the spell warm', await page.evaluate(() => [

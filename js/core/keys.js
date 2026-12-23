@@ -8,7 +8,7 @@
 // automatically as long as it keeps the prefix.
 
 export const STORAGE_KEY = 'daybyday_data';        // legacy: today's state object
-export const HISTORY_KEY = 'daybyday_history';     // legacy: archived days (max 30)
+export const HISTORY_KEY = 'daybyday_history';     // legacy: archived days, all kept
 export const LAYOUT_KEY = 'daybyday_layout';       // card column order
 export const BACKLOG_KEY = 'daybyday_backlog';     // legacy: backlog array
 export const CATEGORIES_KEY = 'daybyday_categories'; // legacy: categories + totalHours
@@ -21,7 +21,7 @@ export const BACKGROUND_KEY = 'daybyday_background';
 // in step there.
 export const THEME_KEY = 'daybyday_theme';
 // 'off' = no good-spell glow across the top (Settings → Appearance,
-// 2026-12-15); the "In a good spell" words stay. Absent = on.
+// 2026-12-15); the "Good spell" words stay. Absent = on.
 export const SPELL_GLOW_KEY = 'daybyday_spell_glow';
 // The Garden's city: an id from js/core/places.js (Settings → General →
 // Your city, 2026-12-16). Absent = the device's time zone stands in. Kept

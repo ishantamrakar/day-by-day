@@ -42,6 +42,7 @@ const SUITES = [
   'scripts/test-shared-time.mjs',    //   8s
   'scripts/test-rollover.mjs',       //   5s
   'scripts/test-growth.mjs',         //   5s
+  'scripts/test-quiet-today.mjs',    //   9s (local, 2026-12-16)
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
 ];
 

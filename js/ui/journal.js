@@ -12,6 +12,7 @@ import { formatHours } from '../core/format.js';
 import { sessionsNewestFirst, sessionDetailBlocks, sessionReturns } from '../core/journal.js';
 import { icon } from './icons.js';
 import { areaLabel } from './area-icon.js';
+import { syncFold } from './card-fold.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -19,7 +20,18 @@ export function configure(c) {
   const { addSuccessBtn, addFailureBtn, successInputEl, failureInputEl } = c;
   if (addSuccessBtn) { addSuccessBtn.addEventListener('click', addSuccess); successInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addSuccess(); }); }
   if (addFailureBtn) { addFailureBtn.addEventListener('click', addFailure); failureInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addFailure(); }); }
+  const openLessons = document.getElementById('open-lessons-btn');
+  if (openLessons) openLessons.addEventListener('click', () => {
+    lessonsOpened = true;
+    renderJournal();
+    failureInputEl.focus({ preventScroll: true });
+  });
 }
+// An empty Lessons block is a quiet "+ Lesson" until it's asked for
+// (maintainer, 2026-12-16); then it stays open until reload, like a card
+// opened from its slim row (js/ui/card-fold.js). Computers only: phones add
+// lessons through the dock's + (style.css hides the button there).
+let lessonsOpened = false;
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
 export function renderJournal() {
@@ -58,6 +70,14 @@ export function renderJournal() {
   state.successes.forEach((t, i) => successesListEl.appendChild(createJournalEntry(t, i, 'successes')));
   failuresListEl.innerHTML = '';
   state.failures.forEach((t, i) => failuresListEl.appendChild(createJournalEntry(t, i, 'failures')));
+
+  const lessonsFolded = state.failures.length === 0 && !lessonsOpened;
+  const lessonsBlock = document.getElementById('lessons-block');
+  const openLessons = document.getElementById('open-lessons-btn');
+  if (lessonsBlock) lessonsBlock.hidden = lessonsFolded;
+  if (openLessons) openLessons.hidden = !lessonsFolded;
+
+  syncFold('journal', !sessions.length && !state.successes.length && !state.failures.length);
 }
 
 function createFocusSessionEntry(session, index) {

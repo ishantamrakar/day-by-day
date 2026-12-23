@@ -68,13 +68,15 @@ await runSuite('History week: the page and the card', 8333, async ({ page, check
     [...document.querySelectorAll('#col-left > .draggable-card')].map((c) => c.dataset.cardId)), ['summary', 'goals', 'done', 'week']);
 
   const card = () => page.evaluate(() => ({
-    subtitle: document.getElementById('week-card-subtitle').textContent,
+    folded: document.getElementById('week-section').classList.contains('card-folded'),
     today: [...document.querySelectorAll('.week-card-day')].findIndex((d) => d.classList.contains('today')),
     ahead: document.querySelectorAll('.week-card-day.ahead').length,
     bars: [...document.querySelectorAll('.week-card-bar')].map((b) => Math.round([...b.children].reduce((a, s) => a + parseFloat(s.style.height), 0))),
   }));
-  check('This Week on Today: the hours so far and what got done, today marked, the days ahead faint', await card(),
-    { subtitle: '5h so far · 2 done', today: 3, ahead: 3, bars: [35, 14, 0, 21, 0, 0, 0] });
+  // A week with hours in it is a whole card, not the slim row (js/ui/card-fold.js).
+  check('This Week on Today: open, today marked, the days ahead faint, a bar per day', await card(),
+    { folded: false, today: 3, ahead: 3, bars: [35, 14, 0, 21, 0, 0, 0] });
+  const todayBar = async () => (await card()).bars[3];
 
   // Logging something today updates the card at once.
   await page.fill('#quick-input', 'Tidied the desk');
@@ -82,16 +84,16 @@ await runSuite('History week: the page and the card', 8333, async ({ page, check
   await page.waitForSelector('.quick-add-hours-input');
   await page.fill('.quick-add-hours-input', '1');
   await page.click('.quick-add-modal .btn-primary');
-  check('…and follows every change today', (await card()).subtitle, '6h so far · 3 done');
+  check('…and follows every change today', await todayBar(), 35);
   // The same redraw fixed an older bug: logging or deleting a quick win left
   // Today's Progress showing the old Quick Wins hours.
   const quickRing = () => page.evaluate(() => document.getElementById('quick-hours').textContent);
   check('…and so does Today\'s Progress (its Quick Wins ring was left stale until 2026-12-11)', await quickRing(), '1.0h');
   await page.evaluate(() => [...document.querySelectorAll('#done-list .task-delete')]
     .find((b) => b.closest('div').parentElement.textContent.includes('Tidied the desk'))?.click());
-  check('deleting it: the card and the ring both go back', [(await card()).subtitle, await quickRing()], ['5h so far · 2 done', '0h']);
+  check('deleting it: the card and the ring both go back', [await todayBar(), await quickRing()], [21, '0h']);
   await page.keyboard.press('ControlOrMeta+z');
-  check('…and undo brings both back', [(await card()).subtitle, await quickRing()], ['6h so far · 3 done', '1.0h']);
+  check('…and undo brings both back', [await todayBar(), await quickRing()], [35, '1.0h']);
 
   // Into History → Week.
   await page.click('.week-card-open');

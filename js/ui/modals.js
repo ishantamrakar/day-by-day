@@ -416,7 +416,6 @@ export function openQuickAddModal(cat) {
     if (dest === 'top5' && ctx.getActiveGoals().length < ctx.MAX_GOALS) {
       ctx.state.goals.push({ name, hours: 0, progress: 0, category: cat.id, repeatable });
       ctx.saveState(); ctx.render();
-      if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
     } else {
       // Goes to backlog if Top 5 is full or backlog was chosen
       ctx.backlog.push({ name, category: cat.id, repeatable });

@@ -1,5 +1,6 @@
 // UI: the backlog card. Rows for every backlog item in today's focus areas
-// (plus General), a muted note counting the hidden rest, and the add input.
+// (plus General), and the add input. The rest wait in the life areas panel;
+// with none to show, the card folds to its slim row (js/ui/card-fold.js).
 //
 // DOM. Not portable.
 //
@@ -11,6 +12,7 @@ import { isBacklogItemVisible, backlogItemToGoal } from '../core/backlog.js';
 import { moveOne } from '../core/order.js';
 import { makeRowMenuButton } from './row-menu.js';
 import { icon } from './icons.js';
+import { syncFold } from './card-fold.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -35,22 +37,13 @@ export function renderBacklog() {
   const backlogListEl = ctx.backlogListEl;
   if (!backlogListEl) return;
   backlogListEl.innerHTML = '';
-  let hiddenCount = 0;
+  let shown = 0;
   ctx.backlog.forEach((item, i) => {
-    if (!isBacklogItemVisible(item, ctx.state.focusCategoryIds)) {
-      hiddenCount++;
-      return;
-    }
+    if (!isBacklogItemVisible(item, ctx.state.focusCategoryIds)) return;
     backlogListEl.appendChild(createBacklogElement(item, i));
+    shown++;
   });
-  if (hiddenCount > 0) {
-    const note = document.createElement('div');
-    note.className = 'backlog-hidden-note';
-    note.textContent = hiddenCount === 1
-      ? '1 more task in other life areas — find it in the sidebar'
-      : `${hiddenCount} more tasks in other life areas — find them in the sidebar`;
-    backlogListEl.appendChild(note);
-  }
+  syncFold('backlog', shown === 0);
   ctx.updateAddButtonVisibility();
 }
 
@@ -87,7 +80,6 @@ function createBacklogElement(item, index) {
     ctx.state.goals.push(backlogItemToGoal(item));
     ctx.backlog.splice(index, 1);
     ctx.saveState(); ctx.saveBacklog(); ctx.render();
-    if (window.DayByDayNotifications) window.DayByDayNotifications.onGoalsUpdated(ctx.state.goals);
   };
   const remove = () => {
     ctx.undoStack.push({ type: 'backlog', item: ctx.backlog[index], index });

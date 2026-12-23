@@ -42,17 +42,10 @@ export function renderDone() {
   const quickItems = state.quickDone || [];
   const total = completedGoals.length + quickItems.length;
 
-  if (ctx.doneSubtitle) {
-    ctx.doneSubtitle.textContent = total === 0
-      ? 'Nothing yet — go get one'
-      : `${total} thing${total !== 1 ? 's' : ''} done`;
-  }
-
   if (total === 0) return;
 
   if (completedGoals.length > 0) {
     doneListEl.appendChild(createDoneGroup({
-      label: 'From Top 5',
       entries: newestFirst(completedGoals, state.goals),
       expandKey: 'goals',
       createItem: ({ item, index }, i) => createDoneGoalItem(item, index, i === 0),
@@ -61,7 +54,6 @@ export function renderDone() {
 
   if (quickItems.length > 0) {
     doneListEl.appendChild(createDoneGroup({
-      label: 'Quick wins',
       entries: newestFirst(quickItems),
       expandKey: 'quick',
       createItem: ({ item, index }, i) => createDoneQuickItem(item, index, i === 0),
@@ -69,23 +61,11 @@ export function renderDone() {
   }
 }
 
-function createDoneGroup({ label, entries, expandKey, createItem }) {
+// No group headers (maintainer, 2026-12-16): the rows say which is which,
+// a finished goal by its own look and a quick win by its orange.
+function createDoneGroup({ entries, expandKey, createItem }) {
   const group = document.createElement('div');
   group.className = 'done-group';
-
-  const header = document.createElement('div');
-  header.className = 'done-group-header';
-
-  const labelEl = document.createElement('span');
-  labelEl.className = 'done-group-label';
-  labelEl.textContent = label;
-
-  const countEl = document.createElement('span');
-  countEl.className = 'done-group-count';
-  countEl.textContent = entries.length;
-
-  header.append(labelEl, countEl);
-  group.appendChild(header);
 
   const list = document.createElement('div');
   list.className = 'done-group-list';

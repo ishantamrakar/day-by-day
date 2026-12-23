@@ -72,7 +72,7 @@ halved" (the maintainer picked it from mock-ups): page `rgb(17, 21, 19)`, glass 
 - **Shadows** are deeper and end in a faint light top edge (`--ink-rgb` 0.06) instead of a white sheen.
 - **Component touches**, all in the same section: the background shapes dimmed (the drift wrappers, so the
   good-spell glow keeps its strength), a light rim on the card chips, the empty "+ hrs" pill, and white text on a
-  green fill (the encouragement card, What's new's "New" tag) moved onto `--action`.
+  green fill (What's new's "New" tag) moved onto `--action`.
 - **Unchanged:** the night surfaces (focus mode, the undo toast) and life-area colours.
 - **Rule for new code:** white text on a fill uses `--action`, never `--primary` (light on dark), and a highlight that
   must stay light on dark uses `--ink-rgb`, not `--glass-rgb`.
@@ -108,8 +108,16 @@ Motion is split across two nested elements so drift and swirl never contend for 
 
 **Card backgrounds by type:**
 - Most cards: frosted glass `rgba(255,255,255,0.72)`
-- Today's Progress: `linear-gradient(160deg, rgba(232,232,232,0.75), rgba(255,255,255,0.65))`
-- Encouragement: `linear-gradient(135deg, #2D6A4F, #40916C)` — solid, white text
+- Progress: `linear-gradient(160deg, rgba(232,232,232,0.75), rgba(255,255,255,0.65))`
+
+**A card says its title and nothing else** (maintainer, 2026-12-16: "a quieter Today"). No subtitle under the
+title, no banner above the cards, no explanatory sentences; titles are short (Top 5, Done today, Progress, This week,
+Journal). Don't add a line that restates what the card already shows.
+
+**Progressive cards** (`js/ui/card-fold.js`, style.css § Progressive cards): an empty 5 to Avoid, Journal, Backlog
+or This week is one **slim row**: no padding of its own, a 36px round icon tile in the card's ink, the title at
+`--fs-body` 600, and a 32px muted + (This week: a caret) on the right; the whole row is the button. Two slim rows
+in a column sit 16px apart (no chip sticks out above them). The card's drag handle stays, centred left of the +.
 
 ## Buttons — Liquid Glass Pattern
 
@@ -161,7 +169,7 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 set where they're used, at 1.3rem (about 21px) and up.
 
 **Why:** by December 2026 the stylesheet had 43 font sizes, some only 0.3px apart, down to 9px. Life-area names in the
-sidebar were 12px beside 15px task names, and their "1 active · 1 backlog" counts were 9.9px, too small to read on a
+sidebar were 12px beside 15px task names, and their task counts were 9.9px, too small to read on a
 phone. All 200 text declarations were mapped onto the scale (under 0.79rem → label, under 0.91rem → small, under
 1.06rem → body, under 1.3rem → title). Two of the sidebar's sizes were also bumped by hand: names went up a step.
 
@@ -188,10 +196,12 @@ maintainer, not a new raw size.
 
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
 
-**Phones are dense, desktop is spacious** (2026-12-08). On ≤800px: cards are padded 22px (top, for the floating chip)
+**Phones are dense, desktop is spacious** (2026-12-08). On a computer (≥801px) a Top 5 task is **one line**: name, hours,
+slider, %, life area; the drag handle in the row's left padding, the hover buttons floating over the row's top edge
+(`.task-row-tools`, a solid pill) so they take no room. On ≤800px: cards are padded 22px (top, for the floating chip)
 × 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
-then hours chip + slider + % + life area on **one** line. The "Progress" word is hidden on phones (the slider has an
-`aria-label`), and Done Today's Reopen is icon-only (↻, `aria-label`), so names keep their width. A phone rule once
+then hours chip + slider + % + life area on **one** line. There is no "Progress" word (the slider has an
+`aria-label`; gone everywhere since 2026-12-16), and Done Today's Reopen is icon-only (↻, `aria-label`), so names keep their width. A phone rule once
 stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § density guards all of this.
 
 **Text fields are 16px on touch screens** (one `!important` rule in style.css § PHONE & TOUCH). iPhone Safari zooms the whole page into any field smaller than that the moment it's tapped.
@@ -314,7 +324,8 @@ put their controls under their words, full width.
 Every icon is a `<symbol>` in **`icons.svg`** at the root (maintainer, 2026-12-15; before, ~60 were pasted inline
 per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (MIT), copied verbatim from
 `@phosphor-icons/core` `assets/<weight>/<name>.svg`, and named after the file: `x`, `caret-left`, `sun-bold`,
-`gear-six-fill`. The one exception is `nudge`, the nudge banner's old drawing.
+`gear-six-fill`. There are no exceptions (the last, the nudge banner's drawing, went with the banner on
+2026-12-16).
 
 - **In JS:** `icon(name, size)` from `js/ui/icons.js` returns the markup (`fill: currentColor`, `aria-hidden`; the
   button around it carries the name).
@@ -327,7 +338,7 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
   the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
   it replaced: `--danger`), plus `chart-bar` for
-  Today's Progress, `calendar-blank` for the week, `notebook` for the journal. **Focus mode:** the moods and the
+  Progress, `calendar-blank` for the week, `notebook` for the journal. **Focus mode:** the moods and the
   how-did-it-go choices (hourglass, brain, mountains, phone, battery, sparkle / target, waves, wall, spiral; a
   pencil for "Something else"), the tools (lightbulb, wind, leaf, note-pencil, link), the phone boxes
   (note-pencil, flower-lotus) and Ultra Focus's `fire-fill`. **The journal:** trophy / book-open per session,

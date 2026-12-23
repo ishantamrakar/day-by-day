@@ -12,6 +12,8 @@ All drag uses Pointer Events API. No HTML5 drag, no touch hacks. Single module-l
 
 Drags entire `.draggable-card` elements between `.col-left` / `.col-right`. Clones the card as a ghost, shows `.card-drop-indicator` (animated green line, only re-renders on slot change). Saves order to `LAYOUT_KEY` on drop.
 
+A card folded to its slim row (empty 5 to Avoid, Journal, Backlog or This week, `js/ui/card-fold.js`, 2026-12-16) is the same `.draggable-card` and drags the same way; its handle sits centred left of the row's +. `test-quiet-today.mjs` drags one across columns.
+
 ---
 
 ## 2. Task row reorder — `dragType: 'task'`
@@ -43,7 +45,7 @@ Reorders rows within Top 5 or Distractions list. Item stays in DOM (`position: r
 2. Source item is **removed from the DOM entirely** (not hidden — hiding leaves compositor artifacts)
 3. Ghost pill follows cursor via `transform: translate()` — pinned at `left:0;top:0`, moved only via transform
 4. `overGoals` / `overBacklog` flags updated every pointermove
-5. Over backlog card → `.goals-drop-target` highlight + `.backlog-placeholder` slot indicator
+5. Over backlog card → `.goals-drop-target` highlight + `.backlog-placeholder` slot indicator. An empty backlog is a slim row: the row lights up, the placeholder sits in its hidden list, and the drop still demotes (the hit-test is on the card); test-backlog.mjs drags onto it
 6. Re-enter Top 5 card → `.task-reentry-placeholder` (full task-row height, dashed border, pulse animation) at target slot
 7. Drop → use **fresh `getBoundingClientRect` hit-test** at pointerup, not just flags (pointermove may not fire on final frame in Safari)
 8. Cancel (drop on neither) → item re-inserted before its original `nextSibling`

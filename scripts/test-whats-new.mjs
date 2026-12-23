@@ -65,7 +65,7 @@ await runSuite("What's new: notes after an update", 8320, async ({ page, check }
     return c && {
       meta: c.querySelector('.whats-new-meta').textContent,
       items: c.querySelectorAll('.whats-new-list li').length,
-      aboveTheDay: c.nextElementSibling?.id === 'nudge-banner',
+      aboveTheDay: c.previousElementSibling?.id === 'header' && !!(c.compareDocumentPosition(document.getElementById('today-view')) & Node.DOCUMENT_POSITION_FOLLOWING),
     };
   });
   check('a user from before notes existed sees the latest notes', shown && {

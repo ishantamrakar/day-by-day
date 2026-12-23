@@ -1,7 +1,6 @@
-// UI: the "This Week" card on the Today page (H5, 2026-12-11). The week at
-// a glance: a strip of seven small bars, the hours so far and what got done,
-// and a way into History → Week (maintainer, 2026-12-10: "a card on the page
-// for an entire summary").
+// UI: the "This week" card on the Today page (H5, 2026-12-11). The week at
+// a glance: a strip of seven small bars and a way into History → Week
+// (maintainer, 2026-12-10: "a card on the page for an entire summary").
 //
 // DOM. Not portable. The numbers are History's own (js/core/history.js
 // weekRecord), so the card and the Week tab always agree. Redrawn with the
@@ -9,6 +8,7 @@
 
 import { weekRecord, weekStart } from '../core/history.js';
 import { formatHours } from '../core/format.js';
+import { syncFold } from './card-fold.js';
 
 let ctx = null;
 // Bars fill the strip at the week's busiest day, never less than this.
@@ -37,12 +37,8 @@ export function renderWeekCard() {
     history: ctx.loadHistory(), today: state, ledger: ctx.getLedger(), upTo: state.date,
   });
 
-  const subtitle = document.getElementById('week-card-subtitle');
-  if (subtitle) {
-    subtitle.textContent = wk.totalHours > 0
-      ? `${hm(wk.totalHours)} so far${wk.tasksDone ? ` · ${wk.tasksDone} done` : ''}`
-      : 'Day by day, it adds up';
-  }
+  // A week with nothing in it yet folds to its slim row (js/ui/card-fold.js).
+  syncFold('week', wk.totalHours === 0 && !wk.tasksDone);
 
   body.innerHTML = '';
   const strip = el('div', 'week-card-strip');

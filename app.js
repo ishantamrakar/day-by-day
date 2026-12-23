@@ -64,10 +64,10 @@ import {
 } from './js/core/backlog.js';
 import * as CoreCarryover from './js/core/carryover.js';
 import * as IntentionsUI from './js/ui/intentions.js';
-import { initNudges } from './js/ui/nudges.js';
 import { showUndoToast, showNoteToast, dismissUndoToast } from './js/ui/undo-toast.js';
 import * as Views from './js/ui/views.js';
 import * as AddSheet from './js/ui/add-sheet.js';
+import * as CardFold from './js/ui/card-fold.js';
 import { mountHistoryPage } from './js/ui/history/history-page.js';
 import { configureDay } from './js/ui/history/day.js';
 import { configureWeek } from './js/ui/history/week.js';
@@ -580,7 +580,6 @@ if (tab.active) (function () {
   const totalHoursEl = document.getElementById('total-hours');
   const avgProgressEl = document.getElementById('avg-progress');
   const distractionHoursEl = document.getElementById('distraction-hours');
-  const summaryBreakdownEl = document.getElementById('summary-breakdown');
   const resetDayBtn = document.getElementById('reset-day-btn');
   const ringProgress = document.getElementById('ring-progress');
   const ringHours = document.getElementById('ring-hours');
@@ -598,7 +597,6 @@ if (tab.active) (function () {
   const backlogInputEl = document.getElementById('backlog-input');
   const addBacklogBtn = document.getElementById('add-backlog-btn');
   const doneListEl = document.getElementById('done-list');
-  const doneSubtitle = document.getElementById('done-subtitle');
   const quickInputEl = document.getElementById('quick-input');
   const addQuickBtn = document.getElementById('add-quick-btn');
   const lifeSidebar = document.getElementById('life-sidebar');
@@ -840,7 +838,7 @@ if (tab.active) (function () {
   // js/ui/done-today.js. Ordering and the fold arithmetic: js/core/done-today.js.
   DoneToday.configure({
     get state() { return state; },
-    doneListEl, doneSubtitle, quickInputEl, addQuickBtn, undoStack,
+    doneListEl, quickInputEl, addQuickBtn, undoStack,
     saveState, render, renderSummary, renderSidebar,
     getCompletedGoals, getCategoryById, permanentlyDeleteGoal,
     createCategoryPill, openLogDoneModal, logHours, addHours, setHours, moveHours, makeEditable,
@@ -901,13 +899,12 @@ if (tab.active) (function () {
   // =========================================================
   // SUMMARY & RINGS — wiring only
   // =========================================================
-  // Totals, average progress and ring fractions: js/core/summary.js. Figures,
-  // rings, breakdown bars and the encouragement line: js/ui/summary.js.
+  // Totals, average progress and ring fractions: js/core/summary.js. Figures
+  // and rings: js/ui/summary.js.
   Summary.configure({
     get state() { return state; },
-    totalHoursEl, avgProgressEl, distractionHoursEl, quickHoursEl, summaryBreakdownEl,
+    totalHoursEl, avgProgressEl, distractionHoursEl, quickHoursEl,
     ringProgress, ringHours, ringDistractionHours, ringQuickHours,
-    getCompletedGoals,
   });
   // A function declaration, not `const { renderSummary } = Summary`: the
   // FocusMode and DoneToday configure() calls above pass renderSummary by
@@ -965,6 +962,12 @@ if (tab.active) (function () {
     isAvoidFull: () => state.distractions.length >= MAX_DISTRACTIONS,
     currentView: Views.currentView,
     showView: Views.showView,
+  });
+  // Empty cards fold to a slim row (js/ui/card-fold.js). Before the first
+  // render, which folds them. A phone's row opens the + sheet's choice.
+  CardFold.configure({
+    isPhone: () => Sidebar.isMobileLayout(),
+    addOnPhone: id => AddSheet.runChoice({ distractions: 'distraction', journal: 'win', backlog: 'backlog' }[id]),
   });
   // History → Day reads the archive and the open day; it never writes.
   configureDay({
@@ -1362,9 +1365,6 @@ if (tab.active) (function () {
   // The panel has its place: animations back on, after a frame has painted
   // it there (removed at once, the closing slide could still start).
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
-  // Last: nothing in the boot render may reach the nudge global (see
-  // js/ui/nudges.js).
-  initNudges({ getGoals: () => state.goals, getDistractions: () => state.distractions });
 
   // After an update: a "What's new" card, once per release (js/ui/whats-new.js).
   // Never on the tour's example data.

@@ -103,7 +103,6 @@
     <header id="header">
       <div class="header-left">
         <h1 class="app-title">Day by Day</h1>
-        <p class="tagline">Small steps, big goals.</p>
       </div>
       <div class="header-right">
         <div id="clock">
@@ -112,13 +111,6 @@
         </div>
       </div>
     </header>
-
-    <!-- Motivational banner — stays until dismissed -->
-    <div id="nudge-banner" class="nudge-banner today-only hidden">
-      <span id="nudge-icon"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#nudge"/></svg></span>
-      <span id="nudge-text"></span>
-      <button id="nudge-dismiss" class="nudge-dismiss" title="Dismiss">&times;</button>
-    </div>
 
     <!-- History (js/ui/views.js shows it for #history; js/ui/history/
          builds what's inside on first visit). -->
@@ -133,13 +125,10 @@
         <section id="goals-section" class="card draggable-card" data-card-id="goals">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#target-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>Today's Top 5</h2>
-              <p class="card-subtitle">Focus on what moves the needle</p>
-            </div>
-          </div>
+          <div class="card-header"><h2>Top 5</h2></div>
           <div id="goals-list" class="task-list"></div>
+          <!-- Phones only (no add rows there): where adding lives. -->
+          <p id="goals-empty-hint" class="goals-empty-hint" hidden>Tap + to add what matters today</p>
           <div class="add-task-row" id="add-goal-row">
             <input type="text" id="goal-input" placeholder="What's your next goal?" maxlength="100">
             <button id="add-goal-btn" class="btn btn-primary"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
@@ -149,12 +138,7 @@
         <section id="done-section" class="card card-done draggable-card" data-card-id="done">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#check-circle-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>Done Today</h2>
-              <p class="card-subtitle" id="done-subtitle">Nothing yet — go get one</p>
-            </div>
-          </div>
+          <div class="card-header"><h2>Done today</h2></div>
           <div id="done-list" class="done-list"></div>
           <div class="add-task-row" id="add-quick-row">
             <input type="text" id="quick-input" placeholder="Something you finished today…" maxlength="100">
@@ -168,12 +152,7 @@
         <section id="summary-section" class="card card-summary draggable-card" data-card-id="summary">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#chart-bar-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>Today's Progress</h2>
-              <p class="card-subtitle">Every bit counts</p>
-            </div>
-          </div>
+          <div class="card-header"><h2>Progress</h2></div>
           <div id="summary-content">
             <div class="summary-ring-row">
               <div class="ring-stat">
@@ -217,23 +196,21 @@
                 </div>
               </div>
             </div>
-            <div id="summary-breakdown"></div>
             <div class="summary-actions">
               <button id="reset-day-btn" class="btn btn-ghost">Archive &amp; Start Fresh</button>
             </div>
           </div>
         </section>
 
-        <!-- This week at a glance; opens History → Week (js/ui/week-card.js). -->
+        <!-- This week at a glance; opens History → Week (js/ui/week-card.js).
+             This card, 5 to Avoid, Journal and Backlog fold to their
+             .card-slim row while they have nothing in them
+             (js/ui/card-fold.js). -->
         <section id="week-section" class="card card-week draggable-card" data-card-id="week">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>This Week</h2>
-              <p class="card-subtitle" id="week-card-subtitle">Day by day, it adds up</p>
-            </div>
-          </div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></span><span class="card-slim-title">This week</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
+          <div class="card-header"><h2>This week</h2></div>
           <div id="week-card-body"></div>
         </section>
 
@@ -245,12 +222,8 @@
         <section id="distractions-section" class="card card-distraction draggable-card" data-card-id="distractions">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#prohibit-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>5 to Avoid</h2>
-              <p class="card-subtitle">Keep these off your plate today</p>
-            </div>
-          </div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#prohibit-bold"/></svg></span><span class="card-slim-title">5 to Avoid</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <div class="card-header"><h2>5 to Avoid</h2></div>
           <div id="distractions-list" class="task-list"></div>
           <div class="add-task-row" id="add-distraction-row">
             <input type="text" id="distraction-input" placeholder="What should you avoid?" maxlength="100">
@@ -261,12 +234,8 @@
         <section id="journal-section" class="card card-journal draggable-card" data-card-id="journal">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#notebook-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>Today's Journal</h2>
-              <p class="card-subtitle">Celebrate wins. Learn from the rest.</p>
-            </div>
-          </div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#notebook-bold"/></svg></span><span class="card-slim-title">Journal</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <div class="card-header"><h2>Journal</h2></div>
           <div class="journal-block">
             <h3 class="journal-heading journal-heading-win">Wins</h3>
             <div id="successes-list" class="journal-list"></div>
@@ -275,7 +244,7 @@
               <button id="add-success-btn" class="btn btn-primary btn-sm"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
             </div>
           </div>
-          <div class="journal-block">
+          <div class="journal-block" id="lessons-block">
             <h3 class="journal-heading journal-heading-lesson">Lessons</h3>
             <div id="failures-list" class="journal-list"></div>
             <div class="add-task-row">
@@ -283,28 +252,19 @@
               <button id="add-failure-btn" class="btn btn-ghost btn-sm"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
             </div>
           </div>
+          <!-- Stands in for an empty Lessons block (js/ui/journal.js). -->
+          <button type="button" id="open-lessons-btn" class="journal-open-lessons" aria-label="Add a lesson" hidden><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg>Lesson</button>
         </section>
 
         <section id="backlog-section" class="card card-backlog draggable-card" data-card-id="backlog">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#archive-bold"/></svg></div>
-          <div class="card-header">
-            <div>
-              <h2>Backlog</h2>
-              <p class="card-subtitle">Queue up what comes next</p>
-            </div>
-          </div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#archive-bold"/></svg></span><span class="card-slim-title">Backlog</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <div class="card-header"><h2>Backlog</h2></div>
           <div id="backlog-list" class="backlog-list"></div>
           <div class="add-task-row">
             <input type="text" id="backlog-input" placeholder="What's waiting in the wings?" maxlength="100">
             <button id="add-backlog-btn" class="btn btn-ghost"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
-          </div>
-        </section>
-
-        <section class="card card-encouragement draggable-card" data-card-id="encouragement">
-          <div class="card-drag-handle card-drag-handle-light" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
-          <div id="encouragement-text" class="encouragement-body">
-            You have roughly 4,000 weeks in a lifetime. This one counts. The work won't be perfect — it never is — but done beats imagined. Always.
           </div>
         </section>
 

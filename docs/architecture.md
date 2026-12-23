@@ -55,6 +55,9 @@ that section header and is headed for the named file.
 | Consuming carryover: rescue to backlog, delete-scrub | ✅ `js/core/carryover.js` |
 | Store shape, entities, hydrate/sync adapter | ✅ `js/core/store.js` |
 | Which colours the blobs wear | ✅ `js/core/blob-colors.js` |
+| The Garden's sky: sun position, sunrise/sunset, moon phase and position, season, dawn/day/dusk/night | ✅ `js/core/sky.js` (pure; NOAA solar equations, Meeus ch. 47 truncated for the moon). Tested in `scripts/test-sky.mjs` |
+| The city list, time-zone stand-ins, city search, which place the sky uses (`resolvePlace`) | ✅ `js/core/places.js` (pure data) |
+| The saved city and the device's time zone → the sky's place (`currentPlace`) | ✅ `js/ui/place.js`; the picker is `placePicker` in `js/ui/settings.js` § General |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
 | Time-add ring, chip dials, inline hours editor | ✅ `js/ui/time-ring.js` |
@@ -218,6 +221,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
 | `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
 | `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "In a good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
+| `daybyday_place` | The Garden's city: an id from `js/core/places.js` (Settings → General → Your city, 2026-12-16). Absent = the device's time zone stands in. `PLACE_KEY` in `js/core/keys.js`; read and written by `js/ui/place.js`. Used only while the city's time zone is the device's (`resolvePlace`), so a backup restored elsewhere, or travel, falls back to the device's zone by itself |
 | `daybyday_theme` | `'light'` / `'dark'` (Settings → Appearance → Theme, 2026-12-12). Absent = follow the device. `THEME_KEY` in `js/core/keys.js`; read twice: by index.html's head script before first paint (no light flash), then by app.js before the tab lock and the FIRST RUN sandbox (`js/ui/theme.js` keeps `<html data-theme>` in step, live with the device while on System). Rule: `js/core/theme.js` |
 | `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
 | `daybyday_hints_seen` | JSON array of the one-off tips already shown, e.g. `["focus-session"]` (2026-12-10; `HINT_IDS` in `js/core/onboarding.js`, shown by `js/ui/hints.js`). Written when a tip appears, not when it's dismissed, so a reload can't repeat it. Absent = none shown |

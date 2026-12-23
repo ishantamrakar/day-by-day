@@ -233,3 +233,81 @@ await runSuite('Settings: pages', 8343, async ({ page, check }) => {
     check(`a phone: back from ${pg} returns to the list`, (await state()).list, true);
   }
 });
+
+// ── Settings → General → Your city (2026-12-16) ──────────────────────────
+// Why this exists: the Garden's sun and moon are drawn for this city, so the
+// picker must find a city, save it in daybyday_place and keep it across a
+// reload; a city in another time zone than the device's must be named as
+// set aside (the sky follows the device then: resolvePlace,
+// js/core/places.js); Escape in the search must clear the search, not close
+// Settings; and none of it may touch the user's data.
+await runSuite('Settings: your city', 8345, async ({ page, check }) => {
+  const url = page.url().split('#')[0];
+  // The device is in Nepal: its zone is what a saved city is checked against.
+  const ctx = await newContext(page.context().browser(), { viewport: { width: 1400, height: 1000 }, timezoneId: 'Asia/Kathmandu' });
+  const p = await ctx.newPage();
+  await markOnboarded(p);
+  await p.goto(url);
+  await booted(p);
+  const open = async () => {
+    await p.click('#settings-btn');
+    await p.click('.settings-nav-btn[data-page="general"]');
+    await p.waitForSelector('#settings-place-input');
+  };
+  const view = () => p.evaluate(() => {
+    const note = document.querySelector('.settings-place-note');
+    return {
+      current: document.querySelector('.settings-place-current').textContent,
+      // What's drawn, not the hidden attribute: .btn's display once beat it.
+      clear: getComputedStyle(document.querySelector('.settings-place-clear')).display !== 'none',
+      note: note.hidden ? '' : note.textContent,
+      key: localStorage.getItem('daybyday_place'),
+    };
+  });
+  const options = () => p.$$eval('.settings-place-option', (els) => els.map((e) => e.dataset.city));
+
+  await open();
+  check('no city yet: the device\'s zone, no clear button, no note', await view(),
+    { current: 'From your time zone (Kathmandu)', clear: false, note: '', key: null });
+  const storeBefore = await p.evaluate(() => localStorage.getItem('daybyday_store'));
+
+  await p.fill('#settings-place-input', 'pokh');
+  check('typing lists matching cities', await options(), ['pokhara']);
+  await p.keyboard.press('Enter');
+  check('Enter picks it: saved, shown, the search cleared, no note (same zone)', {
+    ...(await view()), input: await p.inputValue('#settings-place-input'), list: (await options()).length,
+  }, { current: 'Pokhara, Nepal', clear: true, note: '', key: 'pokhara', input: '', list: 0 });
+
+  // Arrows move through the results; Enter takes the one marked.
+  await p.fill('#settings-place-input', 'san');
+  await p.keyboard.press('ArrowDown');
+  const second = (await options())[1];
+  await p.keyboard.press('Enter');
+  check('ArrowDown then Enter picks the second result', (await view()).key, second);
+
+  await p.fill('#settings-place-input', 'chicago');
+  await p.dispatchEvent('.settings-place-option[data-city="chicago"]', 'pointerdown');
+  check('a city in another zone: saved, with the quiet note that the device\'s zone is used', await view(), {
+    current: 'Chicago, United States', clear: true,
+    note: 'This device is set to another time zone, so the garden follows it (Kathmandu) for now.', key: 'chicago',
+  });
+
+  await p.fill('#settings-place-input', 'zur');
+  await p.keyboard.press('Escape');
+  check('Escape in the search clears it and leaves Settings open', {
+    // Read without waiting: if Escape closed Settings, there's no input to wait for.
+    open: !!(await p.$('.settings-modal')), input: await p.evaluate(() => document.querySelector('#settings-place-input')?.value ?? null), list: (await options()).length,
+  }, { open: true, input: '', list: 0 });
+  await p.keyboard.press('Escape');
+  check('…the next Escape closes Settings', !!(await p.$('.settings-modal')), false);
+
+  await p.reload();
+  await booted(p);
+  await open();
+  check('kept across a reload', (await view()).current, 'Chicago, United States');
+  await p.click('.settings-place-clear');
+  check('Use my time zone: the key gone, the zone shown again', await view(),
+    { current: 'From your time zone (Kathmandu)', clear: false, note: '', key: null });
+  check('…and the data byte-for-byte as it was', await p.evaluate(() => localStorage.getItem('daybyday_store')), storeBefore);
+  await ctx.close();
+});

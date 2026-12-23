@@ -199,6 +199,8 @@ Export writes every `daybyday_*` localStorage key **verbatim** into one JSON fil
 
 Import validates `app` + presence of `daybyday_store`/`daybyday_data`, clears all existing `daybyday_*` keys, writes the backup's keys, and reloads. Byte-for-byte round trip — schema-agnostic by design, so old backups keep working across store versions (the store's own `migrateToStore` handles any upgrade on next boot).
 
+Device settings travel too: `daybyday_place` (the Garden's city, 2026-12-16) is restored like any key, and is simply set aside on a device in another time zone (`resolvePlace`, js/core/places.js), so a restored backup can't put the wrong sky over someone's garden.
+
 ## Legacy keys (still written as backup)
 
 `daybyday_data`, `daybyday_backlog`, `daybyday_categories`, `daybyday_history` are still written on every save, so the migration is reversible for one version. They can be retired once the store has proven stable.

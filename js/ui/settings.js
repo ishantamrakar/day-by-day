@@ -12,6 +12,8 @@
 
 import { icon } from './icons.js';
 import { areaIcon } from './area-icon.js';
+import { searchCities, TZ_FALLBACK, canonicalTz } from '../core/places.js';
+import { savedCity, setSavedCity, deviceTimeZone } from './place.js';
 
 let _ctx = null;
 export function configure(c) { _ctx = c; }
@@ -322,6 +324,7 @@ export function openSettingsModal(startPage) {
   pages.general.append(group('Getting around',
     controlRow('The tour', 'Walk through the app again with example tasks. Your own data stays exactly as it is.', tourBtn),
     controlRow('What\'s new', `The notes for each version, newest first. You're on v${ctx.APP_VERSION}.`, newsBtn)));
+  pages.general.append(group('Garden', ...placePicker()));
 
   // ── About ────────────────────────────────────────────────
   pages.about.append(group(null,
@@ -335,6 +338,114 @@ export function openSettingsModal(startPage) {
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
   show(startPage || lastPage);
   if (phone && !startPage) modal.classList.add('at-list');
+}
+
+// Your city (2026-12-16): where the Garden's real sun and moon are drawn
+// for. A search box over the offline list in js/core/places.js (no
+// geolocation, no network), the chosen city above it, and "Use my time
+// zone" to go back to none. The rule for which wins is resolvePlace: a city
+// in another time zone than the device's is set aside, and a quiet note
+// says so. Keyboard: arrows move through the results, Enter picks, Escape
+// clears the search first and only then closes Settings.
+// Returns the card's two rows: the city, and the search under it.
+function placePicker() {
+  const current = el('span', 'settings-value settings-place-current');
+  const clearBtn = el('button', 'btn btn-ghost settings-place-clear', 'Use my time zone');
+  clearBtn.type = 'button';
+  const row = controlRow('Your city', 'Used for the garden\'s real sun and moon.', current, clearBtn);
+  row.querySelector('.settings-toggle-text').id = 'settings-place-label';
+
+  const search = el('div', 'settings-place-search');
+  const input = el('input', 'cat-modal-input settings-place-input');
+  input.type = 'search';
+  input.id = 'settings-place-input';
+  input.placeholder = 'Search for a city';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', 'settings-place-results');
+  input.setAttribute('aria-labelledby', 'settings-place-label');
+  const list = el('ul', 'settings-place-results');
+  list.id = 'settings-place-results';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
+  const note = el('p', 'settings-hint settings-place-note');
+  search.append(input, list, note);
+
+  let results = [];
+  let active = -1;
+  const deviceTz = deviceTimeZone();
+  const zoneLabel = (tz) => (tz ? (TZ_FALLBACK[canonicalTz(tz)]?.name || tz.split('/').pop().replace(/_/g, ' ')) : 'your device');
+
+  function renderCurrent() {
+    const city = savedCity();
+    current.textContent = city ? `${city.name}, ${city.country}` : `From your time zone (${zoneLabel(deviceTz)})`;
+    clearBtn.hidden = !city;
+    // Quiet, not a warning: travelling is normal, and the city comes back
+    // by itself once the device is home.
+    const elsewhere = city && deviceTz && canonicalTz(city.tz) !== canonicalTz(deviceTz);
+    note.textContent = elsewhere
+      ? `This device is set to another time zone, so the garden follows it (${zoneLabel(deviceTz)}) for now.`
+      : '';
+    note.hidden = !elsewhere;
+  }
+  function renderResults() {
+    list.innerHTML = '';
+    results.forEach((c, i) => {
+      const li = el('li', 'settings-place-option');
+      li.id = `settings-place-opt-${c.id}`;
+      li.dataset.city = c.id;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === active));
+      li.append(el('span', 'settings-place-name', c.name), el('span', 'settings-place-country', c.country));
+      // pointerdown, not click: the input keeps focus, so the list doesn't
+      // blink shut under the finger first.
+      li.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(c.id); });
+      list.appendChild(li);
+    });
+    const open = results.length > 0;
+    list.hidden = !open;
+    input.setAttribute('aria-expanded', String(open));
+    if (active >= 0 && results[active]) input.setAttribute('aria-activedescendant', `settings-place-opt-${results[active].id}`);
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function closeResults() { results = []; active = -1; renderResults(); }
+  function pick(id) {
+    setSavedCity(id);
+    input.value = '';
+    closeResults();
+    renderCurrent();
+  }
+
+  input.addEventListener('input', () => {
+    results = searchCities(input.value, 6);
+    active = results.length ? 0 : -1;
+    renderResults();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!results.length) return;
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+      renderResults();
+    } else if (e.key === 'Enter') {
+      if (active >= 0 && results[active]) { e.preventDefault(); pick(results[active].id); }
+    } else if (e.key === 'Escape' && (input.value || results.length)) {
+      // Settings closes on Escape at the document; a search in progress
+      // takes this one. The next Escape closes Settings as usual.
+      e.stopPropagation();
+      e.preventDefault();
+      input.value = '';
+      closeResults();
+    }
+  });
+  input.addEventListener('blur', closeResults);
+  clearBtn.addEventListener('click', () => { pick(null); input.focus(); });
+
+  renderCurrent();
+  return [row, search];
 }
 
 // Three ways in: the rail's gear (desktop), the dock bar's and the drawer

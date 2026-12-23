@@ -6204,6 +6204,42 @@ html.booting #main-content { transition: none !important; }
 .settings-row-controls:empty { display: none; }
 .settings-value { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .settings-body > .settings-page > .settings-status { margin: 10px 4px 0; }
+/* Your city (Settings → General → Garden, 2026-12-16): the search sits
+   under the city's row in the same card; results open in place below it
+   (not a floating popup, so nothing hangs off a phone's screen). */
+.settings-card > .settings-place-search { padding: 0 18px 14px; }
+.settings-place-current { text-align: right; }
+/* .btn sets a display, which beats the hidden attribute: without this the
+   button showed with no city to clear (2026-12-22). */
+.settings-place-clear[hidden] { display: none; }
+.settings-place-input { padding: 10px 14px; }
+.settings-place-input::-webkit-search-cancel-button { display: none; }
+.settings-place-results {
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  background: var(--surface-solid);
+}
+.settings-place-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: var(--fs-body);
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-place-option:hover,
+.settings-place-option[aria-selected="true"] { background: rgba(var(--primary-rgb), 0.1); }
+.settings-place-option[aria-selected="true"] .settings-place-name { color: var(--primary); }
+.settings-place-name { font-weight: 600; }
+.settings-place-country { font-size: var(--fs-small); color: var(--text-muted); text-align: right; }
+.settings-place-note { margin: 8px 2px 0; }
 
 @media (max-width: 800px) {
   .settings-overlay { align-items: stretch; justify-content: stretch; }
@@ -6287,6 +6323,9 @@ html.booting #main-content { transition: none !important; }
   .settings-theme-row .settings-segment { display: flex; }
   .settings-theme-row .settings-segment-btn { flex: 1; padding: 8px 12px; }
   .settings-card .settings-row .btn { flex: 1; }
+  /* Your city: the chosen city reads as a line above its button. */
+  .settings-card .settings-row-controls:has(.settings-place-current) { flex-direction: column; align-items: stretch; }
+  .settings-place-current { text-align: left; }
 }
 @keyframes settings-in {
   from { opacity: 0; transform: translateY(12px); }

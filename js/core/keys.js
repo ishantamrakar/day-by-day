@@ -23,6 +23,11 @@ export const THEME_KEY = 'daybyday_theme';
 // 'off' = no good-spell glow across the top (Settings → Appearance,
 // 2026-12-15); the "In a good spell" words stay. Absent = on.
 export const SPELL_GLOW_KEY = 'daybyday_spell_glow';
+// The Garden's city: an id from js/core/places.js (Settings → General →
+// Your city, 2026-12-16). Absent = the device's time zone stands in. Kept
+// for this device, but like every daybyday_ key it rides along in backups;
+// a restored city in another time zone is simply ignored (resolvePlace).
+export const PLACE_KEY = 'daybyday_place';
 
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.

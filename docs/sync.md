@@ -78,7 +78,7 @@ Initial catalogue (names may change; the *rules* in the next section are what ma
 
 ### Device-local, never synced
 
-`daybyday_layout`, `daybyday_sidebar`, the in-progress focus session snapshot (`daybyday_focus_session`; only the finished
+`daybyday_layout`, `daybyday_sidebar`, `daybyday_place` (the Garden's city; it does ride along in backups, and a device in another time zone ignores it: `resolvePlace` in js/core/places.js), the in-progress focus session snapshot (`daybyday_focus_session`; only the finished
 session syncs, as `session.add`), and the sync bookkeeping keys below. The device id must **not** be carried by
 export/import, or a restored backup would clone another device's identity.
 

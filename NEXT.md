@@ -86,7 +86,8 @@
      and then. Steps:
      1. The rules, pure and tested, no UI (`js/core/garden.js`); each archived day now keeps its focus areas, which
         is what plants grow from.
-     2. The sky: real sun, moon, seasons, "Your city" in Settings. Patch ready.
+     2. The sky (`js/core/sky.js`, `js/core/places.js`): real sun, moon and seasons, and "Your city" in Settings.
+        Nothing draws it yet.
      3. The Today scene, then focus mode, then the Garden page, then the creatures. The release line comes with the
         first step a user can see.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:

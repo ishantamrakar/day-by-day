@@ -319,6 +319,12 @@ on the right. A phone (≤800px): full screen on `--bg`; the panel becomes a lis
 chevrons), and a page opens over it with a `--primary` "‹ Settings" back link; the theme switch and button rows
 put their controls under their words, full width.
 
+**A search picker** (Your city, 2026-12-16): the card's row shows the current choice as a `.settings-value` beside a
+ghost button; under it, in the same card, a `.cat-modal-input` search and its results **in place** below (not a
+floating popup, so nothing hangs off a phone's screen): a `--surface-solid` list, rows with the name in `--fs-body` 600
+and a muted detail on the right, the marked one in a `--primary` tint (`aria-selected`, `aria-activedescendant` on the
+input). Escape clears the search before it closes the window.
+
 ## Icons
 
 Every icon is a `<symbol>` in **`icons.svg`** at the root (maintainer, 2026-12-15; before, ~60 were pasted inline

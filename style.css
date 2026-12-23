@@ -1,6 +1,16 @@
 /* === Day by Day — "Daily Spark" Design System === */
 
 :root {
+  /* The garden's creatures (js/ui/garden/life.js): their shade on the grass,
+     and the small lights. The rest of the garden is painted from the areas'
+     own colours and the light of the sky. */
+  --garden-shade: rgba(20, 40, 30, .3);
+  --garden-light: #fff;
+  --garden-star: rgba(120, 130, 190, .55);
+  --garden-firefly: #e4ff8a;
+  --garden-gold: #ffd98a;
+  --garden-rein: #e0b566;
+
   /* Type scale: the only text sizes. Pick one of these, never a raw value.
      Bigger display text (app title, focus timer, emoji icons) is set where
      it's used, at 1.3rem and up. See docs/design-system.md § Type scale. */
@@ -180,6 +190,7 @@
    dark. The night surfaces (focus mode, the undo toast) are already dark
    and stay as they are. Life-area colours are content, not theme: fixed. */
 :root[data-theme="dark"] {
+  --garden-star: rgba(210, 225, 255, .55);
   color-scheme: dark;
   /* The good-spell glow on dark: less wash (it carries on its own), the
      line's core burning toward white. */
@@ -555,7 +566,18 @@ html[data-view="history"] .garden-scene { display: none; }
   z-index: -1;
   pointer-events: none;
 }
-.garden-scene canvas { display: block; }
+.garden-scene canvas { display: block; position: relative; }
+/* The creatures' two stages, over and behind the plants. Clipped, so nobody
+   walks out over the page's edge and gives it a sideways scroll. */
+.garden-life {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  contain: strict;
+}
 
 /* === Two-Column Layout === */
 .two-col {

@@ -89,11 +89,13 @@
      2. The sky (`js/core/sky.js`, `js/core/places.js`): real sun, moon and seasons, and "Your city" in Settings.
         Nothing draws it yet.
      3. The Today scene (`js/ui/garden/`, art in `art/flora/`), 2026-12-23. Started the 0.15.0 entry.
+     3b. Shadows fixed (they pointed at the sun) and the creatures (`art/life/`), moved up from last (maintainer,
+        2026-12-23).
      4. Next: focus mode (the growing plant; the phone's "one quiet row"; wrap-up: Save & close, Back to the session,
         "Discard this session" asking once, instead of the X and Skip, on computers too).
-     5. Then the Garden page, Collection, arranging and points; then the creatures. Still to retire when the page
+     5. Then the Garden page, Collection, arranging and points. Still to retire when the page
         lands: the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
-     The art is baked by `garden5/flora/bake/` (git-ignored): move it into the repo before that folder is cleaned up.
+     The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

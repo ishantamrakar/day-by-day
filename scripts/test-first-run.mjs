@@ -169,6 +169,10 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   }, { moved: false, menuOpen: true, text: 'Tap Focus / Add time.' });
   await tap(action('Focus / Add time'));
   await says('the time window opens: pick some time', 'Tap 15m, or turn the ring, for time you\'ve spent.');
+  // The window slides in: measure once it has, and the tour has caught up
+  // (measured too early on a busy machine, this failed now and then).
+  await settled(p);
+  await tour.judged();
   check('…the ring and every chip highlighted, Focus Mode outside it', await p.evaluate(() => {
     const r = document.querySelector('.tour-ring').getBoundingClientRect();
     const chips = document.querySelector('.focus-modal .time-ring-chips').getBoundingClientRect();

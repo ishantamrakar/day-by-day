@@ -17,6 +17,7 @@ import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.j
 
 const WHITE = [255, 255, 255];
 const TAU = Math.PI * 2;
+const SLIGHT = new Set(['spirereed', 'lanternbell']); // too thin for anything as heavy as an owl
 const canvasOf = (w, h) => {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w));
@@ -30,7 +31,7 @@ export function skyLight(date, { lat, lon }) {
   const night = phase === 'night';
   const low = 1 - smooth(2, 22, sun.altitude);
   return {
-    night, low, dusk: 1 - smooth(-6, 9, sun.altitude),
+    phase, night, low, dusk: 1 - smooth(-6, 9, sun.altitude),
     body: night ? moonPosition(date, lat, lon) : sun,
     moon: moonPhase(date),
     light: night ? [196, 210, 255] : mix([255, 244, 214], phase === 'day' ? [255, 190, 120] : [255, 158, 134], low),
@@ -46,10 +47,18 @@ export function harmonise(color, rank, light, dark) {
   return hex(mix(c, light, dark ? .06 : .09));
 }
 
+// Where the shadow of something 1 tall ends, from its foot. x, y: how far the
+// foot is from the point on the horizon under the light.
+export function shadowFall({ x, y, altitude }) {
+  const long = .45 + .75 * (1 - smooth(3, 45, altitude)), away = Math.hypot(x, y) || 1;
+  // Never quite flat: at the far sides it would be a line, not a shadow.
+  return { dx: long * x / away, dy: Math.max(.16, long * Math.max(0, y) / away) };
+}
+
 // canvas, W × H (css px), phone, dark; bg: the page's background [r, g, b];
 // sky: skyLight(); layout: clearing(); wind(x, t);
 // areas: [{ color, items: showcase() }], in focus order.
-// → { frame(t) }, t in seconds. The sprites must be loaded (tint.js).
+// → { frame(t), perches, phase }, t in seconds. The sprites must be loaded (tint.js).
 export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, areas, seed = 7 }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = W * dpr;
@@ -89,7 +98,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     const w = art.w * k, h = art.h * k;
     const open = layout.openSky; // step out of the corner that stays empty
     if (open && at.x - w / 2 < open.right && at.y - h < open.bottom) at = { ...at, x: at.x + Math.min(34, open.right - (at.x - w / 2)) };
-    const flip = lamp.x > at.x && !item.sprout; // the bake is lit from the left
+    const fromRight = lamp.x > at.x;
+    const flip = fromRight && !item.sprout; // the bake is lit from the left
     const picture = canvasOf(w * dpr, h * dpr), x = picture.getContext('2d');
     const mirror = ctx => { if (flip) { ctx.translate(picture.width, 0); ctx.scale(-1, 1); } };
     x.imageSmoothingQuality = 'high';
@@ -104,7 +114,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.fillStyle = css(mix(hazeColor, far, .6), at.haze * .9);
     x.fillRect(0, 0, picture.width, picture.height);
     if (lamp.on) {
-      const lit = x.createLinearGradient(flip ? picture.width : 0, 0, flip ? 0 : picture.width, picture.height * .5);
+      const lit = x.createLinearGradient(fromRight ? picture.width : 0, 0, fromRight ? 0 : picture.width, picture.height * .5);
       lit.addColorStop(0, css(sky.light, .2 + .16 * sky.low));
       lit.addColorStop(.6, css(sky.light, 0));
       x.fillStyle = lit;
@@ -123,6 +133,10 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       color, picture, glow, x: at.x, y: at.y, w, h, haze: at.haze, shadow: shadowOf(picture, w, h),
       bx: (flip ? art.w - art.baseX : art.baseX) * k, by: art.baseY * k,
       bend: 1.15 - .28 * item.z, // small plants whip, trees barely move
+      perches: item.sprout || at.haze > .3 ? [] : art.perches.slice(0, 3).map(([px, py]) => ({
+        dx: ((flip ? art.w - px : px) - (flip ? art.w - art.baseX : art.baseX)) * k, h: (art.baseY - py) * k,
+      })),
+      sturdy: !SLIGHT.has(item.species),
     };
   }
 
@@ -133,6 +147,13 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.filter = 'none';
     x.globalCompositeOperation = 'source-atop';
     x.fillStyle = dark ? css([0, 0, 0], .72) : css([38, 74, 66], .5);
+    x.fillRect(0, 0, c.width, c.height);
+    // It thins out towards the tip, as the light creeps in round it.
+    const fade = x.createLinearGradient(0, 0, 0, c.height);
+    fade.addColorStop(0, css([0, 0, 0], .15));
+    fade.addColorStop(1, css([0, 0, 0], 1));
+    x.globalCompositeOperation = 'destination-in';
+    x.fillStyle = fade;
     x.fillRect(0, 0, c.width, c.height);
     return c;
   }
@@ -185,14 +206,16 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.restore();
   }
 
-  // Cast shadows: long when the light is low.
+  // Cast shadows. The sun or moon stands behind the garden, so a shadow
+  // starts at the stem and comes towards you, away from the point on the
+  // horizon under the light: straight down for a plant in front of it, fanning
+  // out to the sides. Longer when the light is low.
   function paintShadow(x, p) {
-    const len = .16 + .3 * (1 - smooth(4, 40, lamp.altitude));
-    const slant = Math.max(-1.1, Math.min(1.1, (p.x - lamp.x) / (W * .22)));
+    const { dx, dy } = shadowFall({ x: p.x - lamp.x, y: p.y - layout.arc.hor, altitude: lamp.altitude });
     x.save();
-    x.globalAlpha = (dark ? .5 : .34) * (1 - p.haze);
-    x.transform(1, 0, -slant, -len, p.x, p.y);
-    x.drawImage(p.shadow, -p.bx, p.by - p.h, p.w, p.h);
+    x.globalAlpha = (dark ? .6 : .46) * (1 - p.haze) * smooth(-5, 3, lamp.altitude);
+    x.transform(1, 0, -dx, -dy, p.x, p.y); // the picture's foot stays put; its top lands at (dx, dy) × height
+    x.drawImage(p.shadow, -p.bx, -p.by, p.w, p.h);
     x.restore();
   }
 
@@ -380,5 +403,13 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     }
   }
 
-  return { frame };
+  // Where a creature can sit: each plant's highest points, clear of the haze.
+  // flex: how far that point moves in the wind, per px of its height, so
+  // whoever sits there moves exactly as drawPlant() bends the stem.
+  const perches = plants.flatMap((p, i) => p.perches.map((q, j) => ({
+    key: `${i}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
+    flex: .13 * p.bend * (1 - p.haze * .4) * (q.h / p.h) ** .8,
+  })));
+
+  return { frame, perches, phase: sky.phase };
 }

@@ -1,6 +1,7 @@
 /* UI: the garden's wind, the ONE source of sway. No DOM.
-   wind(x, t) → bend, no unit. 0 is upright; ±0.03–0.15 is the air's own idle
-   movement; ±1 is a strong gust; two stacked can reach about 1.6. x in scene px, t in seconds.
+   wind(x, t) → bend, no unit. 0 is upright; ±0.1–0.3 is the air's own idle
+   movement, enough to see (it was half that, and the garden looked frozen
+   between gusts: maintainer, 2026-12-23); ±1 is a strong gust; two stacked can reach about 1.6. x in scene px, t in seconds.
    For a given seed it is a pure function of (x, t), so plants and
    creatures always move in the same air. */
 import { split, between } from './rng.js';
@@ -47,7 +48,7 @@ export function createWind({ rng, width = 1000, still = false }) {
     if (still) return 0;
     grow(t);
     // idle air: two unrelated slow swings, whose size itself wanders over minutes
-    const calm = noise(t / 47, seed), amp = .025 + .12 * calm * calm;
+    const calm = noise(t / 47, seed), amp = .1 + .2 * calm * calm;
     const own = Math.sin(x * .0131 + 4.7) * 2.2; // neighbours nearly in step, far plants not
     let v = amp * (Math.sin(t * .83 + own) * .65 + (noise(t * .55 + x * .004, seed ^ 77) - .5) * 1.5);
     for (let i = gusts.length - 1; i >= 0; i--) {

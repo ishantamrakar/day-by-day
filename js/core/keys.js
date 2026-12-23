@@ -51,5 +51,10 @@ export const LEDGER_KEY = 'daybyday_ledger';
 // format doesn't change, and an older version simply never reads it.
 export const GARDEN_KEY = 'daybyday_garden';
 
+// When each rare creature last came to the garden, { id: { day, n } }, so "one
+// owl every few nights" outlives a reload (js/ui/garden/schedule.js). Its own
+// independent key (2026-12-23); losing it only means an owl a night early.
+export const VISITORS_KEY = 'daybyday_visitors';
+
 // The prefix backup/restore sweeps. Kept here so it can't drift from the keys.
 export const KEY_PREFIX = 'daybyday_';

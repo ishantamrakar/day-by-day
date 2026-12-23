@@ -61,6 +61,7 @@ that section header and is headed for the named file.
 | The live garden from the app's data, and the day it began | ✅ `js/ui/garden/garden-data.js` (`currentGarden`; every screen reads this one) |
 | The garden across the top of Today: when it draws and when it moves | ✅ `js/ui/garden/today-garden.js` |
 | Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
+| The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (DOM sprites, ticked by today-garden.js's one loop) |
 | The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: NEXT.md § The garden |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
@@ -232,6 +233,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
 | `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
+| `daybyday_visitors` | When each rare creature last came, `{ id: { day, n } }` (2026-12-23), so its limits outlive a reload. `VISITORS_KEY` in `js/core/keys.js`; a damaged value counts as none |
 | `daybyday_garden` | The day the garden began, and its choices (2026-12-16): an append-only log `{ v: 1, startedOn, actions: [{ type: 'convert' \| 'clear' \| 'replant' \| 'place', on, at, … }] }` (`GARDEN_KEY`, `js/core/keys.js`), replayed on top of the garden grown from history; the points balance is derived from it. Absent = no choices yet. See [data-model.md](data-model.md) § Garden choices |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 

@@ -19,7 +19,7 @@ const plant = (species, size, plantedOn, status = 'healthy') => ({ species, size
 const nursery = days => ({ small: { days }, shrub: { days }, tree: { days } });
 const keys = (plot, max) => showcase(plot, max).map(i => i.key);
 
-await runSuite('Garden: Today', 8347, async ({ page, check }) => {
+await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   console.log('  — which plants show');
   const plot = {
     seedlings: [], nursery: nursery(3),

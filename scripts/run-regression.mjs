@@ -13,6 +13,7 @@
 // Chromium; with one per core (8 on a MacBook) they fought for the CPU, ran
 // slower than 4 (90s vs 70s) and pinned the machine at 99%. Override with
 // REGRESSION_JOBS=1 (one at a time) up to whatever the machine can take.
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 
@@ -47,8 +48,22 @@ const SUITES = [
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
   'scripts/test-garden-core.mjs',    //  <1s, node only: no server, no browser (2026-12-16)
   'scripts/test-garden-today.mjs',   //   6s (local, 2026-12-23)
+  'scripts/test-garden-life.mjs',   //   6s (local, 2026-12-23)
   'scripts/test-sky.mjs',            //  <1s (node only, no browser; 2026-12-16)
 ];
+
+// Two suites on one port pass alone and kill each other's server when they
+// happen to run together (two did, 2026-12-23).
+const ports = new Map();
+for (const suite of SUITES) {
+  for (const [, port] of readFileSync(suite, 'utf8').matchAll(/runSuite\([^\n]*?, (\d{4}),/g)) {
+    if (ports.has(port) && ports.get(port) !== suite) {
+      console.error(`❌ ${suite} and ${ports.get(port)} both use port ${port}: give one its own.`);
+      process.exit(1);
+    }
+    ports.set(port, suite);
+  }
+}
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));
 

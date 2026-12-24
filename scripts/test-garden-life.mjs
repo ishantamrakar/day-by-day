@@ -101,6 +101,57 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('a shadow falls in front of its plant, on the side away from the sun',
     [awayR > 12, awayR > 4 * Math.abs(towardL), awayL > 12, awayL > 4 * Math.abs(towardR)], [true, true, true, true]);
 
+  console.log('  — the top of the scene stays blank');
+  // The sun once climbed to 20px from the top of the window at noon. Painted
+  // without plants (only they may stand there), at every height of the light,
+  // while the clouds go by: how solid the scene gets above the line, and below.
+  const blank = await page.evaluate(async () => {
+    const { createScene } = await import('/js/ui/garden/scene.js');
+    const { clearing } = await import('/js/ui/garden/clearing.js');
+    const { loadClouds, createClouds } = await import('/js/ui/garden/clouds.js');
+    await Promise.all([loadClouds(false), loadClouds(true)]);
+    const out = { glare: [], top: [], lampSeen: [], cloudsHigh: 0, cloudsSeen: 0, shapes: new Set() };
+    for (const phone of [false, true]) {
+      const W = phone ? 390 : 1100, H = phone ? 118 : 212, ground = phone ? 84 : 137;
+      const layout = clearing({ W, ground, phone, n: 1, clear: phone ? 0 : 222 }), line = ground * .4;
+      const c = createClouds({ W, layout, night: false });
+      for (let s = 0; s < 40000; s += 20) for (const { shape, y, k } of c(s)) {
+        out.cloudsSeen++;
+        out.shapes.add(`${shape} ${k.toFixed(3)}`);
+        if (y < ground * .24 - .01 || y + 46 * k > layout.arc.hor + .01) out.cloudsHigh++;
+      }
+      // Clouds may cross the sun's line, so look when none does.
+      let quiet = 0;
+      while (c(quiet).some(({ y }) => y < line)) quiet += 5;
+      const now = Date.now;
+      Date.now = () => quiet * 1000;
+      for (const night of [false, true]) for (const altitude of [3, 25, 60, 90]) {
+        const canvas = document.createElement('canvas');
+        createScene({
+          canvas, W, H, phone, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [],
+          sky: { phase: night ? 'night' : 'day', night, low: 0, dusk: 0, light: [255, 230, 190], body: { azimuth: 180, altitude }, moon: { illumination: 1, waxing: true } },
+        }).frame(0);
+        const k = canvas.width / W, solid = (y0, y1) => {
+          const d = canvas.getContext('2d').getImageData(0, y0 * k, canvas.width, (y1 - y0) * k).data;
+          let most = 0;
+          for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]);
+          return most / 255;
+        };
+        out.glare.push(solid(0, line * .9));
+        // Near the horizon it is meant to be half behind the hill.
+        if (altitude > 20) out.lampSeen.push(solid(line, layout.arc.hor - 2 - 8 * (phone ? .62 : 1)));
+        out.top.push(solid(0, ground * .24 - 2));
+      }
+      Date.now = now;
+    }
+    return { ...out, shapes: out.shapes.size };
+  });
+  check('no sun or moon above the line, however high they really are', blank.glare.filter(a => a > .6), []);
+  check('and above the stars\' line there is only a breath of light', blank.top.filter(a => a > .3), []);
+  check('and they still show below it', blank.lampSeen.filter(a => a < .9), []);
+  check('a cloud stays under its own, higher line, and no two crossings are alike',
+    [blank.cloudsHigh, blank.cloudsSeen > 1000, blank.shapes > 100], [0, true, true]);
+
   console.log('  — whole visits, every creature, computer and phone');
   // Stepped by hand on a stage of its own. A squirrel once dashed to and fro
   // over the stream for ever, and nothing else would have shown it.

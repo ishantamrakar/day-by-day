@@ -15,6 +15,7 @@ import { currentGarden } from './garden-data.js';
 import { showcase } from './showcase.js';
 import { clearing } from './clearing.js';
 import { createScene, skyLight } from './scene.js';
+import { loadClouds } from './clouds.js';
 import { createWind } from './wind.js';
 import { stream as randomStream } from './rng.js';
 import { createLife } from './life.js';
@@ -30,7 +31,6 @@ const CLOCK_ROOM = 222;        // from the scene's left edge to where plants may
 const SIZE = { desktop: { ground: 137, H: 212 }, phone: { ground: 84, H: 118 } };
 const FRAME_MS = 32;           // about 30 a second: sway is slow, and this halves the work
 const LIGHT_MS = 5 * 60 * 1000; // how often the sun and moon move
-const EMPTY_TOP = .4;          // the part of the scene above the ground where nobody ever goes
 const AWAY_MS = 10 * 60 * 1000; // gone this long, you're greeted again
 const SETTLE_MS = 150;         // one rebuild for a burst of changes (a drag, a resize)
 
@@ -114,7 +114,7 @@ async function build() {
   const mine = ++building;
   let artMissing = false;
   try {
-    await loadFlora(areas.flatMap(a => a.items.map(i => i.key)));
+    await Promise.all([loadClouds(dark), loadFlora(areas.flatMap(a => a.items.map(i => i.key)))]);
   } catch {
     // Offline before the art was cached: the ground and the sky still show
     // (missing plants are left out), and the next change tries again.
@@ -137,7 +137,7 @@ async function build() {
     life = createLife({
       front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
       ground, // along the near edge, in front of every plant
-      top: ground * EMPTY_TOP,
+      top: layout.top,
       stream: y => { const b = layout.banks(y); return { left: b.left - edge, right: b.right - edge }; },
       perches: () => scene.perches.map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
       now: () => ({ phase: scene.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),

@@ -38,11 +38,16 @@ const TIGHT = [
 // stand there, so plants also keep clear of this corner, in px.
 const OPEN_SKY = { right: 110, bottom: 50 };
 
+// The part of the scene above the ground that stays blank (maintainer,
+// 2026-12-23): no creature, sun or moon goes there. Only a tall plant may, and
+// the stars and clouds, which rise a little higher: to SKY_TOP.
+const EMPTY_TOP = .4, SKY_TOP = .24;
+
 // W: the scene's width. ground: the y of its nearest ground. n: areas in
 // focus. clear: how far in from the left the clock needs. gapX: the middle of
 // the gap between the columns, or null when they're stacked.
 export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
-  const s = phone ? .62 : 1;
+  const s = phone ? .62 : 1, top = ground * EMPTY_TOP;
   const back = ground - (phone ? 32 : 48);
   const left = phone ? 6 : clear;
   const end = W - (phone ? 6 : 26);
@@ -83,6 +88,8 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
   return {
     perArea: Math.min(most, room),
     place,
+    top,
+    skyTop: ground * SKY_TOP,
     openSky: phone ? OPEN_SKY : null,
     layers: [
       { ground: hill, fade: 46 * s, tone: .28, grass: 0 },
@@ -96,8 +103,9 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
     stream: { x: stream, Y, wide, end: phone ? 1.22 : 1.5 },
     // How solid the ground is across the page: thinner under the clock.
     solid: x => (phone ? 1 : .3 + .7 * smooth(clear * .5, clear * 1.7, x)),
-    // The path the sun and moon take, east (left) to west (right).
-    arc: { x0: phone ? .34 : Math.max(.3, (clear + 30) / W), x1: phone ? .9 : .95, top: phone ? 14 : 20, hor: back - 4 * s },
+    // The path the sun and moon take, east (left) to west (right): a low one,
+    // so that even at noon in summer the whole disc is under the empty top.
+    arc: { x0: phone ? .34 : Math.max(.3, (clear + 30) / W), x1: phone ? .9 : .95, top: top + (phone ? 9 : 13), hor: back - 4 * s },
   };
 }
 

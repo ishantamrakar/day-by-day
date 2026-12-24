@@ -64,11 +64,15 @@
     when the tab is hidden, it's scrolled away, on History and in a focus session. Reduced motion: one still picture.
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
+  - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path, east to west, but on a low arc
+    just over the hills, under the same line as the creatures (below). The stars and clouds may go a little higher
+    (`SKY_TOP`, 24%). Above that the page is blank but for the tallest plants.
+  - **Clouds** (`js/ui/garden/clouds.js`): up to three small ones drift low behind the plants; each crossing has its own shape, size, height and speed. Placed from the time, so a redraw never moves them.
   - **Creatures** (2026-12-23; `js/ui/garden/life.js`): robins, bluebirds and squirrels by day, butterflies outside
     winter, moths at dusk and night, fireflies on summer nights. Rare: owl, fox, hummingbird, reindeer (December to
     5 January), a sleigh on the nights of the 24th and 25th. Two visits at once at most.
-    - **The top of the scene stays empty** (maintainer): nobody goes above 40% of its height (`EMPTY_TOP`), so everyone
-      comes and goes low, at the sides. No clouds, no passing flocks; the sleigh skims the grass.
+    - **The top of the scene stays empty** (maintainer): nobody goes above 40% of its height (`EMPTY_TOP` in
+      `clearing.js`), so everyone comes and goes low, at the sides. No passing flocks; the sleigh skims the grass.
     - **Nothing is a routine** (maintainer): each visit draws what it does, where, how long and in what order (`potter` in
       `visitors.js`). A bird flies down, walks, hops, pecks, drinks from the stream (it tips its head back to swallow),
       sits on a branch, crosses the water, flies off; sometimes it brings a friend. Squirrels, foxes and reindeer

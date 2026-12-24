@@ -12,6 +12,7 @@
 import { hexRgb, mix, css, hex, toLch, fromLch } from './color.js';
 import { smooth } from './clearing.js';
 import { stream as randomStream } from './rng.js';
+import { createClouds, drawClouds } from './clouds.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
 import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.js';
 
@@ -80,7 +81,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   })).filter(Boolean).sort((a, b) => a.y - b.y);
   const layers = layout.layers.map(paintGround);
   const motes = Array.from({ length: phone ? 9 : 16 }, () => ({ u: rnd(), v: rnd(), s: .3 + rnd() * .7, f: rnd() * 7 }));
-  const skyPicture = paintSky();
+  const skyPicture = paintSky(), clouds = createClouds({ W, layout, night: sky.night });
 
   // Where the light is: the real sun or moon on its arc.
   function lampAt() {
@@ -289,8 +290,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     blob(lamp.x, lamp.y, R, .55, mix(sky.light, sky.night ? [130, 140, 255] : [255, 200, 150], .25), (dark ? .16 : .5) * strength * (.6 + .4 * sky.low));
     if (sky.night) {
       if (!dark) blob(lamp.x, lamp.y, R * 1.3, .6, [168, 178, 226], .3);
-      for (let i = phone ? 14 : 34; i > 0; i--) {
-        const sx = rnd() * W, sy = rnd() * arc.hor * .9, size = rnd();
+      for (let i = phone ? 8 : 20; i > 0; i--) {
+        const sx = W * (arc.x0 + (1 - arc.x0) * rnd()), sy = layout.skyTop + rnd() * (arc.hor - layout.skyTop), size = rnd();
         x.fillStyle = css(dark ? [220, 230, 255] : [150, 160, 205], (.25 + .6 * size) * layout.solid(sx));
         x.beginPath();
         x.arc(sx, sy, .5 + size * .6, 0, TAU);
@@ -311,7 +312,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       x.fillStyle = gr;
       x.fillRect(0, 0, W, H);
     };
-    mask(x.createLinearGradient(0, 0, 0, H), [[0, .75], [phone ? .2 : .1, 1], [phone ? .71 : .65, 1], [1, 0]]);
+    mask(x.createLinearGradient(0, 0, 0, H), [[0, 0], [layout.top / H, .7], [arc.top / H, 1], [phone ? .71 : .65, 1], [1, 0]]);
     if (!phone) mask(x.createLinearGradient(0, 0, W, 0), [[0, 0], [.22, 1], [1, 1]]);
     return c;
   }
@@ -392,6 +393,9 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(skyPicture, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawClouds(g, clouds(Date.now() / 1000), dark);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     for (const layer of layers) {
       g.drawImage(layer.picture, 0, 0);
       if (!layer.near) continue;

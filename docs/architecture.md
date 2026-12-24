@@ -61,6 +61,7 @@ that section header and is headed for the named file.
 | The live garden from the app's data, and the day it began | ✅ `js/ui/garden/garden-data.js` (`currentGarden`; every screen reads this one) |
 | The garden across the top of Today: when it draws and when it moves | ✅ `js/ui/garden/today-garden.js` |
 | Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
+| The garden's clouds | ✅ `js/ui/garden/clouds.js` (painted by `scene.js`; art in `art/life/`) |
 | The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (DOM sprites, ticked by today-garden.js's one loop) |
 | The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: NEXT.md § The garden |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |

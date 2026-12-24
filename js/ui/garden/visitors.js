@@ -16,7 +16,7 @@
 //
 // Two rules from the maintainer (2026-12-23). The top of the scene stays empty:
 // nobody flies or sits above s.top, so everyone comes and goes low, at the
-// sides, and there are no clouds or passing flocks. And nothing is a routine:
+// sides, and there are no passing flocks (clouds.js keeps to the same line). And nothing is a routine:
 // what a creature does, where, how long and in what order is drawn each time.
 
 const TAU = Math.PI * 2,

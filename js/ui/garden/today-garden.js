@@ -30,6 +30,7 @@ const CLOCK_ROOM = 222;        // from the scene's left edge to where plants may
 const SIZE = { desktop: { ground: 137, H: 212 }, phone: { ground: 84, H: 118 } };
 const FRAME_MS = 32;           // about 30 a second: sway is slow, and this halves the work
 const LIGHT_MS = 5 * 60 * 1000; // how often the sun and moon move
+const EMPTY_TOP = .4;          // the part of the scene above the ground where nobody ever goes
 const AWAY_MS = 10 * 60 * 1000; // gone this long, you're greeted again
 const SETTLE_MS = 150;         // one rebuild for a burst of changes (a drag, a resize)
 
@@ -41,7 +42,7 @@ let canvas = null;
 let wind = null;
 let scene = null;
 let life = null;
-let front = null, back = null; // the creatures' layers, over and behind the plants
+let front = null;    // the creatures' layer, over the plants
 let stood = '';      // where the plants stood: the creatures leave if it changes
 let stopped = null;  // when the garden last stopped moving
 let shown = '';      // what the scene was made from, to skip a rebuild that changes nothing
@@ -55,12 +56,9 @@ export function initTodayGarden(c) {
   host.className = 'garden-scene';
   host.setAttribute('aria-hidden', 'true');
   canvas = document.createElement('canvas');
-  [back, front] = ['garden-life', 'garden-life'].map(name => {
-    const d = document.createElement('div');
-    d.className = name;
-    return d;
-  });
-  host.append(back, canvas, front);
+  front = document.createElement('div');
+  front.className = 'garden-life';
+  host.append(canvas, front);
   document.getElementById('app').prepend(host);
   wind = createWind({ rng: randomStream(Date.now()), width: () => canvas.clientWidth || 1000 });
 
@@ -134,11 +132,13 @@ async function build() {
   const stands = JSON.stringify([W, x0, phone, stacked, dark, areas]);
   if (stands !== stood) {
     stood = stands;
-    for (const layer of [back, front]) layer.style.left = `${edge}px`;
+    front.style.left = `${edge}px`;
     if (life) life.clear();
     life = createLife({
-      front, back, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
-      ground: () => ground, // along the near edge, in front of every plant
+      front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
+      ground, // along the near edge, in front of every plant
+      top: ground * EMPTY_TOP,
+      stream: y => { const b = layout.banks(y); return { left: b.left - edge, right: b.right - edge }; },
       perches: () => scene.perches.map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
       now: () => ({ phase: scene.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),
       dark: () => dark, size: phone ? .72 : 1,

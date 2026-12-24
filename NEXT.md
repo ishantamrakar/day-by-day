@@ -89,8 +89,8 @@
      2. The sky (`js/core/sky.js`, `js/core/places.js`): real sun, moon and seasons, and "Your city" in Settings.
         Nothing draws it yet.
      3. The Today scene (`js/ui/garden/`, art in `art/flora/`), 2026-12-23. Started the 0.15.0 entry.
-     3b. Shadows fixed (they pointed at the sun) and the creatures (`art/life/`), moved up from last (maintainer,
-        2026-12-23).
+     3b. Shadows fixed (they pointed at the sun) and the creatures (`art/life/`), moved up from last. Then, on the
+        maintainer's word (2026-12-23): the top of the scene stays empty, and every visit is drawn at random.
      4. Next: focus mode (the growing plant; the phone's "one quiet row"; wrap-up: Save & close, Back to the session,
         "Discard this session" asking once, instead of the X and Skip, on computers too).
      5. Then the Garden page, Collection, arranging and points. Still to retire when the page

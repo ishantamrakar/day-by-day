@@ -133,7 +133,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       color, picture, glow, x: at.x, y: at.y, w, h, haze: at.haze, shadow: shadowOf(picture, w, h),
       bx: (flip ? art.w - art.baseX : art.baseX) * k, by: art.baseY * k,
       bend: 1.15 - .28 * item.z, // small plants whip, trees barely move
-      perches: item.sprout || at.haze > .3 ? [] : art.perches.slice(0, 3).map(([px, py]) => ({
+      perches: item.sprout || at.haze > .3 ? [] : art.perches.map(([px, py]) => ({
         dx: ((flip ? art.w - px : px) - (flip ? art.w - art.baseX : art.baseX)) * k, h: (art.baseY - py) * k,
       })),
       sturdy: !SLIGHT.has(item.species),

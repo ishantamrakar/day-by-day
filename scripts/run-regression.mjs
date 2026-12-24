@@ -24,6 +24,7 @@ const SUITES = [
   'scripts/test-first-run.mjs',      // 105s
   'scripts/test-touch.mjs',          //  96s
   'scripts/test-backlog.mjs',        //  43s
+  'scripts/test-garden-life.mjs',    //  27s (plays out whole visits)
   'scripts/test-checkpoints.mjs',    //  23s
   'scripts/test-rollover-edges.mjs', //  20s
   'scripts/test-hours.mjs',          //  19s
@@ -48,7 +49,6 @@ const SUITES = [
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
   'scripts/test-garden-core.mjs',    //  <1s, node only: no server, no browser (2026-12-16)
   'scripts/test-garden-today.mjs',   //   6s (local, 2026-12-23)
-  'scripts/test-garden-life.mjs',   //   6s (local, 2026-12-23)
   'scripts/test-sky.mjs',            //  <1s (node only, no browser; 2026-12-16)
 ];
 

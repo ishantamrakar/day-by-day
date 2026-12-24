@@ -88,6 +88,11 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
       { ground: hill, fade: 46 * s, tone: .28, grass: 0 },
       { ground: lea, fade: phone ? 56 : 92, tone: .62, grass: phone ? 1.6 : 1.5, spread: (v, x) => ({ y: Y(v, x), k: K(v) }) },
     ],
+    // The water's banks at a depth, for whoever comes to drink.
+    banks(y) {
+      const v = Math.pow(Math.max(0, (y - back) / (ground - back)), 1 / 1.1);
+      return { left: stream(v) - wide(v), right: stream(v) + wide(v) };
+    },
     stream: { x: stream, Y, wide, end: phone ? 1.22 : 1.5 },
     // How solid the ground is across the page: thinner under the clock.
     solid: x => (phone ? 1 : .3 + .7 * smooth(clear * .5, clear * 1.7, x)),

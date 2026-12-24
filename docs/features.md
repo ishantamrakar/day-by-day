@@ -64,12 +64,18 @@
     when the tab is hidden, it's scrolled away, on History and in a focus session. Reduced motion: one still picture.
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
-  - **Creatures** (2026-12-23; `js/ui/garden/life.js`): clouds always; robins, passing birds and squirrels by day,
-    butterflies outside winter, moths at dusk and night, fireflies on summer nights. Rare: owl, fox, hummingbird,
-    shooting star, reindeer (December to 5 January), a sleigh on the nights of the 24th and 25th. Two at once at most.
-    **The first comes within about ten seconds of arriving** (and again after 10 minutes away: an empty stage read as
-    broken); after that by chance, a few minutes apart. Who, when and how often: the list at the end of `visitors.js`.
-    Walkers keep to the near grass, in front of every plant, and nobody crosses behind the clock.
+  - **Creatures** (2026-12-23; `js/ui/garden/life.js`): robins, bluebirds and squirrels by day, butterflies outside
+    winter, moths at dusk and night, fireflies on summer nights. Rare: owl, fox, hummingbird, reindeer (December to
+    5 January), a sleigh on the nights of the 24th and 25th. Two visits at once at most.
+    - **The top of the scene stays empty** (maintainer): nobody goes above 40% of its height (`EMPTY_TOP`), so everyone
+      comes and goes low, at the sides. No clouds, no passing flocks; the sleigh skims the grass.
+    - **Nothing is a routine** (maintainer): each visit draws what it does, where, how long and in what order (`potter` in
+      `visitors.js`). A bird flies down, walks, hops, pecks, drinks from the stream (it tips its head back to swallow),
+      sits on a branch, crosses the water, flies off; sometimes it brings a friend. Squirrels, foxes and reindeer
+      wander and drink too.
+    - **The first comes within about ten seconds of arriving** (and again after 10 minutes away: an empty stage read as
+      broken); after that by chance, a few minutes apart. A rare visit cut short by a resize doesn't count.
+    - Walkers keep to the near grass, in front of every plant, and nobody crosses behind the clock.
   - Decoration only: `aria-hidden`, takes no clicks. History shows neither it nor the clock.
 - **Your city** (Settings → General → Garden, 2026-12-16) — where the Garden's real sun and moon are drawn for. A search box over an offline list of ~290 cities (`js/core/places.js`; accents optional, best match first, arrows + Enter, Escape clears the search before it closes Settings); the chosen city shows above it with **Use my time zone** to go back. No geolocation, no network. Kept in `daybyday_place`. The city counts only while it's in the device's own time zone (maintainer, 2026-12-16): otherwise, and with no city, the device's zone stands in (a representative city per zone, `TZ_FALLBACK`), and a quiet note under the search says so. The sky itself (sunrise/sunset, sun and moon position, moon phase, season, dawn/day/dusk/night) is `js/core/sky.js`
 - **Category hours integrity** — `totalHours` is a running accumulator kept honest everywhere hours change: goal/quick-done hour edits accumulate deltas, changing a quick-done's category moves its hours between category totals, focus-session saves accumulate the capped goal-hours gain, `prevHours` accumulates across multi-day carryovers, and **deleting a quick win, a goal (active or completed) or a focus session takes its hours back out**. A deleted focus session hands back what it gave its goal: the exact `goalHoursAdded` it recorded at save (after the 24h/day cap), or its focused minutes for sessions saved before 2026-11, never more than the goal still holds. If the goal is gone, nothing is handed back, because deleting the goal already took its hours out. Undo re-adds exactly what was taken. For a carried-over goal only today's `hours` come out; `prevHours` were credited on earlier days and stay

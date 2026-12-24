@@ -5,10 +5,10 @@
    "dark": "squirrel-dark.webp"
   },
   "fw": 114,
-  "fh": 71,
-  "cols": 5,
-  "rows": 6,
-  "frames": 30,
+  "fh": 73,
+  "cols": 6,
+  "rows": 7,
+  "frames": 40,
   "baseX": 72,
   "baseY": 66.7,
   "scale": 0.3333,
@@ -34,8 +34,18 @@
     7,
     15
    ],
-   "look": [
+   "dip": [
     25,
+    6,
+    14
+   ],
+   "lap": [
+    31,
+    4,
+    10
+   ],
+   "look": [
+    35,
     5,
     14
    ]
@@ -46,11 +56,11 @@
    "light": "fox-light.webp",
    "dark": "fox-dark.webp"
   },
-  "fw": 142,
-  "fh": 72,
-  "cols": 4,
-  "rows": 7,
-  "frames": 27,
+  "fw": 143,
+  "fh": 76,
+  "cols": 5,
+  "rows": 8,
+  "frames": 38,
   "baseX": 80,
   "baseY": 67.7,
   "scale": 0.3333,
@@ -71,8 +81,18 @@
     6,
     13
    ],
-   "sniff": [
+   "dip": [
     21,
+    7,
+    12
+   ],
+   "lap": [
+    28,
+    4,
+    9
+   ],
+   "sniff": [
+    32,
     6,
     12
    ]
@@ -130,24 +150,80 @@
    "light": "bluebird-light.webp",
    "dark": "bluebird-dark.webp"
   },
-  "fw": 70,
-  "fh": 80,
-  "cols": 4,
-  "rows": 3,
-  "frames": 9,
+  "fw": 72,
+  "fh": 86,
+  "cols": 10,
+  "rows": 8,
+  "frames": 77,
   "baseX": 45,
   "baseY": 60.7,
   "scale": 0.3333,
+  "stride": 7.46,
   "clips": {
    "fly": [
     0,
-    8,
+    12,
     15
    ],
    "glide": [
-    8,
+    12,
     1,
     1
+   ],
+   "flare": [
+    13,
+    6,
+    15
+   ],
+   "sit": [
+    19,
+    5,
+    10
+   ],
+   "turn": [
+    24,
+    5,
+    10
+   ],
+   "bob": [
+    29,
+    5,
+    14
+   ],
+   "peck": [
+    34,
+    6,
+    13
+   ],
+   "walk": [
+    40,
+    10,
+    14
+   ],
+   "hop": [
+    50,
+    5,
+    14
+   ],
+   "dip": [
+    55,
+    6,
+    16
+   ],
+   "swallow": [
+    61,
+    6,
+    12
+   ],
+   "glance": [
+    67,
+    5,
+    12
+   ],
+   "peer": [
+    72,
+    5,
+    12
    ]
   }
  },
@@ -158,47 +234,78 @@
   },
   "fw": 72,
   "fh": 86,
-  "cols": 7,
-  "rows": 6,
-  "frames": 36,
+  "cols": 10,
+  "rows": 8,
+  "frames": 77,
   "baseX": 45,
   "baseY": 60.7,
   "scale": 0.3333,
+  "stride": 7.46,
   "clips": {
    "fly": [
     0,
-    8,
+    12,
     15
    ],
    "glide": [
-    8,
+    12,
     1,
     1
    ],
    "flare": [
-    9,
+    13,
     6,
     15
    ],
    "sit": [
-    15,
+    19,
     5,
     10
    ],
    "turn": [
-    20,
+    24,
     5,
     10
    ],
    "bob": [
-    25,
+    29,
     5,
     14
    ],
    "peck": [
-    30,
+    34,
     6,
     13
+   ],
+   "walk": [
+    40,
+    10,
+    14
+   ],
+   "hop": [
+    50,
+    5,
+    14
+   ],
+   "dip": [
+    55,
+    6,
+    16
+   ],
+   "swallow": [
+    61,
+    6,
+    12
+   ],
+   "glance": [
+    67,
+    5,
+    12
+   ],
+   "peer": [
+    72,
+    5,
+    12
    ]
   }
  },
@@ -362,69 +469,6 @@
   "scale": 0.3333,
   "clips": {
    "ride": [
-    0,
-    1,
-    1
-   ]
-  }
- },
- "cloud-a": {
-  "src": {
-   "light": "cloud-a-light.webp",
-   "dark": "cloud-a-dark.webp"
-  },
-  "fw": 145,
-  "fh": 73,
-  "cols": 1,
-  "rows": 1,
-  "frames": 1,
-  "baseX": 71,
-  "baseY": 59.7,
-  "scale": 0.5,
-  "clips": {
-   "drift": [
-    0,
-    1,
-    1
-   ]
-  }
- },
- "cloud-b": {
-  "src": {
-   "light": "cloud-b-light.webp",
-   "dark": "cloud-b-dark.webp"
-  },
-  "fw": 163,
-  "fh": 75,
-  "cols": 1,
-  "rows": 1,
-  "frames": 1,
-  "baseX": 77,
-  "baseY": 62.7,
-  "scale": 0.5,
-  "clips": {
-   "drift": [
-    0,
-    1,
-    1
-   ]
-  }
- },
- "cloud-c": {
-  "src": {
-   "light": "cloud-c-light.webp",
-   "dark": "cloud-c-dark.webp"
-  },
-  "fw": 135,
-  "fh": 60,
-  "cols": 1,
-  "rows": 1,
-  "frames": 1,
-  "baseX": 68,
-  "baseY": 46.7,
-  "scale": 0.5,
-  "clips": {
-   "drift": [
     0,
     1,
     1

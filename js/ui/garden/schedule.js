@@ -44,6 +44,7 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
   const r = split(rng);
   let quiet = 0;      // seconds until anybody else may turn up
   let greeting = 0;   // seconds until somebody surely does; 0 = nobody's expected
+  const before = {};  // what memory held before each one's latest visit
   let waiting = null; // a rare visitor that came while the stage was full
 
   const allowed = (v, date) => {
@@ -55,6 +56,7 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
   };
   const take = (v, date) => {
     const day = dayNumber(date), m = memory[v.id];
+    before[v.id] = m;
     memory[v.id] = { day, n: m && m.day === day ? m.n + 1 : 1 };
     quiet = 10 + 25 * r();
     greeting = 0;
@@ -70,6 +72,12 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
   return {
     // Somebody everyday will come within a few seconds.
     greet() { quiet = 0; greeting = 3 + 5 * r(); },
+    // A visit cut short (the page changed shape, the art didn't load) never
+    // happened: counted, the one sleigh of the year was lost to a resize.
+    undo(v) {
+      if (before[v.id]) memory[v.id] = before[v.id]; else delete memory[v.id];
+      if (v.rare) onChange(memory);
+    },
     // dt seconds on screen since the last call; active: ids here now.
     // → a visitor to bring on, or null.
     tick(dt, now, active = []) {

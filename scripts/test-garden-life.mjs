@@ -29,7 +29,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('fireflies are for summer nights, and an owl needs a tree', [
     canAppear(by('fireflies'), { phase: 'night', date: at('2026-12-23T22:00'), season: 'winter' }),
     canAppear(by('fireflies'), { phase: 'night', date: at('2026-12-23T22:00'), season: 'summer' }),
-    canAppear(by('owl'), { phase: 'night', date: at('2026-12-23T22:00'), season: 'winter', tallest: 40 }),
+    canAppear(by('owl'), { phase: 'night', date: at('2026-12-23T22:00'), season: 'winter', tallest: 30 }),
     canAppear(by('owl'), { phase: 'night', date: at('2026-12-23T22:00'), season: 'winter', tallest: 100 }),
   ], [false, true, false, true]);
 
@@ -48,16 +48,20 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
 
   const day = { phase: 'day', date: at('2026-12-23T12:00'), season: 'winter', tallest: 110 };
   const firstCome = seed => {
-    const who = createScheduler({ visitors: VISITORS.filter(v => !v.ambient), rng: stream(seed) });
+    const who = createScheduler({ visitors: VISITORS, rng: stream(seed) });
     who.greet();
     for (let s = 1; s < 60; s++) if (who.tick(1, day)) return s;
     return Infinity;
   };
   check('somebody comes within ten seconds of arriving, whatever the luck', Math.max(...Array.from({ length: 200 }, (_, i) => firstCome(i + 1))) <= 10, true);
-  const full = createScheduler({ visitors: [{ ...by('shooting-star'), perHour: 1e6 }], rng: stream(1) });
-  const night = { phase: 'night', date: at('2026-12-23T22:00'), season: 'winter' };
+  const full = createScheduler({ visitors: [{ ...by('fox'), perHour: 1e6 }], rng: stream(1) });
+  const dusk = { phase: 'dusk', date: at('2026-12-23T22:00'), season: 'winter' };
   check('two at once at most; a rare one waits its turn instead of being lost',
-    [Array.from({ length: 60 }, () => full.tick(1, night, ['a', 'b'])).every(v => v === null), full.tick(1, night, ['a'])?.id], [true, 'shooting-star']);
+    [Array.from({ length: 60 }, () => full.tick(1, dusk, ['a', 'b'])).every(v => v === null), full.tick(1, dusk, ['a'])?.id], [true, 'fox']);
+  full.undo(by('fox'));
+  let again = null;
+  for (let s = 0; s < 60 && !again; s++) again = full.tick(1, dusk);
+  check('a visit cut short by a resize doesn\'t count: it can still come that day', again?.id, 'fox');
   const sheets = JSON.parse(readFileSync(new URL('creatures.json', art)));
   check('every visitor\'s art is there, light and dark', VISITORS.flatMap(v => v.art)
     .filter(n => !sheets[n] || !['light', 'dark'].every(k => existsSync(new URL(sheets[n].src[k], art)))), []);
@@ -97,6 +101,63 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('a shadow falls in front of its plant, on the side away from the sun',
     [awayR > 12, awayR > 4 * Math.abs(towardL), awayL > 12, awayL > 4 * Math.abs(towardR)], [true, true, true, true]);
 
+  console.log('  — whole visits, every creature, computer and phone');
+  // Stepped by hand on a stage of its own. A squirrel once dashed to and fro
+  // over the stream for ever, and nothing else would have shown it.
+  const visits = await page.evaluate(async () => {
+    const [{ createLife }, { VISITORS: all }, { stream: luck }, { clearing }] = await Promise.all(
+      ['life', 'visitors', 'rng', 'clearing'].map(f => import(`/js/ui/garden/${f}.js`)));
+    const wrong = { endless: [], alike: [], tooHigh: [], broken: [], drySips: [] }, drank = new Set();
+    for (const phone of [false, true]) for (const v of all) {
+      const W = phone ? 390 : 880, ground = phone ? 84 : 137, top = ground * .4, size = phone ? .72 : 1;
+      const L = clearing({ W, ground, phone, n: 3, clear: phone ? 0 : 100, gapX: phone ? null : 420 });
+      const perches = [[.3, 60], [.5, 45], [.7, 90], [.8, 30], [.2, 50]].map(([x, h], key) => (
+        { key, x: x * W, y: ground - 5 - h * size, h: h * size, root: x * W, flex: .1, sturdy: true }));
+      const seen = new Set(), name = `${v.id}${phone ? ' (phone)' : ''}`;
+      for (const seed of [1, 2, 3, 4]) {
+        const front = document.createElement('div');
+        front.style.cssText = `position:absolute;top:0;left:0;height:200px;width:${W}px`;
+        document.body.append(front);
+        const life = createLife({
+          front, ground, top, stream: L.banks, perches: () => perches, size, rng: luck(seed), dark: () => false, wind: () => .1, nudge() {},
+          now: () => ({ phase: v.when[0], season: 'summer', date: new Date(2026, 11, 24, 12) }),
+          visitors: [{ ...v, perHour: 1e7, perDay: 1 }],
+        });
+        let t = 0, came = false, story = '';
+        life.tick(t += .04); // it is sent for…
+        while (!life.here.length) await new Promise(ok => { setTimeout(ok, 1); }); // …and its art loads
+        for (; t < 200 && !(came && !life.here.length); t += .04) {
+          life.tick(t);
+          came = came || life.here.length > 0;
+          for (const d of front.children) {
+            const m = d.style.transform.match(/translate\(([^,]+)px, ?([^)]+)px\)/);
+            if (!m) { if (d.style.transform) wrong.broken.push(name); continue; }
+            const x = +m[1], y = +m[2];
+            if (!Number.isFinite(x + y)) wrong.broken.push(name);
+            if (+d.style.opacity > .02 && y + d.offsetHeight < top - 1) wrong.tooHigh.push(name);
+            if (d.style.border) { // a ripple: only on the water
+              drank.add(v.id);
+              const b = L.banks(ground + 3), mid = x + d.offsetWidth / 2;
+              if (mid < b.left - 4 || mid > b.right + 4) wrong.drySips.push(name);
+            }
+          }
+          if (Math.round(t / .04) % 50 === 0) story += front.firstElementChild?.style.transform;
+        }
+        if (t >= 200) wrong.endless.push(name);
+        seen.add(story);
+        life.clear();
+        front.remove();
+      }
+      if (seen.size < 4) wrong.alike.push(name);
+    }
+    return { ...Object.fromEntries(Object.entries(wrong).map(([k, l]) => [k, [...new Set(l)]])), drank: [...drank].sort() };
+  });
+  check('every visit ends by itself', visits.endless, []);
+  check('no two visits are alike', visits.alike, []);
+  check('nobody goes into the empty top of the scene', visits.tooHigh, []);
+  check('nobody is ever drawn nowhere', visits.broken, []);
+  check('birds, squirrels, foxes and reindeer drink, and only from the stream', [visits.drank, visits.drySips], [['bluebird', 'fox', 'reindeer', 'robin', 'squirrel'], []]);
+
   console.log('  — on the page');
   const browser = page.context().browser(), url = page.url().split('#')[0];
   const open = async (time, only, options = {}, extra = {}) => {
@@ -113,10 +174,18 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
     }, [time.slice(0, 10), extra]);
     await p.goto(url);
     await booted(p);
+    // The areas panel slides open in real time and the garden moves over with
+    // it: start once it stands where it will stay.
+    for (let i = 0; i < 100; i++) {
+      await settled(p);
+      await p.clock.runFor(200);
+      if (await p.evaluate(() => Math.abs(document.querySelector('.garden-scene').getBoundingClientRect().left
+        - (document.getElementById('col-left').getBoundingClientRect().left - 40)) <= 1)) break;
+    }
     // Only this one comes, so what the test sees doesn't hang on the draw.
     await p.evaluate(async id => {
       const { VISITORS: all } = await import('/js/ui/garden/visitors.js');
-      for (const v of all) if (!v.ambient && v.id !== id) v.when = [];
+      for (const v of all) if (v.id !== id) v.when = [];
       all.find(v => v.id === id).perHour *= 1000;
     }, only);
     return p;

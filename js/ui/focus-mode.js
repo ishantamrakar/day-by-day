@@ -11,6 +11,10 @@
 //                         slider splits wall-clock time into goal hours and
 //                         distraction hours.
 //
+// A session that has started is never thrown away silently (maintainer,
+// 2026-12-22): the wrap-up is the one way out of it, and only its "Discard
+// this session" (which asks once) and the idle question's "Scrap" drop it.
+//
 // THE SNAPSHOT INVARIANT: while a session runs, its state is mirrored to
 // localStorage. Every DELIBERATE close clears it, so a snapshot that survives
 // means the tab crashed or reloaded mid-session. Break that pairing and the
@@ -20,7 +24,8 @@
 import { formatHours, hexToRgb } from '../core/format.js';
 import { DEFAULT_AREA_COLOR, ULTRA_FOCUS_COLOR } from '../core/palette.js';
 import { fitToVisibleViewport } from './keyboard-fit.js';
-import { setUpFocusBoxes } from './focus-boxes.js';
+import { setUpFocusPhone } from './focus-phone.js';
+import { startFocusGarden } from './garden/focus-garden.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
@@ -334,6 +339,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     });
     return grid;
   };
+  // What was entered on the wrap-up, kept while you're back in the session.
+  let wrapUpDraft = null;
   let overrideTotalMins = null; // set when user logs custom hours from the idle dialog
 
   // Crash backup: while a session runs, a snapshot lives in localStorage.
@@ -422,16 +429,13 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     return grid;
   }
 
-  // `teardown` lets a screen clean up its own timers before the overlay
-  // goes away. Only the ambient screen has any (clock/idle/breathe); without
-  // it those intervals outlive the closed session forever.
-  function makeCloseBtn(teardown) {
+  // For the screens before the session starts: there is nothing to lose yet.
+  function makeCloseBtn() {
     const btn = document.createElement('button');
     btn.className = 'focus-fullscreen-close';
     btn.title = 'Close focus mode';
     btn.innerHTML = icon('x', 16);
     btn.addEventListener('click', () => {
-      if (teardown) teardown();
       clearSnapshot(); overlay.remove(); activeFocusOverlay = null;
     });
     return btn;
@@ -533,15 +537,20 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     if (!sessionStartTime) sessionStartTime = Date.now(); // preserved on crash-resume
     if (!lastCheckpoint) lastCheckpoint = sessionStartTime; // starting is the first checkpoint
     persistSnapshot();
+    overlay.scrollTop = 0; // back from a wrap-up that was scrolled down (phones)
 
     const screen = document.createElement('div');
     screen.className = 'focus-ambient-screen';
     screen.style.setProperty('--cat-color', catColor);
 
-    // Wrapped in an arrow fn: stopAmbientIntervals is hoisted but its
-    // interval handles aren't assigned until further down this function.
-    const closeBtn = makeCloseBtn(() => stopAmbientIntervals());
-    closeBtn.classList.add('focus-ambient-close');
+    // Computers only (phones have Done in reach). It once threw the session
+    // away without a word; now it leads to the wrap-up, like the done button.
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'focus-fullscreen-close focus-ambient-close';
+    closeBtn.title = 'Finish this session';
+    closeBtn.setAttribute('aria-label', closeBtn.title);
+    closeBtn.innerHTML = icon('x', 16);
+    closeBtn.addEventListener('click', () => finish());
     screen.appendChild(closeBtn);
 
     // ── LEFT: Journal log ──────────────────────────────────
@@ -638,8 +647,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     // ── Attention: checkpoints, the idle question, Ultra Focus ──
     // Every click, key press or scroll inside the running session is a
     // checkpoint (js/core/checkpoints.js): proof you were here, working.
-    // Mouse movement and returning to the tab are not. Nor is the done
-    // button: finishing says nothing about the time before it, and the exit
+    // Mouse movement and returning to the tab are not. Nor are the done
+    // button and the X: finishing says nothing about the time before it, and the exit
     // screen shows how much of the session the checkpoints confirm. The idle
     // dialog sits outside this screen, so its clicks never count either; its
     // answers set the checkpoint themselves.
@@ -668,7 +677,7 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       checkAttention();
     }
     const onExplicitAction = e => {
-      if (e.target && e.target.closest && e.target.closest('.focus-done-btn')) return;
+      if (e.target && e.target.closest && e.target.closest('.focus-done-btn, .focus-ambient-close')) return;
       markCheckpoint();
     };
     ['pointerdown', 'keydown', 'wheel'].forEach(type =>
@@ -703,9 +712,10 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     }
 
     function applyUltraFocus() {
-      // Guard on the DOM, not the flag — a crash-resumed ultra session
-      // has ultraFocus=true but still needs its visuals re-applied.
-      if (overlay.classList.contains('focus-ultra')) return;
+      // Guard on this screen's badge, not the flag: a session resumed after a
+      // crash, or returned to from the wrap-up, has ultraFocus=true but still
+      // needs its visuals.
+      if (clockEl.nextElementSibling?.classList.contains('focus-ultra-badge')) return;
       ultraFocus = true;
       overlay.classList.add('focus-ultra');
       overlay.style.setProperty('--focus-cat-color', ULTRA_FOCUS_COLOR);
@@ -803,9 +813,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
           return;
         }
         overrideTotalMins = Math.round(v * 60);
-        stopAmbientIntervals();
         closeIdleDialog();
-        transition(screen, buildExitScreen);
+        finish();
       });
       hoursInput.addEventListener('keydown', e => { if (e.key === 'Enter') hoursConfirm.click(); });
 
@@ -844,17 +853,18 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     saveNoteBtn.className = 'focus-note-save-btn';
     saveNoteBtn.textContent = 'Save note';
     saveNoteBtn.addEventListener('click', () => {
-      const text = noteInput.value.trim();
-      if (text) {
-        sessionNotes.push({ text, at: Date.now() });
-        noteInput.value = '';
-        noteInput.style.height = '';
-        renderNotesList();
-        boxes.refresh();
-        boxes.closeComposer(); // phones: the note box closes once saved
-        persistSnapshot();
-      }
+      if (keepNote()) phone.noteSaved(); // phones: the sheet closes once saved
     });
+    function keepNote() {
+      const text = noteInput.value.trim();
+      if (!text) return false;
+      sessionNotes.push({ text, at: Date.now() });
+      noteInput.value = '';
+      noteInput.style.height = '';
+      renderNotesList();
+      persistSnapshot();
+      return true;
+    }
     // Enter saves the note as a new bullet; Shift+Enter makes a newline.
     noteInput.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -867,10 +877,17 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     const doneBtn = document.createElement('button');
     doneBtn.className = 'focus-done-btn';
     doneBtn.textContent = 'I\'m done for now';
-    doneBtn.addEventListener('click', () => {
+    doneBtn.addEventListener('click', () => finish());
+
+    // To the wrap-up. A note still in its box is kept, not lost with the screen.
+    let finishing = false;
+    function finish() {
+      if (finishing) return; // a second tap while the screen fades
+      finishing = true;
+      keepNote();
       stopAmbientIntervals();
       transition(screen, buildExitScreen);
-    });
+    }
 
     centerCol.append(catEl, nameEl, clockEl, noteInputWrapper, doneBtn);
 
@@ -914,26 +931,41 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     let breatheInterval = null;
     let breathePhase = 0;
     const breathePhases = ['Breathe in…', 'Hold…', 'Breathe out…', 'Hold…'];
+    // Phones: a ring that opens, holds, closes and holds with the words
+    // (style.css, by data-phase), while the other tools step aside.
+    const breatheRing = document.createElement('span');
+    breatheRing.className = 'focus-breathe-ring';
+    breatheRing.setAttribute('aria-hidden', 'true');
+    const showPhase = () => {
+      breatheDesc.textContent = breathePhases[breathePhase];
+      breatheRing.dataset.phase = String(breathePhase);
+    };
+    function stopBreathing() {
+      clearInterval(breatheInterval);
+      breatheInterval = null;
+      breatheBtn.textContent = 'Start';
+      breatheDesc.textContent = BREATHE_HINT;
+      breatheDesc.classList.remove('focus-breathe-active');
+      rightCol.classList.remove('focus-breathing');
+      delete breatheRing.dataset.phase;
+      phone.refresh();
+    }
     breatheBtn.addEventListener('click', () => {
-      if (breatheInterval) {
-        clearInterval(breatheInterval);
-        breatheInterval = null;
-        breatheBtn.textContent = 'Start';
-        breatheDesc.textContent = BREATHE_HINT;
-        breatheDesc.classList.remove('focus-breathe-active');
-      } else {
-        breathePhase = 0;
-        breatheDesc.textContent = breathePhases[0];
-        breatheDesc.classList.add('focus-breathe-active');
-        breatheBtn.textContent = 'Stop';
-        breatheInterval = setInterval(() => {
-          breathePhase = (breathePhase + 1) % 4;
-          breatheDesc.textContent = breathePhases[breathePhase];
-        }, 4000);
-      }
+      if (breatheInterval) { stopBreathing(); return; }
+      breathePhase = 0;
+      breatheDesc.classList.add('focus-breathe-active');
+      rightCol.classList.add('focus-breathing');
+      breatheBtn.textContent = 'Stop';
+      void breatheRing.offsetWidth; // drawn small first, so the first breath opens it
+      showPhase();
+      breatheInterval = setInterval(() => {
+        breathePhase = (breathePhase + 1) % 4;
+        showPhase();
+      }, 4000);
+      phone.refresh();
     });
     breatheTitle.prepend(breatheIcon); // icon beside the title, as on every tool card
-    breatheCard.append(breatheTitle, breatheDesc, breatheBtn);
+    breatheCard.append(breatheRing, breatheTitle, breatheDesc, breatheBtn);
 
     const groundCard = document.createElement('div');
     groundCard.className = 'focus-tool-card focus-tool-card--tile';
@@ -1029,28 +1061,20 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     grid.append(leftCol, centerCol, rightCol);
     screen.appendChild(grid);
 
-    // On phones: the task on top, two tappable boxes, and a bar with
-    // "Add a note" and "I'm done" (js/ui/focus-boxes.js).
+    // On phones: the task, the garden and one row (js/ui/focus-phone.js).
     const noteCount = n => `${n} note${n === 1 ? '' : 's'}`;
-    const boxes = setUpFocusBoxes(screen, grid, [
-      {
-        col: leftCol, icon: 'note-pencil', title: 'This session',
-        summary: () => [sessionIntention ? `“${sessionIntention}”` : '', sessionNotes.length ? noteCount(sessionNotes.length) : '']
-          .filter(Boolean).join(' · ') || 'Your notes will gather here',
-      },
-      {
-        col: rightCol, icon: 'flower-lotus', title: 'Focus tools',
-        summary: () => 'Breathing, grounding, park a thought',
-      },
-    ], {
-      composer: noteInputWrapper,
-      noteInput,
-      isBusy: () => !!breatheInterval,
-      onDone: () => doneBtn.click(),
+    const phone = setUpFocusPhone({
+      overlay, screen, grid, left: leftCol, right: rightCol, note: noteInputWrapper, noteHome: doneBtn, nameEl, catEl,
+      aim: () => [sessionIntention, sessionNotes.length ? noteCount(sessionNotes.length) : ''].filter(Boolean).join('  ·  '),
+      isBreathing: () => !!breatheInterval,
+      stopBreathing,
+      onDone: finish,
     });
 
     // Crash-resumed ultra session → re-apply the gold visuals
     if (ultraFocus) applyUltraFocus();
+
+    startFocusGarden(screen, { id: goal.category || 'general', color: catColor });
 
     // Animate in
     screen.style.opacity = '0';
@@ -1364,19 +1388,63 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       noteGoodSpell(session);
     });
 
-    const skipBtn = document.createElement('button');
-    skipBtn.className = 'focus-skip-btn';
-    skipBtn.textContent = 'Skip — just close';
-    skipBtn.addEventListener('click', () => { clearSnapshot(); overlay.remove(); activeFocusOverlay = null; });
+    // The other two ways on. "Skip — just close" and an X stood here until
+    // 2026-12-24, and both threw the session away without saying so.
+    const quietBtn = (text, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'focus-quiet-btn';
+      b.textContent = text;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const backBtn = quietBtn('Back to the session', () => {
+      wrapUpDraft = {
+        pct: slider.value, tag: selectedExitTag, distraction: distInput.value,
+        reflection: reflectionInput.value, custom: customExitInput.value,
+      };
+      // Time wrapped up by hand, or to the last activity, is an open question
+      // again: the running session asks it (checkAttention).
+      overrideTotalMins = null;
+      wrappedToCheckpoint = false;
+      transition(screen, buildAmbientScreen);
+    });
+    const discardBtn = quietBtn('Discard this session', () => {
+      choices.replaceWith(ask);
+      keepBtn.focus({ preventScroll: true });
+      ask.scrollIntoView({ block: 'nearest' });
+    });
+    const choices = document.createElement('div');
+    choices.className = 'focus-exit-choices';
+    choices.append(backBtn, discardBtn);
+
+    const ask = document.createElement('div');
+    ask.className = 'focus-exit-choices focus-discard-ask';
+    ask.setAttribute('role', 'group');
+    const askText = makeLabel('Discard it? Its time and notes won\'t be kept.', 'focus-discard-question');
+    ask.setAttribute('aria-label', askText.textContent);
+    const keepBtn = quietBtn('Keep it', () => { ask.replaceWith(choices); discardBtn.focus({ preventScroll: true }); });
+    const dropBtn = quietBtn('Discard', () => { clearSnapshot(); overlay.remove(); activeFocusOverlay = null; });
+    dropBtn.classList.add('focus-discard-yes');
+    ask.append(askText, keepBtn, dropBtn);
 
     const actions = document.createElement('div');
     actions.className = 'focus-exit-actions';
-    actions.append(saveBtn, skipBtn);
+    actions.append(saveBtn, choices);
+
+    // Been here already, and went back to the session: as it was left.
+    if (wrapUpDraft) {
+      slider.value = wrapUpDraft.pct;
+      if (wrapUpDraft.tag) tagGrid.querySelector(`[data-label="${CSS.escape(wrapUpDraft.tag)}"]`).click();
+      distInput.value = wrapUpDraft.distraction;
+      reflectionInput.value = wrapUpDraft.reflection;
+      customExitInput.value = wrapUpDraft.custom;
+    }
 
     // Init slider display
     updateSlider();
 
-    screen.append(makeCloseBtn(), label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, actions);
+    screen.append(label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, actions);
     hintWhenShown(screen, 'focus-wrapup');
     return screen;
   }

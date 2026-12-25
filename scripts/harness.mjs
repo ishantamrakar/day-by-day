@@ -290,12 +290,21 @@ export async function reloadedBy(p, action) {
 // Waits until nothing on the page is moving: no CSS transition or finite
 // animation still running (infinite ones, like a looping hint, never end and
 // don't count), and the page not scrolling (a touch swipe flings it on with
-// momentum after the finger lifts): the same scroll position two frames
-// running. A state to wait for instead of a guessed duration.
+// momentum after the finger lifts), for three frames running. A state to wait
+// for instead of a guessed duration.
+//
+// The test must be a plain value, never a promise: waitForFunction takes the
+// promise itself for "true", so an earlier version (until 2026-12-24) waited
+// two frames whatever was moving. It also works while a test's clock is
+// paused, because Playwright polls on the browser's own frames.
+let settling = 0;
 export async function settled(p) {
-  await p.waitForFunction(() => new Promise((resolve) => {
+  await p.waitForFunction((id) => {
+    const was = window.__settling?.id === id ? window.__settling : { id, y: null, still: 0 };
     const y = window.scrollY;
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY === y
-      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))));
-  }));
+    const quiet = was.y === y
+      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity);
+    window.__settling = { id, y, still: quiet ? was.still + 1 : 0 };
+    return window.__settling.still >= 3;
+  }, ++settling);
 }

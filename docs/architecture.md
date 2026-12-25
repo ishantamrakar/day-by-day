@@ -31,7 +31,8 @@ that section header and is headed for the named file.
 | How data is persisted | ✅ `js/platform/storage.js` |
 | Freezing the page behind a modal | ✅ `js/ui/scroll-lock.js`, called from the modal observer in `app.js` |
 | Keeping an overlay above the on-screen keyboard | ✅ `js/ui/keyboard-fit.js` (`fitToVisibleViewport`), used by focus mode |
-| Focus mode's running session on phones (task on top, two boxes, note bar, idle reset) | ✅ `js/ui/focus-boxes.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
+| Focus mode's running session on phones (the row, the sheets, swipe, idle, keyboard) | ✅ `js/ui/focus-phone.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
+| The garden at the foot of a focus session | ✅ `js/ui/garden/focus-garden.js` (its own layout, painted by `scene.js`) |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
 | Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints). Publishes its state on `<html>` for the tests: `data-tour-seq` (step changes), `data-tour-ready` (a tick judged the step and its target is still). Honours reduced motion (instant scroll) |

@@ -34,6 +34,8 @@ export const RELEASES = [
       { kind: 'new', text: 'How you work decides what grows: mornings, long sessions, steady days and comebacks each have their own plant.' },
       { kind: 'new', text: 'Its sun and moon are the real ones, where they are right now. Set your city in Settings, or leave it to your time zone.' },
       { kind: 'new', text: 'Creatures visit it: birds and squirrels wander and drink from the stream by day, moths come by night, and a few are rare.' },
+      { kind: 'better', text: 'Focus sessions: your area\'s plants grow along the bottom. On phones, just the task and one row: Note, Tools, Done.' },
+      { kind: 'better', text: 'Ending a session: go back to it if you\'re not finished, and it asks before discarding anything.' },
     ],
   },
   {

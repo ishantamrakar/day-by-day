@@ -424,6 +424,8 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
 
   // ── 6. Outside focus mode the modal keeps its usual light look ──
   await page.click('.focus-ambient-close');
+  await page.click('.focus-quiet-btn:text-is("Discard this session")');
+  await page.click('.focus-quiet-btn:text-is("Discard")');
   await page.click('#add-backlog-btn'); // waits until nothing covers it
   await modalOpen();
   check('the backlog + modal is the plain light one', await page.evaluate(() =>

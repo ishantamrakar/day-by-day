@@ -9,8 +9,8 @@
 // mattered most: no sideways overflow (phone and narrow desktop window), and
 // Settings (export) reachable, and focus mode usable: it scrolls itself, its
 // fields don't trigger iOS zoom, and it fits above the keyboard; the running
-// session (js/ui/focus-boxes.js): task on top, two boxes, a note bar, and a
-// rest after a minute idle; and undo on a phone (a toast after each undoable
+// session (js/ui/focus-phone.js): the task and one row, sheets that keep a
+// half-written note, stay above the keyboard and close after a minute idle; and undo on a phone (a toast after each undoable
 // action, js/ui/undo-toast.js), while a computer keeps Cmd+Z and no toast.
 // And swiping the sidebar drawer open and closed (js/ui/swipe.js), driven by
 // real touch sequences through CDP (swipe() in harness.mjs).
@@ -425,76 +425,148 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.clock.runFor(700);
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /skip/i.test(x.textContent))?.click());
   await p.clock.runFor(900);
+  // What can be seen and tapped: the row, or one sheet over everything.
   const view = () => p.evaluate(() => {
-    const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
+    const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible');
+    const open = document.querySelector('.focus-sheet-open');
     return {
-      task: shown('.focus-ambient-name'),
-      boxes: shown('.focus-box-head'),
-      noteBox: shown('.focus-notes-input'),
-      bar: shown('.focus-phone-bar'),
-      back: shown('.focus-box-back'),
+      task: seen('.focus-ambient-name'),
+      row: [...document.querySelectorAll('.focus-row-btn')].map((e) => e.textContent).join(' '),
+      close: seen('.focus-ambient-close'),
+      sheet: open ? document.querySelector('.focus-sheet').dataset.part : null,
+      inside: ['.focus-notes-input', '.focus-breathe-card', '.focus-notes-list'].filter(seen).length,
+      behindInert: document.querySelector('.focus-ambient-grid').inert && document.querySelector('.focus-row').inert,
     };
   });
-  const REST = { task: 1, boxes: 2, noteBox: 0, bar: 1, back: 0 };
-  check('resting: the task on top, two boxes, the bar', await view(), REST);
-  check('the "This session" box shows the intention', await p.evaluate(() =>
-    document.querySelector('.focus-col-left .focus-box-summary').textContent), '“Draft the intro”');
+  const REST = { task: true, row: 'Note Tools Done', close: false, sheet: null, inside: 0, behindInert: false };
+  const SHEET = (part) => ({ ...REST, sheet: part, inside: 1, behindInert: true });
+  // A tap's click can arrive just after tap() returns: wait for what it does,
+  // then for the slide to end. part: the sheet to expect, or null for none.
+  const sheet = async (part) => {
+    await p.waitForFunction((want) => (document.querySelector('.focus-sheet-open .focus-sheet')?.dataset.part ?? null) === want, part);
+    await settled(p);
+  };
+  const aim = () => p.evaluate(() => document.querySelector('.focus-aim').textContent);
+  const draft = () => p.evaluate(() => document.querySelector('.focus-notes-input').value);
+  check('resting: the task and one row, no X', await view(), REST);
+  check('the intention stands under the task', await aim(), 'Draft the intro');
+  check('the row is finger-sized and on the screen', await p.evaluate(() => [...document.querySelectorAll('.focus-row-btn')].every((b) => {
+    const r = b.getBoundingClientRect();
+    return r.height >= 44 && r.width >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  })), true);
 
-  await p.tap('.focus-bar-note');
-  await p.clock.runFor(300);
-  check('"Add a note" opens the note box, focused, under the boxes', {
-    ...(await view()),
-    focused: await p.evaluate(() => document.activeElement.classList.contains('focus-notes-input')),
-    label: await p.evaluate(() => document.querySelector('.focus-bar-note').textContent),
-  }, { task: 1, boxes: 2, noteBox: 1, bar: 1, back: 0, focused: true, label: 'Cancel' });
-  await p.keyboard.type('Outline done');
+  await p.tap('.focus-row-note');
+  await sheet('note');
+  check('Note opens its sheet, ready to type', {
+    ...(await view()), focused: await p.evaluate(() => document.activeElement.classList.contains('focus-notes-input')),
+  }, { ...SHEET('note'), focused: true });
+  // The task once showed through the sheet: the columns were stacked over it.
+  check('the sheet covers what is behind it', await p.evaluate(() => {
+    const r = document.querySelector('.focus-sheet').getBoundingClientRect();
+    return [.2, .5, .8].every((x) => document.elementFromPoint(r.width * x, r.top + 20).closest('.focus-sheet'))
+      && !!document.elementFromPoint(innerWidth / 2, 100).closest('.focus-sheet-scrim');
+  }), true);
+  await p.keyboard.type('Outline');
+  await p.touchscreen.tap(195, 120); // outside
+  await sheet(null);
+  check('a tap outside closes it…', await view(), REST);
+  check('…and the half-written note stays', await draft(), 'Outline');
+  // The keyboard makes the visible screen shorter. The scene must not move.
+  await p.tap('.focus-row-note');
+  await sheet('note');
+  const tall = p.viewportSize().height;
+  const keyboard = async (h) => {
+    await p.evaluate((px) => { document.querySelector('.focus-fullscreen-overlay').style.height = `${px}px`; }, h);
+    // Measured by an observer, on the browser's next frame.
+    await p.waitForFunction((lift) => document.querySelector('.focus-ambient-screen').style.getPropertyValue('--focus-keyboard') === `${lift}px`, tall - h);
+    await settled(p);
+    return p.evaluate(() => ({
+      garden: Math.round(document.querySelector('.garden-focus').getBoundingClientRect().bottom),
+      sheet: Math.round(document.querySelector('.focus-sheet').getBoundingClientRect().bottom),
+    }));
+  };
+  check('the keyboard lifts the sheet and leaves the garden where it is',
+    [await keyboard(tall), await keyboard(tall - 300)], [{ garden: tall, sheet: tall }, { garden: tall, sheet: tall - 300 }]);
+  await keyboard(tall);
+  await p.keyboard.type(' done');
   await p.tap('.focus-note-save-btn');
-  await p.clock.runFor(300);
-  check('saving closes the note box', await view(), REST);
-  check('…and the session box counts it', await p.evaluate(() =>
-    document.querySelector('.focus-col-left .focus-box-summary').textContent), '“Draft the intro” · 1 note');
+  await sheet(null);
+  check('saving closes the sheet and says so', await view(), { ...REST, row: 'Saved Tools Done' });
+  await p.waitForFunction(() => document.querySelector('.focus-row-note').textContent === 'Note');
+  check('…and the line under the task counts it', await aim(), 'Draft the intro  ·  1 note');
 
-  await p.tap('.focus-col-left .focus-box-head');
-  await p.clock.runFor(400);
-  check('tapping a box: the task stays on top, the box, Back', await view(),
-    { task: 1, boxes: 0, noteBox: 0, bar: 0, back: 1 });
-  check('the open box lists the note', await p.evaluate(() =>
+  await p.tap('.focus-name-btn');
+  await sheet('session');
+  check('the task\'s name opens this session', await view(), SHEET('session'));
+  check('…with its notes', await p.evaluate(() =>
     [...document.querySelectorAll('.focus-note-item')].map((n) => n.firstChild.nextSibling.textContent)), ['Outline done']);
-  await p.tap('.focus-box-back');
-  await p.clock.runFor(400);
-  check('Back returns to the resting screen', await view(), REST);
+  const finger = await context.newCDPSession(p);
+  const top = await p.evaluate(() => document.querySelector('.focus-sheet').getBoundingClientRect().top + 14);
+  await swipe(finger, p, [195, top], [195, top + 30], { steps: 6, stepMs: 60 });
+  check('a short, slow pull springs back', (await view()).sheet, 'session');
+  await swipe(finger, p, [195, top], [195, top + 130]);
+  check('a swipe down closes it', (await view()).sheet, null);
+  await finger.detach();
 
-  await p.tap('.focus-col-right .focus-box-head');
+  await p.tap('.focus-row-tools');
+  await sheet('tools');
+  check('Tools opens the tools', await view(), SHEET('tools'));
+  await p.tap('.focus-sheet-link');
+  await sheet('session');
+  check('…with a way to this session\'s notes', await view(), SHEET('session'));
+  await p.keyboard.press('Escape');
+  await sheet(null);
+  check('Escape closes a sheet, not the session', await view(), REST);
+
+  await p.tap('.focus-row-tools');
   // fastForward, not runFor: runFor plays every animation frame of these
   // minutes, which was most of this suite's time. The idle check compares
-  // timestamps (js/ui/focus-boxes.js), so the one call a jump makes decides
+  // timestamps (js/ui/focus-phone.js), so the one call a jump makes decides
   // it exactly as the many calls of real time would.
+  await sheet('tools');
   await p.clock.fastForward(30 * 1000);
-  check('half a minute idle: still open', (await view()).back, 1);
+  check('half a minute idle: still open', (await view()).sheet, 'tools');
   await p.clock.fastForward(35 * 1000);
-  check('a minute idle: back to the resting screen', await view(), REST);
-  await p.tap('.focus-bar-note');
-  await p.clock.fastForward(65 * 1000);
-  check('a minute idle closes the note box too', await view(), REST);
-  await p.tap('.focus-col-right .focus-box-head');
+  check('a minute idle: back to the resting screen', (await view()).sheet, null);
+  await p.tap('.focus-row-tools');
+  await sheet('tools');
   await p.tap('.focus-breathe-card .focus-tool-btn');
+  check('box breathing has the sheet to itself', await p.evaluate(() => ({
+    title: document.querySelector('.focus-sheet-title').textContent,
+    ring: document.querySelector('.focus-breathe-ring').getClientRects().length > 0,
+    cards: [...document.querySelectorAll('.focus-sheet .focus-tool-card')].filter((c) => c.getClientRects().length).length,
+  })), { title: 'Box breathing', ring: true, cards: 1 });
   await p.clock.fastForward(70 * 1000);
-  check('box breathing running: idling doesn\'t close it', (await view()).back, 1);
-  await p.tap('.focus-breathe-card .focus-tool-btn');
-  await p.tap('.focus-box-back');
-  await p.tap('.focus-bar-done');
+  check('…and idling doesn\'t close it', (await view()).sheet, 'tools');
+  await p.keyboard.press('Escape');
+  await sheet(null);
+  check('closing the sheet ends the breathing', await p.evaluate(() =>
+    document.querySelector('.focus-breathe-card .focus-tool-btn').textContent), 'Start');
+
+  await p.tap('.focus-row-note');
+  await sheet('note');
+  await p.keyboard.type('Half a thought');
+  await p.setViewportSize({ width: 900, height: 420 }); // turned on its side: the computer's columns
+  await p.waitForFunction(() => document.querySelector('.focus-col-center .focus-notes-input'));
+  check('crossing to the wide layout keeps the columns and the half-written note', await p.evaluate(() => ({
+    order: [...document.querySelector('.focus-ambient-grid').children].map((c) => c.className.split(' ').pop()),
+    inert: document.querySelector('.focus-ambient-grid').inert,
+    note: document.querySelector('.focus-notes-input').value,
+  })), { order: ['focus-col-left', 'focus-col-center', 'focus-col-right'], inert: false, note: 'Half a thought' });
+  await p.setViewportSize({ width: 390, height: tall });
+  await p.waitForFunction(() => document.querySelector('.focus-sheet .focus-notes-input'));
+  check('…and back again', { ...(await view()), row: '' }, { ...REST, row: '' });
+
+  await p.tap('.focus-row-done');
   await p.clock.runFor(700);
-  check('"I\'m done for now" reaches the wrap-up screen', await p.evaluate(() =>
+  check('Done reaches the wrap-up screen', await p.evaluate(() =>
     !!document.querySelector('.focus-exit-screen')), true);
   // One action-button size in modals on touch screens (style.css § "One
   // button size in every modal"): before, this screen alone had 46px and 24px.
-  check('wrap-up: every action button is 48px, the close 40px', await p.evaluate(() => {
-    const h = (el) => Math.round(el.getBoundingClientRect().height);
-    return {
-      actions: [...document.querySelectorAll('.focus-exit-screen :is(.focus-enter-btn, .focus-skip-btn)')].map(h),
-      close: h(document.querySelector('.focus-exit-screen .focus-fullscreen-close')),
-    };
-  }), { actions: [48, 48], close: 40 });
+  check('wrap-up: every button is 48px, and there is no X', await p.evaluate(() => ({
+    actions: [...document.querySelectorAll('.focus-exit-actions button')].map((el) => Math.round(el.getBoundingClientRect().height)),
+    close: !!document.querySelector('.focus-exit-screen .focus-fullscreen-close'),
+  })), { actions: [48, 48, 48], close: false });
   check('wrap-up: the feeling tags sit in two even columns', await p.evaluate(() => {
     const w = [...document.querySelectorAll('.focus-exit-screen .focus-entry-tags:not(.focus-share-chips) .focus-entry-tag')]
       .map((t) => Math.round(t.getBoundingClientRect().width));

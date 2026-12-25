@@ -5810,6 +5810,37 @@ html.booting #main-content { transition: none !important; }
   max-width: 300px;
 }
 
+/* Under Save & close: back to the session, or discard it. Words, not
+   buttons: Save is what the screen is for. */
+.focus-exit-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 12px;
+}
+.focus-quiet-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: rgba(var(--on-night-rgb), 0.6);
+  cursor: pointer;
+  transition: color var(--transition);
+}
+.focus-quiet-btn:hover,
+.focus-discard-yes { color: rgba(var(--on-night-rgb), 0.92); }
+.focus-discard-question {
+  width: 100%;
+  padding-top: 8px;
+  text-align: center;
+  font-size: var(--fs-small);
+  color: rgba(var(--on-night-rgb), 0.75);
+}
+
 /* ── Intention screen ───────────────────────────────────── */
 
 .focus-intention-screen {
@@ -7148,177 +7179,392 @@ html.booting #main-content { transition: none !important; }
   }
 }
 
-/* ── The running session on phones ──
-   js/ui/focus-boxes.js adds a header button to the This session and Focus
-   tools columns, a Back button and the phone bar (Add a note / I'm done),
-   and toggles .focus-box-open (+ .focus-box-active on the open column) and
-   .focus-composing on the screen. The centre column is flattened with
-   display: contents so its pieces can be ordered around the boxes:
-   task emoji + name on top, boxes, then the note box. */
-.focus-box-head,
-.focus-box-back,
-.focus-phone-bar {
+/* ── The running session on phones: one quiet row ──
+   js/ui/focus-phone.js moves the note box, the tools and this session's notes
+   into .focus-sheet, and adds .focus-row and .focus-aim. The centre column is
+   flattened with display: contents, so what's left of it stacks in the middle:
+   icon, task, intention. --focus-foot: the row's distance from the edge. */
+.focus-row,
+.focus-aim,
+.focus-sheet,
+.focus-sheet-scrim,
+.focus-breathe-ring {
   display: none;
 }
-/* The header is a column's first child; on desktop it's hidden, so the
-   centring auto margin moves to the next one. */
-.focus-col > .focus-box-head + * { margin-top: auto; }
 
 @media (max-width: 800px) {
-  .focus-ambient-screen {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
-    padding: 64px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  .focus-fullscreen-overlay:has(> .focus-ambient-screen) {
+    overflow: hidden; /* Safari before 16 */
+    overflow: clip;   /* hidden can still be scrolled, by a text box coming into view */
   }
 
+  .focus-ambient-screen {
+    --focus-foot: max(18px, env(safe-area-inset-bottom, 0px));
+    --focus-tint: color-mix(in srgb, rgb(var(--focus-cat-color-rgb)) 55%, var(--on-night));
+    display: block;
+    bottom: auto;
+    height: 100%;
+    padding: 0;
+  }
+  .focus-ambient-close { display: none; }
+
   .focus-ambient-grid {
+    position: absolute;
+    inset: 0 0 212px; /* the garden and the row have the rest */
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    flex: 1;
-    min-height: 0;
+    gap: 12px;
+    height: auto;
     max-height: none;
+    padding: 40px 30px 0;
     overflow-y: auto;
     scrollbar-width: none;
   }
   .focus-ambient-grid::-webkit-scrollbar { display: none; }
-  /* Centre the resting screen without justify-content: center, which cuts
-     off the top once the keyboard leaves too little room. */
+  /* Centred without justify-content: center, which cuts off the top of a long
+     task name on a small phone. */
   .focus-ambient-grid::before,
   .focus-ambient-grid::after {
     content: '';
     flex: 1 1 0;
   }
-  .focus-ambient-grid::before { order: 0; }
+  .focus-ambient-grid::before { order: 0; flex-grow: 1.1; }
   .focus-ambient-grid::after { order: 99; }
 
   .focus-col-center { display: contents; }
-  .focus-ambient-cat { order: 1; font-size: 2.2rem; align-self: center; }
+  .focus-ambient-cat { order: 1; align-self: center; cursor: pointer; }
+  .focus-ambient-cat svg { width: 28px; height: 28px; }
   .focus-ambient-name {
     order: 2;
     align-self: center;
-    font-size: 1.45rem;
     text-align: center;
-    margin-bottom: 10px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    cursor: pointer;
   }
-  .focus-ultra-badge { order: 3; }
-  .focus-col-left { order: 4; }
-  .focus-col-right { order: 5; }
-  .focus-note-input-wrapper { order: 6; max-width: none; }
+  .focus-name-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .focus-aim {
+    display: block;
+    order: 3;
+    align-self: center;
+    max-width: 320px;
+    text-align: center;
+    text-wrap: balance;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: rgba(var(--on-night-rgb), 0.62);
+    cursor: pointer;
+  }
+  .focus-aim:empty { display: none; }
+  .focus-ultra-badge { order: 4; }
 
-  /* The phone's status bar has the time; the bar has "I'm done". */
+  /* The phone's status bar has the time; the row has Done. */
   .focus-ambient-clock,
   .focus-col-center > .focus-done-btn { display: none; }
 
-  .focus-box-head {
+  .focus-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--focus-foot);
+    display: flex;
+    justify-content: center;
+    gap: clamp(8px, 5vw, 24px);
+  }
+  .focus-ambient-screen .focus-row .focus-row-btn { /* outranks the 48px-button rule below, which has a larger type */
     display: flex;
     align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 18px;
-    border-radius: 18px;
-    background: rgba(var(--on-night-rgb), 0.06);
-    border: 1px solid rgba(var(--on-night-rgb), 0.1);
-    box-shadow: 0 8px 24px rgba(var(--night-shade-rgb), 0.25);
-    color: rgba(var(--on-night-rgb), 0.92);
+    justify-content: center;
+    gap: 8px;
+    min-width: 88px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    backdrop-filter: none;
+    transform: none;
     font-family: var(--font);
-    text-align: left;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: rgba(var(--on-night-rgb), 0.78);
     cursor: pointer;
-    animation: focusIdleIn 0.35s ease both;
+    -webkit-tap-highlight-color: transparent;
   }
-  .focus-box-head:active { background: rgba(var(--on-night-rgb), 0.1); }
+  .focus-row .focus-row-btn:active { color: var(--on-night); }
+  .focus-row-done .icon { color: var(--focus-tint); }
 
-  .focus-box-icon {
-    display: flex;
-    flex-shrink: 0;
-    color: rgba(var(--on-night-rgb), 0.85);
+  /* Left alone, what isn't the task steps back a little. */
+  .focus-row,
+  .focus-aim { transition: opacity 0.9s ease; }
+  .focus-settled .focus-row { opacity: 0.74; }
+  .focus-settled .focus-aim { opacity: 0.82; }
+
+  /* The sheet */
+  .focus-sheet-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(var(--night-shade-rgb), 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
   }
-  .focus-box-text {
+  .focus-sheet-open .focus-sheet-scrim { opacity: 1; pointer-events: auto; }
+  .focus-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    min-width: 0;
+    max-height: min(76%, 600px);
+    padding: 0 22px calc(var(--focus-foot) + 6px);
+    border-radius: 24px 24px 0 0;
+    background:
+      linear-gradient(rgba(var(--on-night-rgb), 0.075), rgba(var(--on-night-rgb), 0.045)),
+      var(--night);
+    box-shadow: 0 -16px 48px rgba(var(--night-shade-rgb), 0.4), inset 0 1px 0 rgba(var(--on-night-rgb), 0.1);
+    color: rgba(var(--on-night-rgb), 0.9);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.42s;
   }
-  .focus-box-title {
-    font-size: var(--fs-body);
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .focus-sheet:focus { outline: none; }
+  .focus-sheet-open .focus-sheet {
+    /* Above the keyboard, whose height focus-phone.js measures. */
+    transform: translateY(calc(var(--focus-keyboard, 0px) * -1));
+    visibility: visible;
+    transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .focus-box-summary {
-    font-size: var(--fs-small);
-    color: rgba(var(--on-night-rgb), 0.5);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Resting: each box is just its header; the note box only when asked. */
-  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) {
-    overflow: visible;
-    flex: none;
-  }
-  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) > :not(.focus-box-head) {
-    display: none !important;
-  }
-  .focus-ambient-screen:not(.focus-composing) .focus-note-input-wrapper { display: none; }
-
-  /* The bar under everything: Add a note / Cancel, and I'm done. */
-  .focus-ambient-screen:not(.focus-box-open) .focus-phone-bar {
-    display: flex;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-  .focus-phone-bar .focus-bar-btn { flex: 1; margin: 0; }
-  .focus-composing .focus-bar-done { display: none; }
-
-  /* A box open: the task name stays on top, the box fills the rest, Back
-     under it. */
-  .focus-box-open .focus-ambient-grid::before,
-  .focus-box-open .focus-ambient-grid::after { display: none; }
-  .focus-box-open :is(.focus-col-left, .focus-col-right):not(.focus-box-active) { display: none; }
-  .focus-box-open .focus-box-head { display: none; }
-  .focus-box-open .focus-note-input-wrapper { display: none; }
-  .focus-box-open .focus-col.focus-box-active {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    animation: focusIdleIn 0.3s ease both;
-  }
-  .focus-box-open .focus-box-back {
-    display: block;
+  .focus-sheet-open .focus-sheet-dragged { transition: none; }
+  .focus-sheet-grab {
     align-self: center;
     flex-shrink: 0;
-    min-width: 160px;
+    display: grid;
+    place-items: center;
+    width: 88px;
+    height: 32px;
+    background: none;
+    border: none;
+    cursor: grab;
   }
+  .focus-sheet-grab::after {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(var(--on-night-rgb), 0.28);
+  }
+  .focus-sheet-title {
+    margin: 4px 0 8px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: rgba(var(--on-night-rgb), 0.92);
+  }
+  .focus-sheet-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .focus-sheet-body::-webkit-scrollbar { display: none; }
+  .focus-sheet-body > [hidden] { display: none; }
+  .focus-sheet-body > .focus-col { overflow: visible; }
+  .focus-sheet .focus-col-title { display: none; }
+  .focus-sheet :is(.focus-col > :first-child, .focus-col > .focus-col-title + *) { margin-top: 0; }
+  .focus-sheet .focus-col > :last-child { margin-bottom: 0; }
 
-  /* One size for the screen's pill buttons on a phone. */
-  .focus-box-back,
-  .focus-bar-btn,
-  .focus-note-save-btn {
+  /* …the note: only the words and Save. */
+  .focus-sheet[data-part="note"] { padding-bottom: 10px; }
+  .focus-sheet[data-part="note"] .focus-sheet-title { display: none; }
+  .focus-sheet .focus-note-input-wrapper { max-width: none; gap: 4px; }
+  .focus-sheet .focus-notes-input {
+    min-height: 84px;
+    padding: 4px 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    line-height: 1.5;
+    color: rgba(var(--on-night-rgb), 0.94);
+    resize: none;
+  }
+  .focus-sheet .focus-notes-input::placeholder { color: rgba(var(--on-night-rgb), 0.5); }
+  .focus-sheet .focus-note-save-btn {
+    align-self: flex-end;
+    min-width: 88px;
     min-height: 48px;
-    padding: 0 24px;
-    border-radius: 24px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    text-align: right;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: var(--focus-tint);
+  }
+  .focus-notes-input:placeholder-shown + .focus-note-save-btn { opacity: 0.45; }
+
+  /* …this session: intention, state of mind, notes. */
+  .focus-sheet .focus-col-left { gap: 16px; align-items: stretch; padding-bottom: 8px; }
+  .focus-sheet .focus-journal-block { gap: 2px; }
+  .focus-sheet .focus-journal-block-label {
+    font-size: var(--fs-small);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgba(var(--on-night-rgb), 0.55);
+  }
+  .focus-sheet .focus-journal-block-text { font-size: var(--fs-body); color: rgba(var(--on-night-rgb), 0.9); }
+  .focus-sheet .focus-notes-list { gap: 14px; }
+  .focus-sheet .focus-journal-block ~ .focus-notes-list {
+    padding-top: 16px;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
+  }
+  .focus-sheet .focus-notes-empty { font-size: var(--fs-small); font-style: normal; color: rgba(var(--on-night-rgb), 0.55); }
+  .focus-sheet .focus-note-item { font-size: var(--fs-body); color: rgba(var(--on-night-rgb), 0.86); overflow-wrap: anywhere; }
+  .focus-sheet .focus-note-dot { display: none; }
+  .focus-sheet .focus-note-time { margin-left: auto; padding-left: 14px; white-space: nowrap; color: rgba(var(--on-night-rgb), 0.55); }
+
+  /* …the tools: one plain list. */
+  .focus-sheet-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
     font-family: var(--font);
     font-size: var(--fs-body);
     font-weight: 600;
+    color: rgba(var(--on-night-rgb), 0.9);
     cursor: pointer;
   }
-  .focus-bar-note {
-    background: rgba(var(--focus-cat-color-rgb, var(--accent-rgb)), 0.25);
-    border: 1.5px solid rgba(var(--focus-cat-color-rgb, var(--accent-rgb)), 0.45);
+  .focus-sheet-link .icon { opacity: 0.5; }
+  .focus-sheet .focus-col-right { gap: 0; }
+  .focus-sheet .focus-tool-pair { display: contents; }
+  .focus-sheet .focus-tool-card {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    gap: 0 12px;
+    align-items: center;
+    padding: 13px 0;
+    background: none;
+    border: none;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
+    border-radius: 0;
+  }
+  .focus-sheet .focus-wisdom-card > .focus-tool-icon { padding: 0; }
+  .focus-sheet .focus-wisdom-card > .focus-tool-text { grid-column: 2 / -1; }
+  .focus-sheet .focus-tool-label {
+    grid-column: 1 / 3;
+    position: relative;
+    padding-left: 36px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
     color: rgba(var(--on-night-rgb), 0.9);
   }
-  .focus-box-back,
-  .focus-bar-btn:not(.focus-bar-note),
-  .focus-composing .focus-bar-note {
-    background: rgba(var(--on-night-rgb), 0.08);
-    border: 1.5px solid rgba(var(--on-night-rgb), 0.16);
-    color: rgba(var(--on-night-rgb), 0.75);
+  .focus-sheet .focus-tool-label > .focus-tool-icon { position: absolute; left: 0; top: 4px; margin: 0; }
+  .focus-sheet .focus-tool-text { grid-column: 2; line-height: 1.45; color: rgba(var(--on-night-rgb), 0.6); }
+  .focus-sheet .focus-tool-card:not(.focus-wisdom-card) > .focus-tool-text { font-style: normal; }
+  .focus-sheet .focus-tool-btn {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    min-width: 56px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    text-align: right;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--focus-tint);
   }
-  .focus-note-save-btn { align-self: stretch; }
+  .focus-sheet .focus-share-chips { grid-column: 1 / -1; grid-row: 3; padding-top: 10px; }
+
+  /* Box breathing has the sheet to itself. */
+  .focus-breathing > :not(.focus-tool-pair),
+  .focus-breathing .focus-tool-card:not(.focus-breathe-card),
+  .focus-breathing .focus-breathe-card .focus-tool-label { display: none; }
+  .focus-sheet .focus-breathing .focus-breathe-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 18px 0 0;
+    border: none;
+  }
+  .focus-breathing .focus-breathe-ring {
+    display: block;
+    width: 112px;
+    height: 112px;
+    margin: 10px 0 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--focus-cat-color-rgb), 0.05) 40%, rgba(var(--focus-cat-color-rgb), 0.34) 72%);
+    box-shadow: inset 0 0 0 1.5px var(--focus-tint);
+    transform: scale(0.5);
+    transition: transform 4s ease-in-out;
+  }
+  .focus-breathe-ring:is([data-phase="0"], [data-phase="1"]) { transform: scale(1); }
+  .focus-sheet .focus-breathing .focus-tool-text { min-height: 2rem; font-size: var(--fs-title); color: var(--focus-tint); }
+  .focus-sheet .focus-breathing .focus-tool-btn { align-self: center; padding: 0 20px; text-align: center; color: rgba(var(--on-night-rgb), 0.7); }
+
+  .focus-ambient-screen :is(.focus-row-btn, .focus-name-btn, .focus-sheet-link, .focus-tool-btn, .focus-note-save-btn, .focus-sheet-grab):focus-visible {
+    outline: 2px solid rgba(var(--on-night-rgb), 0.5);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+}
+
+/* The garden at the foot of a running session (js/ui/garden/focus-garden.js). */
+.garden-focus {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.garden-focus[hidden] { display: none; }
+.garden-focus canvas { display: block; }
+.garden-focus-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  text-align: center;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(var(--on-night-rgb), 0.5);
+}
+/* Computers: the columns stay over it. Not on phones, where the sheet comes over them. */
+@media (min-width: 801px) { .focus-ambient-grid { position: relative; z-index: 1; } }
+@media (max-width: 800px) { .garden-focus-words { bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 58px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-sheet,
+  .focus-sheet-open .focus-sheet,
+  .focus-sheet-scrim,
+  .focus-breathe-ring { transition: none; }
 }
 
 /* ── One button size in every modal on touch screens (2026-12) ──
@@ -7331,7 +7577,7 @@ html.booting #main-content { transition: none !important; }
    keep their own size. Desktop sizing is unchanged. */
 @media (hover: none) {
   .modal-overlay :is(.btn, .focus-enter-btn, .focus-skip-btn, .focus-done-btn,
-    .focus-note-save-btn, .focus-idle-btn, .focus-box-back, .focus-bar-btn,
+    .focus-note-save-btn, .focus-idle-btn, .focus-quiet-btn,
     .cat-picker-done-btn) {
     min-height: 48px;
     padding-top: 0;
@@ -7341,6 +7587,7 @@ html.booting #main-content { transition: none !important; }
     white-space: nowrap;
   }
 
+  .modal-overlay .focus-entry-tag--compact { justify-content: center; } /* its words sat at the top of the taller chip */
   .modal-overlay :is(.focus-tool-btn, .time-ring-chip, .focus-entry-tag--compact) {
     min-height: 40px;
     padding-top: 0;

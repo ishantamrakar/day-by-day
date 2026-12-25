@@ -57,7 +57,8 @@ export function shadowFall({ x, y, altitude }) {
 }
 
 // canvas, W × H (css px), phone, dark; bg: the page's background [r, g, b];
-// sky: skyLight(); layout: clearing(); wind(x, t);
+// sky: skyLight(); layout: clearing(), or focus-garden.js's, which has no sky
+// (arc: null), no stream, and lights the growing plant (hero); wind(x, t);
 // areas: [{ color, items: showcase() }], in focus order.
 // → { frame(t), perches, phase }, t in seconds. The sprites must be loaded (tint.js).
 export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, areas, seed = 7 }) {
@@ -79,20 +80,22 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     const color2 = item.species === 'braidstem' ? colors[rank ? 0 : 1] : null;
     return makePlant(item, art, colors[rank], color2, at);
   })).filter(Boolean).sort((a, b) => a.y - b.y);
+  const hero = layout.hero ? plants.find(p => p.sprout) : null;
   const layers = layout.layers.map(paintGround);
   const motes = Array.from({ length: phone ? 9 : 16 }, () => ({ u: rnd(), v: rnd(), s: .3 + rnd() * .7, f: rnd() * 7 }));
-  const skyPicture = paintSky(), clouds = createClouds({ W, layout, night: sky.night });
+  const skyPicture = layout.arc && paintSky(), clouds = layout.arc && createClouds({ W, layout, night: sky.night });
 
   // Where the light is: the real sun or moon on its arc.
   function lampAt() {
     const { arc } = layout, { azimuth, altitude } = sky.body;
+    if (!arc) return { x: W / 2, y: 0, on: false, altitude };
     const t = Math.min(1, Math.max(0, (azimuth - 80) / 200));
     const up = Math.min(1, Math.max(0, altitude / 48));
     return { x: W * (arc.x0 + (arc.x1 - arc.x0) * t), y: arc.hor + (arc.top - arc.hor) * up ** .8, on: altitude > -5, altitude };
   }
 
   function makePlant(item, art, color, color2, at) {
-    const shrink = phone ? .66 : 1;
+    const shrink = layout.shrink ?? (phone ? .66 : 1);
     // The tall ones never touch the top edge.
     const fit = Math.min(at.k, (at.y - (phone ? 3 : 7)) / (art.h * art.scale * shrink));
     const k = art.scale * fit * shrink;
@@ -114,7 +117,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     const far = fromLch([dark ? .42 : .9, dark ? .07 : .055, toLch(color)[2]]);
     x.fillStyle = css(mix(hazeColor, far, .6), at.haze * .9);
     x.fillRect(0, 0, picture.width, picture.height);
-    if (lamp.on) {
+    if (lamp.on || !layout.arc) {
       const lit = x.createLinearGradient(fromRight ? picture.width : 0, 0, fromRight ? 0 : picture.width, picture.height * .5);
       lit.addColorStop(0, css(sky.light, .2 + .16 * sky.low));
       lit.addColorStop(.6, css(sky.light, 0));
@@ -137,7 +140,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       perches: item.sprout || at.haze > .3 ? [] : art.perches.map(([px, py]) => ({
         dx: ((flip ? art.w - px : px) - (flip ? art.w - art.baseX : art.baseX)) * k, h: (art.baseY - py) * k,
       })),
-      sturdy: !SLIGHT.has(item.species),
+      sturdy: !SLIGHT.has(item.species), sprout: item.sprout,
     };
   }
 
@@ -165,7 +168,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     const near = i === layout.layers.length - 1;
     const c = canvasOf(W * dpr, H * dpr), x = c.getContext('2d');
     x.scale(dpr, dpr);
-    const body = dark ? mix([54, 84, 78], [70, 104, 98], 1 - layer.tone) : mix([176, 206, 190], [196, 216, 220], 1 - layer.tone);
+    let body = dark ? mix([54, 84, 78], [70, 104, 98], 1 - layer.tone) : mix([176, 206, 190], [196, 216, 220], 1 - layer.tone);
+    if (layout.hero) body = mix(body, hexRgb(areas[0].color), .3); // the session's own colour, in its own ground
     const lit = mix(body, sky.light, dark ? .3 : .55);
     for (let q = 0; q < W; q += 2) {
       const y = layer.ground(q), a = layout.solid(q) * (dark ? .62 : .8) * (.45 + .55 * layer.tone);
@@ -184,7 +188,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     }
     if (near) {
       plants.forEach(p => paintColorPool(x, p));
-      paintStream(x);
+      if (layout.stream) paintStream(x);
       if (lamp.on) plants.forEach(p => paintShadow(x, p));
     }
     return { picture: c, blades: near ? growGrass(layer) : [], near };
@@ -256,7 +260,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       const by = plants.length && rnd() < .55 ? plants[Math.floor(rnd() * plants.length)] : null;
       const q = by ? by.x + (rnd() + rnd() - 1) * 46 : rnd() * W;
       const v = rnd(), at = layer.spread(v, q);
-      if (Math.abs(q - S.x(v)) < S.wide(v) * 1.3) continue;
+      if (layout.hero && Math.abs(q - W / 2) < 18) continue;
+      if (S && Math.abs(q - S.x(v)) < S.wide(v) * 1.3) continue;
       const tint = by && rnd() < .5 ? hexRgb(by.color) : null, k = at.k * (phone ? .7 : 1);
       const tall = (4 + rnd() * rnd() * 12) * k, count = 2 + Math.floor(rnd() * 3);
       const alpha = layout.solid(q) * (.3 + .3 * rnd()) * (.45 + .55 * v);
@@ -376,6 +381,29 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     }
   }
 
+  // The growing plant of a focus session: a light that breathes behind it…
+  function drawHalo(p, t) {
+    const k = p.h / 26, breath = .5 + .5 * Math.sin(t * .75), r = 34 * k * (1 + .08 * breath), y = p.y - 14 * k;
+    const rgb = hexRgb(p.color), light = g.createRadialGradient(p.x, y, 0, p.x, y, r);
+    light.addColorStop(0, css(mix(rgb, WHITE, .3), .22 + .06 * breath));
+    light.addColorStop(.35, css(rgb, .1));
+    light.addColorStop(1, css(rgb, 0));
+    g.fillStyle = light;
+    g.fillRect(p.x - r, y - r, 2 * r, 2 * r);
+  }
+
+  // …and a few sparks rising into it.
+  function drawSparks(p, t) {
+    const pale = mix(hexRgb(p.color), WHITE, .7), k = p.h / 26;
+    for (let i = 0; i < 7; i++) {
+      const m = (i * .618) % 1, up = (t * (.07 + .05 * m) + m * 5) % 1, turn = i * 2.4 + t * .15;
+      g.fillStyle = css(pale, .7 * Math.sin(up * Math.PI));
+      g.beginPath();
+      g.arc(p.x + Math.cos(turn) * 18 * k * (1 - up * .6), p.y + 2 - up * (p.h + 10 * k), .7 + .8 * m, 0, TAU);
+      g.fill();
+    }
+  }
+
   // Glints carried down the stream.
   function drawMotes(t) {
     const S = layout.stream;
@@ -392,18 +420,25 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   function frame(t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
-    g.drawImage(skyPicture, 0, 0);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawClouds(g, clouds(Date.now() / 1000), dark);
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (skyPicture) {
+      g.drawImage(skyPicture, 0, 0);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawClouds(g, clouds(Date.now() / 1000), dark);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+    }
     for (const layer of layers) {
       g.drawImage(layer.picture, 0, 0);
       if (!layer.near) continue;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawBlades(layer.blades, t);
-      drawMotes(t);
+      if (layout.stream) drawMotes(t);
+      if (hero) drawHalo(hero, t);
       g.setTransform(1, 0, 0, 1, 0, 0);
       plants.forEach(p => drawPlant(p, t));
+      if (!hero) continue;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawSparks(hero, t);
+      g.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
 

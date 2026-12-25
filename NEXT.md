@@ -92,9 +92,10 @@
      3b. Shadows fixed (they pointed at the sun) and the creatures (`art/life/`), moved up from last. Then, on the
         maintainer's word (2026-12-23): the top of the scene stays empty, and every visit is drawn at random.
      3c. The sun and moon keep under that empty top too; clouds are back, and they and the stars go a little higher.
-     4. Next: focus mode (the growing plant; the phone's "one quiet row"; wrap-up: Save & close, Back to the session,
-        "Discard this session" asking once, instead of the X and Skip, on computers too).
-     5. Then the Garden page, Collection, arranging and points. Still to retire when the page
+     4. Focus mode, 2026-12-24: the area's garden at the foot of the session, the phone's "one quiet row"
+        (`js/ui/focus-phone.js`, replaces focus-boxes.js), and the wrap-up (Save & close, Back to the session, Discard
+        asks once). To try on the real iPhone: the note sheet above the keyboard, the swipe, VoiceOver.
+     5. Next: the Garden page, Collection, arranging and points. Still to retire when the page
         lands: the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
      The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
@@ -103,7 +104,7 @@
      15%, a larger "seedling" until it has a species. A good spell replaces the date.
    - Decided 2026-12-22: seed and seedling at the small size; Top 5 stays at y 160 on desktop, plants a little larger;
      the phone strip is 80 px, an empty meadow when no area is in focus; phone focus mode is "one quiet row" (Note,
-     Tools, Done, no X), with "Discard this session" on the wrap-up. Being mocked in `garden5/home/`.
+     Tools, Done, no X), with "Discard this session" on the wrap-up. Built 2026-12-24.
    - **Patches against b943d71 and the mock-ups are in `.claude/worktrees/patches/` and `.claude/worktrees/garden5/`**
      (git-ignored). Not in the session scratchpad: that gets cleaned, and lost them once.
 5. **No emojis anywhere: done** (2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.

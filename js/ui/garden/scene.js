@@ -15,6 +15,7 @@ import { stream as randomStream } from './rng.js';
 import { createClouds, drawClouds } from './clouds.js';
 import { drawBent } from './bend.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
+import { sproutScale } from './showcase.js';
 import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.js';
 
 const WHITE = [255, 255, 255];
@@ -98,7 +99,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   function makePlant(item, art, color, color2, at) {
     const shrink = layout.shrink ?? (phone ? .66 : 1);
     // The tall ones never touch the top edge.
-    const fit = Math.min(at.k, (at.y - (phone ? 3 : 7)) / (art.h * art.scale * shrink));
+    const fit = Math.min(at.k * sproutScale(item), (at.y - (phone ? 3 : 7)) / (art.h * art.scale * shrink));
     const k = art.scale * fit * shrink;
     const w = art.w * k, h = art.h * k;
     const open = layout.openSky; // step out of the corner that stays empty

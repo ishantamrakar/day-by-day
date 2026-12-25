@@ -12,11 +12,12 @@
 // the clock, so "moving or not" is exact. The wind is never perfectly still,
 // so one second of frames always changes the picture.
 import { runSuite, booted, newContext, noonToday, markOnboarded, settled } from './harness.mjs';
-import { showcase } from '../js/ui/garden/showcase.js';
+import { showcase, sproutScale } from '../js/ui/garden/showcase.js';
 import { clearing } from '../js/ui/garden/clearing.js';
 
 const plant = (species, size, plantedOn, status = 'healthy') => ({ species, size, plantedOn, status });
-const nursery = days => ({ small: { days }, shrub: { days }, tree: { days } });
+const grow = (days, hours = days) => ({ days, hours, needDays: 5, needHours: 5 });
+const nursery = days => ({ small: grow(days), shrub: grow(days), tree: grow(days) });
 const keys = (plot, max) => showcase(plot, max).map(i => i.key);
 
 await runSuite('Garden: Today', 8349, async ({ page, check }) => {
@@ -30,6 +31,10 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
     ['evenleaf-2', 'dawnpane-2-wilting', 'evenleaf-2', 'prismfern-1', 'seedling']);
   check('one place is all there is: what\'s growing', keys(plot, 1), ['seedling']);
   check('a seed until the first hours reach it', keys({ plants: [], seedlings: [], nursery: nursery(0) }, 5), ['seed']);
+  const sprout = (days, hours) => showcase({ plants: [], seedlings: [], nursery: { ...nursery(1), small: grow(days, hours) } }, 1)[0];
+  const tall = [sprout(1, .5), sprout(1, 1.5), sprout(2, 2), sprout(4, 5), sprout(4, 9)].map(sproutScale);
+  check('every session makes the seedling taller, a second one the same day too', tall.slice(1, 4).every((s, i) => s > tall[i]), true);
+  check('…to one and a half times at most: hours past what it needs add nothing', [tall[4] === tall[3], sproutScale(sprout(5, 9))], [true, 1.5]);
   check('no plot, no plants', [keys(undefined, 5), keys(plot, 0)], [[], []]);
 
   // Open sky at the left, where a good spell's words go (maintainer,

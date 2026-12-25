@@ -34,7 +34,7 @@ export const RELEASES = [
       { kind: 'new', text: 'A Garden page with a plot for every life area. How you work decides what grows: mornings, long sessions, comebacks.' },
       { kind: 'new', text: 'It has the real sun and moon (set your city in Settings), and visitors: birds, squirrels, moths, and a few rare ones.' },
       { kind: 'better', text: 'Focus sessions: your area\'s plants grow along the bottom. On phones, just the task and one row: Note, Tools, Done.' },
-      { kind: 'better', text: 'Ending a session: go back to it if you\'re not finished, and it asks before discarding anything.' },
+      { kind: 'better', text: 'Ending a session: see what it grew, go back if you\'re not finished, and it asks before discarding anything.' },
       { kind: 'better', text: 'Phones: Garden is in the bar at the bottom. Settings has moved to the top of Areas.' },
     ],
   },

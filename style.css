@@ -5800,6 +5800,15 @@ html.booting #main-content { transition: none !important; }
   background: rgba(var(--on-night-rgb), 0.1);
 }
 
+/* What the session grew. Its height is kept while it's empty, so the buttons
+   don't move under a finger on the slider. */
+.focus-growth-line {
+  min-height: 1lh;
+  margin: 0;
+  text-align: center;
+  color: rgba(var(--on-night-rgb), 0.7);
+}
+
 .focus-exit-actions {
   display: flex;
   flex-direction: column;

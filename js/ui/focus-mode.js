@@ -26,6 +26,8 @@ import { DEFAULT_AREA_COLOR, ULTRA_FOCUS_COLOR } from '../core/palette.js';
 import { fitToVisibleViewport } from './keyboard-fit.js';
 import { setUpFocusPhone } from './focus-phone.js';
 import { startFocusGarden } from './garden/focus-garden.js';
+import { currentGarden, gardenWithSession } from './garden/garden-data.js';
+import { growthLine } from './garden/plot-words.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
@@ -1138,6 +1140,7 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       // Show distraction capture if ≥50% distracted
       distractionCapture.classList.toggle('hidden', pct > 50);
       if (sharePcts.length) renderShareAmounts();
+      showGrowth();
     };
 
     slider.addEventListener('input', updateSlider);
@@ -1210,6 +1213,7 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
         range.addEventListener('input', () => {
           sharePcts = rebalancePercents(sharePcts, i, parseInt(range.value));
           renderShareAmounts();
+          showGrowth();
         });
         const amount = document.createElement('span');
         amount.className = 'focus-share-amount';
@@ -1219,10 +1223,47 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       renderShareAmounts();
     }
     if (otherActiveGoals().length > 0) {
-      const shareChipsEl = makeShareChips(() => renderShareRows());
+      const shareChipsEl = makeShareChips(() => { renderShareRows(); showGrowth(); });
       shareSection.append(shareLabel, shareChipsEl, shareRows);
       renderShareRows();
     }
+
+    // ── What it grew ─────────────────────────────────────────
+    // One line, so effort shows at once (maintainer, 2026-12-25). It follows
+    // the slider and the shares, and says nothing when nothing grew: the
+    // area isn't in today's focus, or no time was focused.
+    const growth = makeLabel('', 'focus-entry-sublabel focus-growth-line');
+    // Tasks are found by name (the list may have changed since the session
+    // began); one that has since gone is undefined.
+    const sharedGoals = () => {
+      const used = new Set([ctx.state.goals[index]]);
+      return shareNames().map((name, i) => {
+        const g = i === 0 ? ctx.state.goals[index] : ctx.state.goals.find(x => x.name === name && !used.has(x));
+        if (g) used.add(g);
+        return g;
+      });
+    };
+    const areaId = goal.category || 'general';
+    const plotIn = garden => garden && garden.plots.find(p => p.areaId === areaId);
+    let gardenBefore = null, growthFrame = 0;
+    // Once a frame at most: a drag of the slider fires faster than that.
+    const showGrowth = () => {
+      cancelAnimationFrame(growthFrame);
+      growthFrame = requestAnimationFrame(() => {
+        gardenBefore = gardenBefore || currentGarden();
+        const goals = sharePcts.length > 1 ? sharedGoals() : [ctx.state.goals[index]];
+        const each = sharePcts.length > 1 ? splitHours(focusedHours(), sharePcts) : [focusedHours()];
+        const hours = {};
+        goals.forEach((g, i) => { if (g) hours[ctx.state.goals.indexOf(g)] = each[i]; });
+        const after = focusedHours() > 0 && gardenWithSession({
+          startedAt: sessionStartTime || null, timestamp: Date.now(), category: areaId, totalMins,
+          focusPct: parseInt(slider.value),
+          ...(goals.length > 1 ? { shares: goals.map(g => ({ category: g ? (g.category || 'general') : null })) } : {}),
+        }, hours);
+        const area = ctx.getCategoryById(areaId);
+        growth.textContent = after ? growthLine(plotIn(gardenBefore), plotIn(after), area ? area.name : 'General') : '';
+      });
+    };
 
     // ── Distraction capture (shown when focus < 50%) ─────────
     const distractionCapture = document.createElement('div');
@@ -1286,15 +1327,13 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       const credit = (g, h) => ctx.addHours(g, 'task', h, 'timer', { sessionId });
 
       // Shared with other tasks: each gets its share of the focused hours.
-      // Tasks are found by name now (the list may have changed meanwhile);
-      // one that has since gone is simply skipped.
+      // A task that has since gone is simply skipped.
       let shares = null;
       if (sharePcts.length > 1) {
         const hoursEach = splitHours(focusHours, sharePcts);
-        const used = new Set([ctx.state.goals[index]]);
+        const goals = sharedGoals();
         shares = shareNames().map((name, i) => {
-          let g = i === 0 ? ctx.state.goals[index] : ctx.state.goals.find(x => x.name === name && !used.has(x));
-          if (g) used.add(g);
+          const g = goals[i];
           return { goalName: name, category: g ? (g.category || 'general') : null, pct: sharePcts[i], hoursAdded: credit(g, hoursEach[i]) };
         });
       }
@@ -1444,7 +1483,7 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     // Init slider display
     updateSlider();
 
-    screen.append(label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, actions);
+    screen.append(label, sub, sliderSection, shareSection, distractionCapture, tagGrid, reflectionArea, customExitArea, growth, actions);
     hintWhenShown(screen, 'focus-wrapup');
     return screen;
   }

@@ -6,6 +6,7 @@
 // it asks. Also guarded: the garden at the foot of the screen shows only the
 // area being worked on, never covers a button, and stops with the session.
 import { runSuite, booted } from './harness.mjs';
+import { growthLine } from '../js/ui/garden/plot-words.js';
 
 await runSuite('Focus screen: garden and wrap-up', 8350, async ({ page, check }) => {
   const day = await page.evaluate(() => window.DayByDayApp && JSON.parse(localStorage.getItem('daybyday_data')).date);
@@ -85,6 +86,39 @@ await runSuite('Focus screen: garden and wrap-up', 8350, async ({ page, check })
   await open('chores');
   const other = await garden();
   check('an area that isn\'t in today\'s focus grows nothing, and says nothing', [other.plants, other.words], [0, '']);
+
+  console.log('  — what a session grew');
+  const small = (hours, days, leaning = 'dawnpane') => ({ nursery: { small: { hours, days, leaning } }, plants: [] });
+  const has = (...plants) => ({ ...small(1, 1), plants: plants.map(([id, size, status = 'healthy']) => ({ id, size, status, species: 'spirereed' })) });
+  check('one line: a finished plant first (the biggest), then plants revived, then the seedling', [
+    growthLine(has(['a', 'small']), has(['a', 'small'], ['b', 'small'], ['c', 'tree']), 'Career'),
+    growthLine(has(['a', 'small']), has(['a', 'small'], ['b', 'small']), 'Career'),
+    growthLine(has(['a', 'small', 'wilting']), has(['a', 'small']), 'Career'),
+    growthLine(small(1, 1), small(2, 2), 'Career'),
+    growthLine(small(1, 1), small(2, 1), 'Career'),
+    growthLine(small(0, 0), small(1, 1), 'Career'),
+  ], ['Your Spirereed tree is fully grown.', 'Your small Spirereed is fully grown.', 'Your Career plants are well again.',
+    'Your seedling grew. It\'s leaning towards Dawnpane.', 'Your seedling grew.', 'Your seed is a seedling now.']);
+  check('nothing grew: nothing said', [growthLine(small(1, 1), small(1, 1), 'x'), growthLine(undefined, undefined, 'x')], ['', '']);
+  const line = () => page.evaluate(() => document.querySelector('.focus-growth-line').textContent);
+  const lineIs = (re) => page.waitForFunction((r) => new RegExp(r).test(document.querySelector('.focus-growth-line').textContent), re);
+  await open('relationships');
+  await wrapUp('.focus-done-btn');
+  await lineIs('seedling now');
+  check('an area\'s first session: its seed is a seedling', await line(), 'Your seed is a seedling now.');
+  check('…only looking at it logs nothing', await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('daybyday_data'));
+    return [d.goals[0].hours, (d.focusSessions || []).length];
+  }), [0, 0]);
+  const saveTop = () => page.evaluate(() => document.querySelector('.focus-exit-actions').offsetTop - document.querySelector('.focus-growth-line').offsetTop);
+  const gap = await saveTop();
+  await setPct('0');
+  await lineIs('^$');
+  check('no focused time: nothing said, and its room is kept', await saveTop(), gap);
+  await open('chores');
+  await wrapUp('.focus-done-btn');
+  await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+  check('an area that isn\'t in today\'s focus grows nothing', await line(), '');
 
   console.log('  — the wrap-up');
   await open('career');

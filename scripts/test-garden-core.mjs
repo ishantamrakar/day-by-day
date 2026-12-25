@@ -91,6 +91,8 @@ console.log('\nGarden: a plant needs hours and days');
   const g5 = garden(fiveDays, 5);
   check('5h over 5 days: a small plant joins the plot on the fifth day',
     plot(g5).plants.map(p => [p.size, p.plantedOn, p.grownFrom, p.hours, p.days]), [['small', d(4), d(0), 5, 5]]);
+  check('…the next small needs 10h over 8 days: only the first is quick',
+    [plot(g5).nursery.small.needHours, plot(g5).nursery.small.needDays], [10, 8]);
   check('…out of today\'s focus, the shrub and tree still show what they hold',
     [plot(g5).inFocus, plot(g5).nursery.small.hours, plot(g5).nursery.shrub.hours, plot(g5).nursery.shrub.needHours], [false, 0, 5, 20]);
   check('an area never fed and not in focus has no nursery', plot(g5, 'fitness').nursery, null);
@@ -137,25 +139,25 @@ console.log('\nGarden: a small, a shrub and a tree grow at once');
   const daily = run(0, 60, i => day(i, { hours: { career: 1 }, focus: ['career'] }));
   const at15 = garden(daily, 15);
   const nur = g => ['small', 'shrub', 'tree'].map(z => [plot(g).nursery[z].hours, plot(g).nursery[z].days, plot(g).nursery[z].startedOn]);
-  check('15 days of 1h: three smalls (days 5, 10, 15)',
-    plot(at15).plants.map(p => [p.id, p.size, p.plantedOn]), [['career#small1', 'small', d(4)], ['career#small2', 'small', d(9)], ['career#small3', 'small', d(14)]]);
+  check('15 days of 1h: the first small on day 5, the second ten days later',
+    plot(at15).plants.map(p => [p.id, p.size, p.plantedOn]), [['career#small1', 'small', d(4)], ['career#small2', 'small', d(14)]]);
   check('…from the same hours, the shrub and the tree hold all 15',
     nur(at15), [[0, 0, null], [15, 15, d(0)], [15, 15, d(0)]]);
   const at21 = garden(daily, 21);
-  check('the first shrub: 20h over 12 days spanning 21, so on the 21st day, beside four smalls',
+  check('the first shrub: 20h over 12 days spanning 21, so on the 21st day, beside the smalls',
     plot(at21).plants.map(p => [p.size, p.plantedOn, p.hours, p.spanDays]).filter(p => p[0] === 'shrub'), [['shrub', d(20), 21, 21]]);
   const at23 = garden(daily, 23);
-  check('each restarts after maturing, on its own: small from day 21, shrub from day 22, tree still from day 1',
-    nur(at23), [[3, 3, d(20)], [2, 2, d(21)], [23, 23, d(0)]]);
-  check('…the small that matured on day 20 took the day\'s hours with it: no carry-over',
-    [plot(garden(daily, 20)).plants.at(-1).plantedOn, plot(garden(daily, 20)).nursery.small.hours], [d(19), 0]);
+  check('each restarts after maturing, on its own: small from day 16, shrub from day 22, tree still from day 1',
+    nur(at23), [[8, 8, d(15)], [2, 2, d(21)], [23, 23, d(0)]]);
+  check('…the small that matured on day 15 took the day\'s hours with it: no carry-over',
+    [plot(garden(daily, 15)).plants.at(-1).plantedOn, plot(garden(daily, 15)).nursery.small.hours], [d(14), 0]);
   const at59 = garden(daily, 59), at60 = garden(daily, 60);
   check('the first tree needs only 60h over 2 months: not on day 59',
     plot(at59).plants.filter(p => p.size === 'tree').length, 0);
   check('…on day 60, as career#tree1',
     plot(at60).plants.filter(p => p.size === 'tree').map(p => [p.id, p.plantedOn, p.hours, p.days, p.spanDays]), [['career#tree1', d(59), 60, 60, 60]]);
-  check('…by then 12 smalls and 2 shrubs have grown beside it',
-    ['small', 'shrub'].map(z => plot(at60).plants.filter(p => p.size === z).length), [12, 2]);
+  check('…by then 6 smalls and 2 shrubs have grown beside it',
+    ['small', 'shrub'].map(z => plot(at60).plants.filter(p => p.size === z).length), [6, 2]);
   const binge = [...run(0, 3, i => day(i, { hours: { career: 1 }, focus: ['career'] })), ...run(3, 12, i => day(i, { hours: { career: 6 }, focus: ['career'] }))];
   check('a binge (75h over 15 days) grows smalls but can\'t make a shrub or tree before their span',
     [...new Set(plot(garden(binge, 15)).plants.map(p => p.size))], ['small']);
@@ -221,25 +223,26 @@ console.log('\nGarden: wilting, withering, reviving, and loss');
   const shortS = i => [ses(i, '13:00', 20, 70, 'career'), ses(i, '14:00', 20, 70, 'career'), ses(i, '15:00', 20, 70, 'career')];
   const mixedPlot = [
     ...focusDays(0, 5, shortS),
-    ...run(5, 5, i => day(i, { hours: { career: 1 }, focus: ['career'] })),
-    ...focusDays(10, 5, shortS),
+    ...run(5, 10, i => day(i, { hours: { career: 1 }, focus: ['career'] })),
+    ...focusDays(15, 10, shortS),
   ];
-  check('the plot: Prismfern, Evenleaf, Prismfern', plot(garden(mixedPlot, 15)).plants.map(p => p.species), ['prismfern', 'evenleaf', 'prismfern']);
-  const after = garden(mixedPlot, 50);
-  check('30 days untended: both Prismferns are lost together; the Evenleaf only wilts',
+  check('the plot: Prismfern, Evenleaf (and its shrub), Prismfern', plot(garden(mixedPlot, 25)).plants.map(p => [p.species, p.size]),
+    [['prismfern', 'small'], ['evenleaf', 'small'], ['evenleaf', 'shrub'], ['prismfern', 'small']]);
+  const after = garden(mixedPlot, 60);
+  check('30 days untended: both Prismferns are lost together; the Evenleaves only wilt',
     [brief(plot(after)), after.collection.filter(c => c.species === 'prismfern').map(c => [c.count, c.lost, c.plants.map(p => p.lostOn)])],
-    [[['evenleaf', 'small', 'wilting']], [[2, 2, [d(44), d(44)]]]]);
-  const retended = garden([...mixedPlot, day(50, { hours: { career: 1 } })], 51);
-  check('a later tend revives the Evenleaf and doesn\'t bring the Prismferns back',
+    [[['evenleaf', 'small', 'wilting'], ['evenleaf', 'shrub', 'wilting']], [[2, 2, [d(54), d(54)]]]]);
+  const retended = garden([...mixedPlot, day(60, { hours: { career: 1 } })], 61);
+  check('a later tend revives the Evenleaves and doesn\'t bring the Prismferns back',
     [brief(plot(retended)), retended.collection.map(c => [c.species, c.alive, c.lost])],
-    [[['evenleaf', 'small', 'healthy']], [['prismfern', 0, 2], ['evenleaf', 1, 0]]]);
-  const replant = garden([...mixedPlot, ...run(60, 21, i => day(i, { hours: { career: 1 }, focus: ['career'] }))], 81);
+    [[['evenleaf', 'small', 'healthy'], ['evenleaf', 'shrub', 'healthy']], [['prismfern', 0, 2], ['evenleaf', 1, 0], ['evenleaf', 1, 0]]]);
+  const replant = garden([...mixedPlot, ...run(70, 21, i => day(i, { hours: { career: 1 }, focus: ['career'] }))], 91);
   check('focusing on the area again grows the plot on (ids count on past the lost ones); the plants fed across the return are comebacks, the later ones aren\'t',
     plot(replant).plants.map(p => [p.species, p.size, p.id]),
-    [['evenleaf', 'small', 'career#small2'], ['mendvine', 'small', 'career#small4'], ['mendvine', 'shrub', 'career#shrub1'],
-      ['evenleaf', 'small', 'career#small5'], ['evenleaf', 'small', 'career#small6'], ['evenleaf', 'small', 'career#small7']]);
-  check('…the shrub nursery plant held its 15h through the 45 days away (unfed plants don\'t wilt)',
-    plot(garden(mixedPlot, 59)).nursery.shrub.hours, 15);
+    [['evenleaf', 'small', 'career#small2'], ['evenleaf', 'shrub', 'career#shrub1'], ['mendvine', 'small', 'career#small4'],
+      ['mendvine', 'shrub', 'career#shrub2'], ['evenleaf', 'small', 'career#small5']]);
+  check('…the shrub nursery plant held its 4h through the 45 days away (unfed plants don\'t wilt)',
+    plot(garden(mixedPlot, 69)).nursery.shrub.hours, 4);
   const breakOf10 = [...run(0, 10, i => day(i, { hours: { career: 1 }, focus: ['career'] })), ...run(20, 21, i => day(i, { hours: { career: 1 }, focus: ['career'] }))];
   check('a comeback gap is per size: after 10 days away the small fed across it is a Mendvine, the shrub (needs 14) isn\'t',
     plot(garden(breakOf10, 41)).plants.filter(p => p.grownFrom <= d(20) && p.grownTo >= d(20)).map(p => [p.species, p.size]),
@@ -310,14 +313,14 @@ console.log('\nGarden: converting plants');
     garden(fern, 8, { actions: [act(6, 'convert', { plantId: id }), act(7, 'convert', { plantId: id })] }).skipped.map(x => x.reason), ['converted']);
   check('a converted plant is never lost later', garden(fern, 60, { actions: [act(6, 'convert', { plantId: id })] }).collection[0].lost, 0);
 
-  const mixedPlot = [...focusDays(0, 5, shortS), ...run(5, 5, i => day(i, { hours: { career: 1 }, focus: ['career'] })), ...focusDays(10, 5, shortS)];
-  const cleared = garden(mixedPlot, 16, { actions: [act(15, 'clear', { areaId: 'career' })] });
-  check('clearing a plot converts every living plant in it: two Prismferns (8 each) and an Evenleaf (5)',
-    [plot(cleared).plants.length, cleared.points.earned, cleared.collection.reduce((a, c) => a + c.converted, 0)], [0, 21, 3]);
+  const mixedPlot = [...focusDays(0, 5, shortS), ...run(5, 8, i => day(i, { hours: { career: 1.25 }, focus: ['career'] })), ...focusDays(13, 10, i => shortS(i))];
+  const cleared = garden(mixedPlot, 24, { actions: [act(23, 'clear', { areaId: 'career' })] });
+  check('clearing a plot converts every living plant in it: two Prismferns (8 each), an Evenleaf (5) and its shrub (20)',
+    [plot(cleared).plants.length, cleared.points.earned, cleared.collection.reduce((a, c) => a + c.converted, 0)], [0, 41, 4]);
   check('…clearing an empty plot is skipped',
-    garden(mixedPlot, 17, { actions: [act(15, 'clear', { areaId: 'career' }), act(16, 'clear', { areaId: 'career' })] }).skipped.map(x => x.reason), ['empty']);
-  const partLost = [...focusDays(0, 5, shortS), ...run(5, 5, i => day(i, { hours: { career: 1 }, focus: ['career'] }))];
-  const afterLoss = garden(partLost, 41, { actions: [act(40, 'clear', { areaId: 'career' })] });
+    garden(mixedPlot, 25, { actions: [act(23, 'clear', { areaId: 'career' }), act(24, 'clear', { areaId: 'career' })] }).skipped.map(x => x.reason), ['empty']);
+  const partLost = [...focusDays(0, 5, shortS), ...run(5, 8, i => day(i, { hours: { career: 1.25 }, focus: ['career'] }))];
+  const afterLoss = garden(partLost, 44, { actions: [act(43, 'clear', { areaId: 'career' })] });
   check('…after the Prismfern was lost, clearing converts only the living Evenleaf (wilting: 5 × 0.75 → 4)',
     [afterLoss.points.earned, afterLoss.collection.map(c => [c.species, c.lost, c.converted])], [4, [['prismfern', 1, 0], ['evenleaf', 0, 1]]]);
 }
@@ -406,8 +409,8 @@ console.log('\nGarden: plants have a place in the round plot');
   const daily = run(0, 90, i => day(i, { hours: { career: 1 }, focus: ['career'] }));
   const g = garden(daily, 90, { categories: cats });
   const placed = plot(g).plants;
-  check('a heritage tree, 18 smalls, 4 shrubs, a tree: every one has a spot',
-    [['small', 'shrub', 'tree'].map(z => placed.filter(p => p.size === z).length), placed.every(p => p.pos)], [[18, 4, 2], true]);
+  check('a heritage tree, 9 smalls, 4 shrubs, a tree: every one has a spot',
+    [['small', 'shrub', 'tree'].map(z => placed.filter(p => p.size === z).length), placed.every(p => p.pos)], [[9, 4, 2], true]);
   check('the first plant takes the front-centre spot', placed[0].pos, GRID.anchor);
   check('default layout: no two footprints overlap, all inside the disc', [overlapFree(placed), insideAll(placed)], [true, true]);
   check('layoutPlot gives back to front (y ascending), for a front view',

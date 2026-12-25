@@ -129,7 +129,9 @@ async function build() {
   });
   // The creatures keep clear of the clock: their stage starts beside it.
   const edge = phone ? 0 : CLOCK_ROOM;
-  const stands = JSON.stringify([W, x0, phone, stacked, dark, areas]);
+  // Not how tall the sprouts are: no creature sits on one, and an hour logged
+  // shouldn't scare off a bird.
+  const stands = JSON.stringify([W, x0, phone, stacked, dark, areas], (k, v) => (k === 'grow' ? undefined : v));
   if (stands !== stood) {
     stood = stands;
     front.style.left = `${edge}px`;

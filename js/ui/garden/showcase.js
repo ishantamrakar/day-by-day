@@ -10,7 +10,8 @@
 const SIZE = { small: 0, shrub: 1, tree: 2 };
 
 // plot: one of computeGarden's plots (or undefined for an area without one).
-// → [{ key (a sprite in art/flora), species, z (0 small … 2 tree), sprout }]
+// → [{ key (a sprite in art/flora), species, z (0 small … 2 tree), sprout,
+//      grow (a sprout's, 0–1: grownBy) }]
 export function showcase(plot, max) {
   if (max <= 0) return [];
   const sprout = growing(plot);
@@ -38,11 +39,21 @@ function varied(plants) {
     .map(x => x.p);
 }
 
+// How far a nursery plant or a replanted seedling is, 0 to 1. Hours and days
+// count half each, so a second session in a day still shows.
+export const grownBy = n => Math.round(50 * (Math.min(1, n.hours / n.needHours) + Math.min(1, n.days / n.needDays))) / 100;
+
+// How much larger than a new one a sprout is drawn: it ends about as tall as
+// the small plant it turns into, so every session shows (maintainer,
+// 2026-12-25) and the change of shape is no jump.
+export const sproutScale = item => 1 + .5 * (item.grow || 0);
+
 // A seed until the first hours reach it, then a seedling: so the first time
 // logged to an area shows at once.
 function growing(plot) {
   if (!plot) return null;
   const fed = plot.seedlings.some(s => s.days > 0) || (plot.nursery && plot.nursery.small.days > 0);
   if (!fed && !plot.seedlings.length && !plot.nursery) return null;
-  return { key: fed ? 'seedling' : 'seed', species: null, z: 0, sprout: true };
+  const grow = Math.max(0, ...plot.seedlings.map(grownBy), plot.nursery ? grownBy(plot.nursery.small) : 0);
+  return { key: fed ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow };
 }

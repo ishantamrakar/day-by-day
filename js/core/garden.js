@@ -31,19 +31,25 @@ import { dayRecord, recordedDays } from './history.js';
 // them in place (maintainer, 2026-12-16).
 export const GARDEN_RULES = Object.freeze({
   // 2: sizes grow in parallel, points, choices, layout (2026-12-16).
-  version: 2,
+  // 3: only an area's first small is quick; the later ones take longer
+  //    (2026-12-25, before any garden was released).
+  version: 3,
 
   // What a nursery plant needs to mature: hours AND distinct days it was fed
   // AND (shrub, tree) a span from its first to its last feeding day, both
   // counted. All three, so a binge can't grow a tree in a weekend
-  // (maintainer, 2026-12-16). A replanted seedling reaches small on the
-  // small tier, fed by any tending.
+  // (maintainer, 2026-12-16).
+  // firstSmall: the first small an area ever grows, so the first win comes in
+  // the first week; after it, smalls would fill a plot (an hour a day grew one
+  // every five days: maintainer, 2026-12-25). A replanted seedling reaches
+  // small on that quick tier too, fed by any tending: it was paid for.
   // comebackGapDays: a feeding day after at least this many days with nothing
   // logged to the area makes that plant a comeback (Mendvine). Longer for the
   // bigger sizes: a tree grows for months, and a week away in that time is
   // ordinary, not a comeback (2026-12-16; otherwise most trees were Mendvine).
   tiers: Object.freeze({
-    small: Object.freeze({ hours: 5, days: 5, spanDays: 0, comebackGapDays: 7 }),
+    firstSmall: Object.freeze({ hours: 5, days: 5, spanDays: 0, comebackGapDays: 7 }),
+    small: Object.freeze({ hours: 10, days: 8, spanDays: 0, comebackGapDays: 7 }),
     shrub: Object.freeze({ hours: 20, days: 12, spanDays: 21, comebackGapDays: 14 }),
     tree: Object.freeze({ hours: 60, days: 25, spanDays: 60, comebackGapDays: 21 }),
   }),
@@ -138,6 +144,10 @@ export const SPECIES = Object.freeze([
 
 const SPECIES_BY_ID = Object.fromEntries(SPECIES.map(s => [s.id, s]));
 export const speciesInfo = id => SPECIES_BY_ID[id] || null;
+
+// What the plant of `size` now growing in a plot needs; counts: how many of
+// each size its nursery has finished.
+const tierFor = (size, counts) => GARDEN_RULES.tiers[size === 'small' && !counts.small ? 'firstSmall' : size];
 
 // --- Days as numbers ------------------------------------------------------
 // Whole days since the epoch, from YYYY-MM-DD read as UTC: day arithmetic
@@ -591,12 +601,12 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
     return pts;
   };
 
-  // Feeds a seedling (any tending) and grows it to small when the small tier
-  // is met.
+  // Feeds a seedling (any tending) and grows it to small when its tier is
+  // met.
   const feedSeedling = (st, s, n, h) => {
     s.feedDays.push(n);
     s.hours100 += h;
-    const tier = GARDEN_RULES.tiers.small;
+    const tier = GARDEN_RULES.tiers.firstSmall;
     const span = n - s.feedDays[0] + 1;
     if (s.hours100 >= tier.hours * 100 && s.feedDays.length >= tier.days && span >= tier.spanDays) {
       st.seedlings = st.seedlings.filter(x => x !== s);
@@ -676,7 +686,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
         if (Array.isArray(ids) && ids.includes(id)) {
           const daySessions = d.sessions[id] || [];
           for (const size of SIZES) {
-            const tier = GARDEN_RULES.tiers[size];
+            const tier = tierFor(size, st.counts);
             const nur = st.nursery[size];
             if (gap >= tier.comebackGapDays) nur.comeback = true;
             nur.feedDays.push(n);
@@ -746,7 +756,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
         spanDays: p.spanDays, facts: p.facts, pos: p.pos ? { ...p.pos } : null,
       };
     });
-    const small = GARDEN_RULES.tiers.small;
+    const small = GARDEN_RULES.tiers.firstSmall;
     const seedlings = st.seedlings.map(s => ({
       id: s.id, areaId: id, species: s.species, seedling: true, size: 'small', plantedOn: s.plantedOn,
       pos: s.pos ? { ...s.pos } : null,
@@ -758,7 +768,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
     const inFocus = Array.isArray(focusIds) && focusIds.includes(id);
     const growing = SIZES.some(size => st.nursery[size].feedDays.length > 0);
     const nurseryOut = size => {
-      const nur = st.nursery[size], tier = GARDEN_RULES.tiers[size], fed = nur.feedDays.length > 0;
+      const nur = st.nursery[size], tier = tierFor(size, st.counts), fed = nur.feedDays.length > 0;
       return {
         hours: nur.hours100 / 100, needHours: tier.hours,
         days: nur.feedDays.length, needDays: tier.days,

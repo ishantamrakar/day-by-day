@@ -5,6 +5,7 @@
 
 import { SIZES, speciesInfo, freeSpot, layoutPlot } from '../../core/garden.js';
 import { formatHours } from '../../core/format.js';
+import { grownBy } from './showcase.js';
 
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const fed = plot => plot.nursery && SIZES.some(s => plot.nursery[s].days > 0);
@@ -33,11 +34,11 @@ export function plotLine(plot) {
 export function plotItems(plot) {
   const placed = layoutPlot(plot);
   const items = placed.map(p => (p.seedling
-    ? { key: p.days > 0 ? 'seedling' : 'seed', species: null, z: 0, sprout: true, ...off(p) }
+    ? { key: p.days > 0 ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(p), ...off(p) }
     : { id: p.id, key: `${p.species}-${Z[p.size]}${p.status === 'healthy' ? '' : `-${p.status}`}`, species: p.species, z: Z[p.size], sprout: false, ...off(p) }));
   // The spot the next plant would take, so it grows up where it stood.
   const spot = plot.nursery && freeSpot('small', placed);
-  if (spot) items.push({ key: fed(plot) ? 'seedling' : 'seed', species: null, z: 0, sprout: true, x: spot.x, y: spot.y });
+  if (spot) items.push({ key: fed(plot) ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(plot.nursery.small), x: spot.x, y: spot.y });
   return items.sort((a, b) => a.y - b.y);
 }
 
@@ -61,4 +62,24 @@ export function growingRows(plot) {
       amount: settling ? 'Nearly grown' : `${formatHours(Math.min(n.hours, n.needHours), '0h')} of ${n.needHours}h, ${Math.min(n.days, n.needDays)} of ${n.needDays} days`,
     };
   });
+}
+
+const nameOf = p => `${p.size === 'small' ? 'small ' : ''}${speciesInfo(p.species).name}${p.size === 'small' ? '' : ` ${p.size}`}`;
+
+// What a session did for its area's garden, in one line for the wrap-up, or
+// '' when it did nothing. before, after: the area's plot without and with it.
+// The rarest news wins: something finished, then something revived, then the
+// seedling that every session grows.
+export function growthLine(before, after, areaName) {
+  if (!after) return '';
+  const had = new Set(before ? before.plants.map(p => p.id) : []);
+  const done = after.plants.filter(p => !had.has(p.id)).sort((a, b) => Z[b.size] - Z[a.size])[0];
+  if (done) return `Your ${nameOf(done)} is fully grown.`;
+  const poorly = plot => plot.plants.some(p => p.status !== 'healthy');
+  if (before && poorly(before) && !poorly(after)) return `Your ${areaName} plants are well again.`;
+  const now = after.nursery && after.nursery.small, was = before && before.nursery ? before.nursery.small : { hours: 0, days: 0 };
+  if (!now || now.hours <= was.hours) return '';
+  if (!was.days) return 'Your seed is a seedling now.';
+  // One day says little about how you work: the lean waits for a second.
+  return `Your seedling grew.${now.days > 1 && now.leaning ? ` It's leaning towards ${speciesInfo(now.leaning).name}.` : ''}`;
 }

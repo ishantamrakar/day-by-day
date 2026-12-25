@@ -14,6 +14,7 @@ import { shadowFall } from './scene.js';
 import { drawBent } from './bend.js';
 import { stream as randomStream } from './rng.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
+import { sproutScale } from './showcase.js';
 
 const WHITE = [255, 255, 255];
 const TAU = Math.PI * 2;
@@ -45,7 +46,8 @@ export function headroom(items, R) {
 }
 
 // R: half the base's width, px. head: room above the base (headroom()).
-// items: [{ key, x, y, z (0 small … 2 tree), species, sprout }], back to front.
+// items: [{ key, x, y, z (0 small … 2 tree), species, sprout, grow }],
+// back to front.
 // sky: skyLight(). wind(x, t): wind.js; offset: where this canvas starts in it.
 // → { frame(t) }, t in seconds. The sprites must be loaded (tint.js).
 export function createPlot({ canvas, R, head, color, items, dark, sky, wind, offset = 0 }) {
@@ -73,7 +75,7 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   function makePlant(item) {
     const key = artFor(item), art = sprite(key);
     if (!art) return null;
-    const k = art.scale * R / REFERENCE * (1 + .06 * item.y); // nearer is a little larger
+    const k = art.scale * R / REFERENCE * (1 + .06 * item.y) * sproutScale(item); // nearer is a little larger
     const w = art.w * k, h = art.h * k;
     const flip = fromRight && !item.sprout; // the bake is lit from the left
     const draw = img => {

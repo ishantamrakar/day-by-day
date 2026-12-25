@@ -29,9 +29,22 @@ export function gardenStartedOn() {
 }
 
 // The garden as of the open day, or null before boot has wired it.
-export function currentGarden() {
+export const currentGarden = () => (ctx ? gardenOf(ctx.getState()) : null);
+
+// The same with a session that isn't saved yet: what it would do. hours: what
+// each of today's goals would gain, by its place in the list. Nothing is
+// changed or stored.
+export function gardenWithSession(session, hours) {
   if (!ctx) return null;
   const today = ctx.getState();
+  return gardenOf({
+    ...today,
+    goals: today.goals.map((g, i) => (hours[i] ? { ...g, hours: Math.min(24, (g.hours || 0) + hours[i]) } : g)),
+    focusSessions: [...(today.focusSessions || []), session],
+  });
+}
+
+function gardenOf(today) {
   const startDate = gardenStartedOn();
   const history = ctx.loadHistory();
   return computeGarden({

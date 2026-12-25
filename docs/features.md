@@ -91,6 +91,13 @@
   - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
     Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
     stand still under reduced motion.
+- **What an hour grows** (rules: `GARDEN_RULES`, `js/core/garden.js`): each area in today's focus grows a small, a shrub and a
+  tree at once, and every hour feeds all three. They are separate plants, not ages: every species comes in all three
+  sizes, and how the hours were worked picks the species. An area's first small is quick (5h over 5 days), the later
+  ones take 10h over 8 days, so a plot doesn't fill with sprigs (2026-12-25). No fixed order of sizes: tried and dropped.
+  - **Effort shows at once:** the seedling is drawn a little taller after every session (`sproutScale`, showcase.js), and
+    the focus wrap-up has one line on what the session grew ("Your seedling grew. It's leaning towards Dawnpane."),
+    following the focus slider. It says nothing when nothing grew.
 - **The garden in a focus session** (2026-12-24; `js/ui/garden/focus-garden.js`): only the area being worked on, small, along
   the foot of the screen (about 15% of a computer's), with what's growing now in the middle in its own light, called "a
   seedling" until it has a species. It sways; no sun, no creatures: company, not something to watch. In a short window it

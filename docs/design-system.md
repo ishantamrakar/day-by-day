@@ -220,16 +220,16 @@ stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § dens
 
 ## Dock (2026-12-10)
 
-The way around the app: Today, History, and + to add anything (`js/ui/views.js`, `js/ui/add-sheet.js`; features.md §
+The way around the app: Today, History, Garden, and + to add anything (`js/ui/views.js`, `js/ui/add-sheet.js`; features.md §
 Today, History and the dock).
 
-**Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History (36px
+**Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History, Garden (36px
 `.dock-btn`, icon only, tooltip like the area icons), **+** (the same size, the one filled button on the rail: the
 liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area icons, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
 **Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
-Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
+Garden · Areas**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
 to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a softly rounded square in the middle
 (`--dock-add-size` 60px, `--dock-add-radius` 22px) standing about 12px above the bar, no visible label
 (`aria-label="Add"`). History: a 58px circle rising half out of the bar (too round, too much), then a 52px square
@@ -340,7 +340,7 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   href="icons.svg#sun-bold"/></svg>`.
 - **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
   the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
-- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, + `plus-bold`, Areas `plant-bold`, Settings
+- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, Garden `flower-lotus-bold`, + `plus-bold`, Areas `plant-bold`, Settings
   `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
   the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart

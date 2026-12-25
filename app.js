@@ -77,6 +77,7 @@ import * as WeekCard from './js/ui/week-card.js';
 import * as TodaySpell from './js/ui/today-spell.js';
 import * as GardenData from './js/ui/garden/garden-data.js';
 import { initTodayGarden, refreshGarden } from './js/ui/garden/today-garden.js';
+import { initGardenPage, refreshGardenPage, showGardenPage } from './js/ui/garden/garden-page.js';
 
 // Settings → Appearance: the theme. Before the tab lock, so a second tab
 // (which boots nothing else) still follows the device's light and dark; and
@@ -912,7 +913,7 @@ if (tab.active) (function () {
   // FocusMode and DoneToday configure() calls above pass renderSummary by
   // value, and a const here would still be in its temporal dead zone then.
   // The week card follows every change the summary does (hours, done).
-  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); refreshGarden(); }
+  function renderSummary() { Summary.renderSummary(); WeekCard.renderWeekCard(); TodaySpell.renderTodaySpell(); refreshGarden(); refreshGardenPage(); }
 
   function updateAddButtonVisibility() {
     const activeGoalCount = getActiveGoals().length;
@@ -1007,8 +1008,12 @@ if (tab.active) (function () {
     getCategoryById,
     openWeek: () => { showHistoryTab('week'); Views.showView('history'); },
   });
+  initGardenPage({ getCategories: () => categories, getFocusIds: () => state.focusCategoryIds || [] });
   Views.initViews({
-    onShow: view => { if (view === 'history') mountHistoryPage(document.getElementById('history-view')); },
+    onShow: view => {
+      if (view === 'history') mountHistoryPage(document.getElementById('history-view'));
+      if (view === 'garden') showGardenPage();
+    },
   });
 
   // =========================================================

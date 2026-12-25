@@ -553,9 +553,8 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 /* A good spell takes the date's line while it lasts. */
 #header:has(.spell-status.active) #date { display: none; }
 
-/* History names its own day, so it needs neither the clock nor the garden. */
-html[data-view="history"] #header,
-html[data-view="history"] .garden-scene { display: none; }
+/* History names its own day and the Garden is one: neither needs these. */
+html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene) { display: none; }
 
 /* === The garden across the top of Today (js/ui/garden/today-garden.js) ===
    Behind the page, out of its flow: nothing on Today depends on it. */
@@ -8000,11 +7999,87 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* ============================================================
-   VIEWS — Today and History (js/ui/views.js)
+   VIEWS — Today, History and Garden (js/ui/views.js)
    ============================================================
    <html data-view> says which; nothing is rebuilt on a switch. */
-html[data-view="history"] .today-only { display: none !important; }
+html:is([data-view="history"], [data-view="garden"]) .today-only { display: none !important; }
+html:not([data-view="garden"]) #garden-view { display: none; }
 html:not([data-view="history"]) #history-view { display: none; }
+
+/* ── Garden page (js/ui/garden/garden-page.js) ──
+   Headings are History's. Each plot is a button: its picture (a canvas,
+   sized by the script to its column), the area's name, one line. */
+.garden-view { margin: 0 0 40px; container-type: inline-size; }
+.garden-title:focus { outline: none; } /* focused by script, to be read out */
+
+.garden-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px 12px;
+}
+/* By the page's own width, so the areas panel opening counts too. */
+@container (min-width: 560px) { .garden-plots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 820px) { .garden-plots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 1500px) { .garden-plots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1900px) { .garden-plots { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.garden-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 0 8px;
+  border: none;
+  border-radius: 24px;
+  background: none;
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+}
+.garden-plot:focus-visible, .garden-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.garden-bed { display: block; }
+.garden-bed canvas { display: block; }
+.garden-plot .garden-bed { transition: transform 0.35s ease; }
+@media (hover: hover) { .garden-plot:hover .garden-bed { transform: translateY(-4px); } }
+.garden-plot-name { margin-top: 2px; font-size: var(--fs-title); font-weight: 700; color: var(--text); }
+.garden-plot-line { margin-top: 2px; font-size: var(--fs-small); color: var(--text-muted); }
+
+.garden-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px 0 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.garden-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: center;
+}
+.garden-stage { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.garden-stage .history-head { margin-bottom: 4px; }
+.garden-side-title { margin-bottom: 16px; font-size: var(--fs-title); font-weight: 700; color: var(--text); }
+.garden-grow { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 22px; }
+.garden-grow-pic { display: flex; justify-content: center; align-items: flex-end; height: 44px; }
+.garden-grow-top { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-small); color: var(--text-muted); }
+.garden-grow-top strong { color: var(--text); }
+.garden-grow-bar { display: block; height: 5px; margin: 6px 0 5px; border-radius: 5px; overflow: hidden; background: rgba(var(--grey-rgb), 0.2); }
+.garden-grow-bar span { display: block; height: 100%; border-radius: 5px; background: var(--area-color); }
+.garden-grow-note, .garden-side-note { font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted); }
+
+@media (max-width: 1100px) {
+  .garden-open { display: block; }
+  .garden-side { max-width: 460px; margin: 12px auto 0; }
+}
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */

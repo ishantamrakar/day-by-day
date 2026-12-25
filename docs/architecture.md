@@ -32,6 +32,7 @@ that section header and is headed for the named file.
 | Freezing the page behind a modal | ✅ `js/ui/scroll-lock.js`, called from the modal observer in `app.js` |
 | Keeping an overlay above the on-screen keyboard | ✅ `js/ui/keyboard-fit.js` (`fitToVisibleViewport`), used by focus mode |
 | Focus mode's running session on phones (the row, the sheets, swipe, idle, keyboard) | ✅ `js/ui/focus-phone.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
+| The Garden page: the plots, one plot opened, when it draws | ✅ `js/ui/garden/garden-page.js`; its words `plot-words.js` (no DOM), painting a plot `plot.js` (canvas), bending a plant `bend.js` (shared with `scene.js`) |
 | The garden at the foot of a focus session | ✅ `js/ui/garden/focus-garden.js` (its own layout, painted by `scene.js`) |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
@@ -71,7 +72,7 @@ that section header and is headed for the named file.
 | Day transition (morning review) modal | ✅ `js/ui/day-transition.js` |
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
-| Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
+| Today / History / Garden: which view shows, the `#history` and `#garden` hashes, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
 | The History page: title, Day / Week / Month tabs | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`: built on first visit, redraws the open tab on each). Each tab's content is its own module in `js/ui/history/`, plugged in through `TABS[].render` |
 | History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`) |
 | History → Week: hours per day by area, last week compared | ✅ `js/core/history.js` (`weekStart`, `addDays`, `weekRecord`, `compareWeeks`); drawn by `js/ui/history/week.js` (`renderWeek`, `configureWeek`). A day's column opens the Day tab through `goToDay`, which history-page.js passes to every tab's render |

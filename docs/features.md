@@ -81,6 +81,16 @@
       broken); after that by chance, a few minutes apart. A rare visit cut short by a resize doesn't count.
     - Walkers keep to the near grass, in front of every plant, and nobody crosses behind the clock.
   - Decoration only: `aria-hidden`, takes no clicks. History shows neither it nor the clock.
+- **The Garden page** (`#garden`, 2026-12-25; `js/ui/garden/garden-page.js`): every life area's plot, a round glass base
+  seen from the front, today's focus first, then the areas in their own order (an archived one while it has plants).
+  Under each, its name and one line: how many plants, or, if neglected, how it comes back ("Thirsty. Any time brings it
+  back"), never how long it was left. It's for looking at: nothing on it asks for anything.
+  - **A plot opens large** (`#garden/<area id>`, so Back and links work) beside **Growing now**: the small, the shrub and
+    the tree growing at once, each with its hours and days, and the species it is leaning towards. One that has its hours
+    but not its time yet says "Nearly grown". A plot out of today's focus says its plants wait.
+  - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
+    Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
+    stand still under reduced motion.
 - **The garden in a focus session** (2026-12-24; `js/ui/garden/focus-garden.js`): only the area being worked on, small, along
   the foot of the screen (about 15% of a computer's), with what's growing now in the middle in its own light, called "a
   seedling" until it has a species. It sways; no sun, no creatures: company, not something to watch. In a short window it
@@ -199,12 +209,13 @@ The app has two views in `#main-content`, and a dock to move between them and to
   marked, days ahead faint) and **See the week**, which opens History → Week. Redrawn with the
   summary card (`renderSummary` in app.js), so it follows every hours change. A card added since a saved card layout
   now goes to the end of its own column (`restoreCardLayout`); before, it jumped to the top.
-- **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, and a filled **+**, then a
+- **The dock.** Desktop: the top of the left rail, above the life areas: Today, History, Garden, and a filled **+**, then a
   hairline, then the rail as before (the sidebar toggle, area icons, Settings at the bottom). Phones (≤800px): a bar
-  along the bottom, **Today · History · + · Areas · Settings**, replacing the round drawer button; Areas opens the
+  along the bottom, **Today · History · + · Garden · Areas**, replacing the round drawer button; Areas opens the
   drawer (`#dock-areas-btn`, same `setSidebarOpen` path; swiping still works). On phones **+ is the way to add**
   (maintainer, 2026-12-12): a softly rounded 60px square in the middle of the bar, standing just above it (2026-12-15), and the cards have no add rows there (the space
-  goes back to the cards). Settings joined the bar so + sits centred; the drawer header's gear stays. The top of the
+  goes back to the cards). Five items, so + sits centred; Garden took
+  Settings' place (2026-12-25), and on phones Settings is the gear at the top of the Areas drawer. The top of the
   page is the garden's (below). The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
 - **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),

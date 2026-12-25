@@ -13,6 +13,7 @@ import { hexRgb, mix, css, hex, toLch, fromLch } from './color.js';
 import { smooth } from './clearing.js';
 import { stream as randomStream } from './rng.js';
 import { createClouds, drawClouds } from './clouds.js';
+import { drawBent } from './bend.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
 import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.js';
 
@@ -347,23 +348,15 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.shadowBlur = 0;
   }
 
-  // A plant bends as a stem does: drawn in thin slices, each pushed further
-  // than the one below it.
   function drawPlant(p, t) {
     const lean = p.h * .13 * wind(p.x, t) * p.bend * (1 - p.haze * .4);
-    const tall = p.picture.height, step = Math.max(2, Math.round(tall / 70));
-    const slices = img => {
-      for (let y = 0; y < tall; y += step) {
-        const h = Math.min(step, tall - y), dx = lean * (1 - y / tall) ** 1.8;
-        g.drawImage(img, 0, y, img.width, h, Math.round((p.x - p.bx + dx) * dpr), Math.round((p.y - p.by) * dpr) + y, img.width, h);
-      }
-    };
-    slices(p.picture);
+    const draw = img => drawBent(g, img, (p.x - p.bx) * dpr, (p.y - p.by) * dpr, lean * dpr);
+    draw(p.picture);
     // Plainly over the plant, never additive: warm light added to blue glass goes white.
     const lit = p.glow ? sky.dusk * (dark ? .92 : .75) : 0;
     if (lit > .02) {
       g.globalAlpha = lit * (.94 + .06 * Math.sin(t * .9 + p.x));
-      slices(p.glow);
+      draw(p.glow);
       g.globalAlpha = 1;
     }
   }
@@ -444,7 +437,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
 
   // Where a creature can sit: each plant's highest points, clear of the haze.
   // flex: how far that point moves in the wind, per px of its height, so
-  // whoever sits there moves exactly as drawPlant() bends the stem.
+  // whoever sits there moves exactly as drawBent() bends the stem.
   const perches = plants.flatMap((p, i) => p.perches.map((q, j) => ({
     key: `${i}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
     flex: .13 * p.bend * (1 - p.haze * .4) * (q.h / p.h) ** .8,

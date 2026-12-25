@@ -221,7 +221,7 @@ await runSuite('Settings: pages', 8343, async ({ page, check }) => {
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => [...document.querySelectorAll('#dock-settings-btn, #sidebar-settings-btn')].find((b) => b.offsetParent).click());
+  await page.evaluate(() => [...document.querySelectorAll('#settings-btn, #sidebar-settings-btn')].find((b) => b.offsetParent).click());
   await page.waitForSelector('.settings-modal');
   check('a phone: opens on the list of pages', { ...(await state()), current: null },
     { open: true, list: true, shown: [], current: null, overflow: false });

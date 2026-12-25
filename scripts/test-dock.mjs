@@ -201,11 +201,11 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
   await p.goto(url, { waitUntil: 'networkidle' });
   await booted(p);
 
-  check('the dock is a bar along the bottom: Today, History, Add, Areas, Settings; the rail is gone', await p.evaluate(() => ({
+  check('the dock is a bar along the bottom: Today, History, Add, Garden, Areas; the rail is gone', await p.evaluate(() => ({
     bar: [...document.querySelectorAll('#dock-bar .dock-bar-btn')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()),
     rail: !!document.querySelector('.sidebar-rail')?.getClientRects().length,
     atBottom: Math.round(document.querySelector('#dock-bar').getBoundingClientRect().bottom) === innerHeight,
-  })), { bar: ['Today', 'History', 'Add', 'Life areas', 'Settings'], rail: false, atBottom: true });
+  })), { bar: ['Today', 'History', 'Add', 'Garden', 'Life areas'], rail: false, atBottom: true });
   // + is how a phone adds (maintainer, 2026-12-12): in the middle, the
   // cards' add rows gone. A softly rounded square standing just proud of the
   // bar, not a circle rising far out of it (maintainer, 2026-12-14/15); under

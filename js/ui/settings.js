@@ -448,10 +448,9 @@ function placePicker() {
   return [row, search];
 }
 
-// Three ways in: the rail's gear (desktop), the dock bar's and the drawer
-// header's (phones, where the rail is hidden; without one Settings, and so
+// Two ways in: the rail's gear (desktop) and the drawer header's (phones, where the rail is hidden; without one Settings, and so
 // export, was unreachable on a phone).
-['settings-btn', 'dock-settings-btn', 'sidebar-settings-btn'].forEach(id => {
+['settings-btn', 'sidebar-settings-btn'].forEach(id => {
   const btn = document.getElementById(id);
   // A wrapper: the click event must not become startPage.
   if (btn) btn.addEventListener('click', () => openSettingsModal());

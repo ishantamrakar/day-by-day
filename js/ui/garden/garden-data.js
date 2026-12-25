@@ -16,11 +16,11 @@ let ctx = null;
 // so a visit too short to draw anything still counts.
 export function configure(c) {
   ctx = c;
-  begin();
+  gardenStartedOn();
 }
 
 // The day the garden began, saved the first time it's asked for.
-function begin() {
+export function gardenStartedOn() {
   // The open day, not the wall clock: just after midnight the day on screen
   // is still yesterday's until it's closed.
   const { startedOn, save } = gardenStart(storageGet(GARDEN_KEY), ctx.getState().date);
@@ -32,7 +32,7 @@ function begin() {
 export function currentGarden() {
   if (!ctx) return null;
   const today = ctx.getState();
-  const startDate = begin();
+  const startDate = gardenStartedOn();
   const history = ctx.loadHistory();
   return computeGarden({
     history, today, ledger: ctx.getLedger(), categories: ctx.getCategories(),

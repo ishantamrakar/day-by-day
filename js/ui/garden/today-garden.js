@@ -8,7 +8,7 @@
 // brings the creatures.
 //
 // It must never cost what it doesn't show: the animation stops when the tab
-// is hidden, when it's scrolled away, on History, during a focus session, and
+// is hidden, when it's scrolled away, on another page, during a focus session, and
 // under "reduce motion" (one still picture).
 
 import { currentGarden } from './garden-data.js';
@@ -83,7 +83,7 @@ export function refreshGarden() {
   timer = setTimeout(build, SETTLE_MS);
 }
 
-const visible = () => root.dataset.view !== 'history';
+const visible = () => root.dataset.view === 'today';
 
 async function build() {
   if (!visible()) return; // built when Today is next shown (the data-view observer)

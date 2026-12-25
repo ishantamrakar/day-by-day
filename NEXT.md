@@ -95,8 +95,13 @@
      4. Focus mode, 2026-12-24: the area's garden at the foot of the session, the phone's "one quiet row"
         (`js/ui/focus-phone.js`, replaces focus-boxes.js), and the wrap-up (Save & close, Back to the session, Discard
         asks once). To try on the real iPhone: the note sheet above the keyboard, the swipe, VoiceOver.
-     5. Next: the Garden page, Collection, arranging and points. Still to retire when the page
-        lands: the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
+     5. The Garden page, in four commits; look approved 2026-12-25 (mock-ups: `garden5/page/`, drawn in the real app):
+        a. The page, its plots, one opened with "Growing now", Garden in the dock (Settings left the phone's bar), 2026-12-25.
+        b. Next: tap a plant for its story (a sheet on phones), the Collection tab, a butterfly or two (`createLife`
+           takes `visitors`).
+        c. Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost
+           kind from the Collection. Points show only there. Replanted seedlings need rows in "Growing now".
+        d. Retire the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
      The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:

@@ -45,6 +45,7 @@
           <nav class="dock-rail" aria-label="Dock">
             <button type="button" class="dock-btn" data-view-link="today" title="Today" aria-label="Today"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#sun-bold"/></svg></button>
             <button type="button" class="dock-btn" data-view-link="history" title="History" aria-label="History"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></button>
+            <button type="button" class="dock-btn" data-view-link="garden" title="Garden" aria-label="Garden"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#flower-lotus-bold"/></svg></button>
           </nav>
           <button type="button" class="dock-btn dock-add-btn" data-add-sheet title="Add" aria-label="Add" aria-haspopup="dialog"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></button>
         </div>
@@ -83,17 +84,18 @@
     </aside>
 
     <!-- Mobile-only: scrim behind the sidebar drawer, and the dock bar along
-         the bottom (Today, History, +, Areas). Both are display:none above
+         the bottom (Today, History, +, Garden, Areas). Both are display:none above
          the mobile breakpoint, where the rail is the dock. -->
     <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
     <nav id="dock-bar" class="dock-bar" aria-label="Dock bar">
       <button type="button" class="dock-bar-btn" data-view-link="today"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#sun-bold"/></svg><span class="dock-bar-label">Today</span></button>
       <button type="button" class="dock-bar-btn" data-view-link="history"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg><span class="dock-bar-label">History</span></button>
       <button type="button" class="dock-bar-btn dock-bar-add" data-add-sheet aria-haspopup="dialog" aria-label="Add"><span class="dock-bar-add-disc"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span><span class="dock-bar-label">Add</span></button>
+      <!-- Five items, so + sits in the middle (maintainer, 2026-12-12).
+           Garden took Settings' place (2026-12-25): its gear is at the top
+           of the areas drawer. -->
+      <button type="button" class="dock-bar-btn" data-view-link="garden"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#flower-lotus-bold"/></svg><span class="dock-bar-label">Garden</span></button>
       <button type="button" id="dock-areas-btn" class="dock-bar-btn" aria-label="Life areas" aria-expanded="false" aria-controls="life-sidebar"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#plant-bold"/></svg><span class="dock-bar-label">Areas</span></button>
-      <!-- Fifth item so + sits in the middle (maintainer, 2026-12-12). The
-           drawer header's gear stays too. -->
-      <button type="button" id="dock-settings-btn" class="dock-bar-btn" aria-label="Settings"><svg class="icon" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="icons.svg#gear-six-bold"/></svg><span class="dock-bar-label">Settings</span></button>
     </nav>
 
     <!-- Main content area (beside sidebar) -->
@@ -119,6 +121,7 @@
     <!-- History (js/ui/views.js shows it for #history; js/ui/history/
          builds what's inside on first visit). -->
     <section id="history-view" class="history-view" aria-labelledby="history-title"></section>
+    <section id="garden-view" class="garden-view" aria-labelledby="garden-title"></section>
 
     <!-- Two-column main: Today -->
     <main class="two-col today-only" id="today-view">

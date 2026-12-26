@@ -15,7 +15,6 @@ import { currentGarden } from './garden-data.js';
 import { showcase } from './showcase.js';
 import { clearing } from './clearing.js';
 import { createScene, skyLight } from './scene.js';
-import { loadClouds } from './clouds.js';
 import { createWind } from './wind.js';
 import { stream as randomStream } from './rng.js';
 import { createLife } from './life.js';
@@ -43,9 +42,11 @@ let wind = null;
 let scene = null;
 let life = null;
 let front = null;    // the creatures' layer, over the plants
-let stood = '';      // where the plants stood: the creatures leave if it changes
+let stage = '';      // what the creatures' stage was built for: another needs a new one
+let layout = null;
 let stopped = null;  // when the garden last stopped moving
 let shown = '';      // what the scene was made from, to skip a rebuild that changes nothing
+let size = null;     // the room the scene has now: room(), and n areas
 let onScreen = true;
 let raf = 0, last = 0, timer = null, building = 0;
 
@@ -67,8 +68,9 @@ export function initTodayGarden(c) {
   // The theme, the view and a focus session are all marked on <html>.
   new MutationObserver(() => { refreshGarden(); play(); })
     .observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-view', 'class'] });
-  // The page's own width: a window resize, and the areas panel opening.
-  new ResizeObserver(refreshGarden).observe(document.getElementById('today-view'));
+  // The page's own width: a window resize, and the areas panel opening. The
+  // garden moves over with it, frame by frame, and is painted anew once it stops.
+  new ResizeObserver(() => { follow(); refreshGarden(); }).observe(document.getElementById('today-view'));
   reduced.addEventListener('change', play);
   setInterval(() => { if (!document.hidden) refreshGarden(); }, LIGHT_MS);
   refreshGarden();
@@ -85,26 +87,47 @@ export function refreshGarden() {
 
 const visible = () => root.dataset.view === 'today';
 
-async function build() {
-  if (!visible()) return; // built when Today is next shown (the data-view observer)
+// Where the page leaves room for the garden, or null while there is no page.
+function room() {
   const phone = isMobileLayout();
   const left = document.getElementById('col-left').getBoundingClientRect();
   const right = document.getElementById('col-right').getBoundingClientRect();
   const x0 = phone ? 0 : Math.round(left.left - GUTTER);
   const W = Math.round(root.clientWidth - x0);
-  if (W <= 0 || !left.width) return;
+  if (W <= 0 || !left.width) return null;
   const stacked = right.left - left.left < 50;
-  const { ground, H } = SIZE[phone ? 'phone' : 'desktop'];
+  return { phone, x0, W, stacked, ...SIZE[phone ? 'phone' : 'desktop'], gapX: stacked ? null : (left.right + right.left) / 2 - x0 };
+}
+const layOut = ({ W, ground, phone, gapX }, n) => clearing({ W, ground, phone, n, clear: CLOCK_ROOM, gapX });
+
+function follow() {
+  if (!scene || !visible()) return;
+  const at = room();
+  if (!at || (at.W === size.W && at.x0 === size.x0)) return;
+  const next = layOut(at, size.n);
+  // Another arrangement altogether (a much narrower window): build() does it.
+  if (next.kind !== layout.kind) return;
+  size = { ...at, n: size.n };
+  layout = next;
+  canvas.parentElement.style.left = `${at.x0}px`;
+  scene.follow(at.W, layout);
+  scene.frame(performance.now() / 1000);
+  life.move();
+  life.draw();
+}
+
+async function build() {
+  if (!visible()) return; // built when Today is next shown (the data-view observer)
+  const at = room();
+  if (!at) return;
+  const { phone, x0, W, stacked, H, ground } = at;
 
   const garden = currentGarden();
   const cats = ctx.getFocusIds().map(ctx.getCategoryById).filter(c => c && !c.deleted && !c.archived);
-  const layout = clearing({
-    W, ground, phone, n: cats.length, clear: CLOCK_ROOM,
-    gapX: stacked ? null : (left.right + right.left) / 2 - x0,
-  });
+  const next = layOut(at, cats.length);
   const areas = cats.map(c => ({
     color: c.color,
-    items: showcase(garden && garden.plots.find(p => p.areaId === c.id), layout.perArea),
+    items: showcase(garden && garden.plots.find(p => p.areaId === c.id), next.perArea),
   }));
   const place = currentPlace(), dark = root.dataset.theme === 'dark';
   const slot = Math.floor(Date.now() / LIGHT_MS);
@@ -114,36 +137,47 @@ async function build() {
   const mine = ++building;
   let artMissing = false;
   try {
-    await Promise.all([loadClouds(dark), loadFlora(areas.flatMap(a => a.items.map(i => i.key)))]);
+    await loadFlora(areas.flatMap(a => a.items.map(i => i.key)));
   } catch {
     // Offline before the art was cached: the ground and the sky still show
     // (missing plants are left out), and the next change tries again.
     artMissing = true;
   }
   if (mine !== building) return; // a newer build overtook this one while the art loaded
+  const still = room();
+  if (!still || still.W !== W || still.x0 !== x0) { refreshGarden(); return; } // the page moved meanwhile
   shown = artMissing ? '' : wanted;
+  // Only a picture of the same size can melt into this one.
+  const was = scene && !reduced.matches && size.W === W && size.H === H ? copyOf(canvas) : null;
+  size = { ...at, n: cats.length };
+  layout = next;
   canvas.parentElement.style.left = `${x0}px`;
   scene = createScene({
-    canvas, W, H, phone, dark, areas, layout,
+    canvas, was, W, H, phone, dark, areas, layout,
     bg: pageColor(), sky: skyLight(new Date(), place), wind: (x, t) => (reduced.matches ? 0 : wind.wind(x, t)),
   });
   // The creatures keep clear of the clock: their stage starts beside it.
   const edge = phone ? 0 : CLOCK_ROOM;
-  // Not how tall the sprouts are: no creature sits on one, and an hour logged
-  // shouldn't scare off a bird.
-  const stands = JSON.stringify([W, x0, phone, stacked, dark, areas], (k, v) => (k === 'grow' ? undefined : v));
-  if (stands !== stood) {
-    stood = stands;
-    front.style.left = `${edge}px`;
+  front.style.left = `${edge}px`;
+  // A wider page, another theme, a plant that has grown: whoever is here stays
+  // (opening the areas panel sent them all away: maintainer, 2026-12-25).
+  if (stage === `${phone}`) life.move();
+  else {
+    stage = `${phone}`;
     if (life) life.clear();
     life = createLife({
       front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
       ground, // along the near edge, in front of every plant
       top: layout.top,
       stream: y => { const b = layout.banks(y); return { left: b.left - edge, right: b.right - edge }; },
-      perches: () => scene.perches.map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
+      knots: () => {
+        // Never two at one place, though the grove may begin right at the edge.
+        const [, a, b, end] = layout.knots, inset = (b - a) * .1;
+        return [0, a + inset - edge, b - inset - edge, end - edge];
+      },
+      perches: () => scene.perches().map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
       now: () => ({ phase: scene.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),
-      dark: () => dark, size: phone ? .72 : 1,
+      dark: () => root.dataset.theme === 'dark', size: phone ? .72 : 1,
       memory: readMemory(), onMemory: m => storageSet(VISITORS_KEY, JSON.stringify(m)),
     });
     life.greet();
@@ -151,6 +185,14 @@ async function build() {
   scene.frame(performance.now() / 1000);
   canvas.dataset.plants = String(areas.reduce((n, a) => n + a.items.length, 0)); // for the tests: what's drawn
   play();
+}
+
+function copyOf(from) {
+  const c = document.createElement('canvas');
+  c.width = from.width;
+  c.height = from.height;
+  c.getContext('2d').drawImage(from, 0, 0);
+  return c;
 }
 
 const pageColor = () => getComputedStyle(root).getPropertyValue('--bg-rgb').split(',').map(Number);

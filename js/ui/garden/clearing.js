@@ -15,6 +15,19 @@ export const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
+// From one width of the scene to another: xs[i] goes to to[i], evenly between,
+// and shifted beyond the ends. Both lists rise.
+export function warp(xs, to) {
+  const last = xs.length - 1;
+  return x => {
+    if (x <= xs[0]) return x + to[0] - xs[0];
+    if (x >= xs[last]) return x + to[last] - xs[last];
+    let i = 0;
+    while (x > xs[i + 1]) i++;
+    return to[i] + (x - xs[i]) / (xs[i + 1] - xs[i]) * (to[i + 1] - to[i]);
+  };
+}
+
 // Most plants per area, by how many areas are in focus (index).
 const MOST = { desktop: [0, 11, 8, 6, 5], phone: [0, 7, 5, 4, 3] };
 
@@ -39,9 +52,13 @@ const TIGHT = [
 const OPEN_SKY = { right: 110, bottom: 50 };
 
 // The part of the scene above the ground that stays blank (maintainer,
-// 2026-12-23): no creature, sun or moon goes there. Only a tall plant may, and
-// the stars and clouds, which rise a little higher: to SKY_TOP.
-const EMPTY_TOP = .4, SKY_TOP = .24;
+// 2026-12-23): no creature goes there. Only a tall plant may, the sun, moon and
+// stars, which rise a little higher (SKY_TOP), and the clouds, which drift
+// over the treetops (CLOUD_TOP; maintainer, 2026-12-25).
+const EMPTY_TOP = .4, SKY_TOP = .24, CLOUD_TOP = .02;
+// The sun's own line: under SKY_TOP a winter noon looked like mid-morning
+// (maintainer, 2026-12-25). The strip above it stays blank.
+const SUN_TOP = .1;
 
 // W: the scene's width. ground: the y of its nearest ground. n: areas in
 // focus. clear: how far in from the left the clock needs. gapX: the middle of
@@ -87,9 +104,14 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
   const lea = x => back + dip(x) + 7 * s + 3 * s * Math.sin(x / 150 + 1);
   return {
     perArea: Math.min(most, room),
+    // Two layouts of one kind differ only by warp(a.knots, b.knots): plants keep
+    // their places in the grove.
+    kind: `${phone} ${tight} ${areas}`,
+    knots: [0, G0, G0 + U, W],
     place,
     top,
     skyTop: ground * SKY_TOP,
+    cloudTop: ground * CLOUD_TOP,
     openSky: phone ? OPEN_SKY : null,
     layers: [
       { ground: hill, fade: 46 * s, tone: .28, grass: 0 },
@@ -104,8 +126,9 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
     // How solid the ground is across the page: thinner under the clock.
     solid: x => (phone ? 1 : .3 + .7 * smooth(clear * .5, clear * 1.7, x)),
     // The path the sun and moon take, east (left) to west (right): a low one,
-    // so that even at noon in summer the whole disc is under the empty top.
-    arc: { x0: phone ? .34 : Math.max(.3, (clear + 30) / W), x1: phone ? .9 : .95, top: top + (phone ? 9 : 13), hor: back - 4 * s },
+    // so that even at its highest the whole disc is under SKY_TOP (the moon) or
+    // SUN_TOP (the sun). How they climb it: scene.js lightAt().
+    arc: { x0: phone ? .34 : Math.max(.3, (clear + 30) / W), x1: phone ? .9 : .95, top: ground * SKY_TOP + (phone ? 9 : 13), sunTop: ground * SUN_TOP + (phone ? 9 : 13), hor: back - 4 * s },
   };
 }
 

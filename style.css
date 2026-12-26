@@ -8635,11 +8635,13 @@ html:not([data-view="history"]) #history-view { display: none; }
    fades in and out over seconds and never takes a tap. Light and dark tune
    it separately (--spell-* in :root and the dark theme): on a light page a
    glow needs more colour to show; on dark the line burns white at its core.
-   The neon is the area's hue at a set lightness and at least neon chroma
-   (--spell-neon), so a dark or muted area colour still glows. */
+   --spell-neon turns any area colour neon by boosting it relative to itself:
+   its hue, nearly twice its own strength (up to a neon's), its lightness most
+   of the way to the theme's --spell-l. Not one strength for all: a floor under
+   it made General's grey glow Fitness blue (maintainer, 2026-12-25). */
 .spell-glow {
   --spell-color: var(--secondary);
-  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  --spell-neon: oklch(from var(--spell-color) calc(l + (var(--spell-l) - l) * 0.65) min(calc(c * 1.9), max(c, 0.21)) h);
   position: fixed;
   top: 0;
   left: 0;
@@ -8680,7 +8682,7 @@ html:not([data-view="history"]) #history-view { display: none; }
 .spell-glow.active { opacity: 1; }
 .spell-status {
   --spell-color: var(--secondary);
-  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  --spell-neon: oklch(from var(--spell-color) calc(l + (var(--spell-l) - l) * 0.65) min(calc(c * 1.9), max(c, 0.21)) h);
   margin-top: 6px; /* the clock's own gap: exactly the date's line */
   color: color-mix(in srgb, var(--spell-neon) 55%, var(--text));
   font-family: 'DM Sans', system-ui, sans-serif;

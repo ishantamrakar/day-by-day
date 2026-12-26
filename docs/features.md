@@ -65,9 +65,12 @@
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
   - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path, east to west, but on a low arc
-    just over the hills, under the same line as the creatures (below). The stars and clouds may go a little higher
-    (`SKY_TOP`, 24%). Above that the page is blank but for the tallest plants.
-  - **Clouds** (`js/ui/garden/clouds.js`): up to three small ones drift low behind the plants; each crossing has its own shape, size, height and speed. Placed from the time, so a redraw never moves them.
+    just over the hills, whole once they are 8° up (`lightAt`, scene.js), and like the stars never above `SKY_TOP` (24%),
+    and the clouds drift over the treetops (`CLOUD_TOP`, 2%; 2026-12-25). Nothing else but the tallest plants is up there.
+  - **Clouds** (`js/ui/garden/clouds.js`): up to four thin veils of haze, painted, not baked, drifting very slowly high over the trees. Light on purpose (maintainer, 2026-12-25: white ones couldn't be seen, solid ones were blobs). Each crossing has its own shape, size, height and pace; placed from the time, so a redraw never moves them.
+  - **Opening the areas panel, a resize, a new theme** (2026-12-25): the garden slides over with the page frame by frame (`follow`, scene.js; `warp`, clearing.js), then melts into its fresh painting. Creatures stay and carry on; only switching between the computer and phone layouts sends them away.
+  - **Creatures live here, they don't pass through** (2026-12-25): everyday ones stay from about one to five minutes, mostly at
+    rest, and move slowly. Only the fox is orange: the squirrel is grey-brown, the bluebird has a rusty breast.
   - **Creatures** (2026-12-23; `js/ui/garden/life.js`): robins, bluebirds and squirrels by day, butterflies outside
     winter, moths at dusk and night, fireflies on summer nights. Rare: owl, fox, hummingbird, reindeer (December to
     5 January), a sleigh on the nights of the 24th and 25th. Two visits at once at most.
@@ -195,7 +198,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
     light breathing down over the page, in the background layer (`#blob-layer`, kept when background shapes are
     off; maintainer, 2026-12-15: the soft orange patch was too quiet), and "Good spell since 9:00 AM" shows. **Its colour is the life area the spell is in now**: that of
     its latest session (`spellArea` in js/core/insights.js), so switching areas mid-spell moves the glow with you.
-    The area's hue is lifted to neon (style.css § good spell), so a dark or muted area colour still glows; light and
+    It is a neon version of that colour, boosted relative to itself (`--spell-neon`, style.css § good spell, 2026-12-25), so
+    a deep green glows and a grey stays a grey, whatever colour an area has; light and
     dark mode tune it separately. It **breathes**: line and light glow in and fade out together, never steadily lit
     (2026-12-15; still under reduced motion). The words **take the date's line** under the clock,
     so nothing moves when they come (maintainer, 2026-12-22); on a phone, which has no clock, they stand in the open

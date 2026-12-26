@@ -14,7 +14,8 @@
 //   lives     ground (has a shadow on the grass) | air | perch
 //   perchHeight  needs a plant this tall (reference px, a tree = 110)
 //
-// Two rules from the maintainer (2026-12-23). The top of the scene stays empty:
+// Three rules from the maintainer (2026-12-23, -25). They live here, they don't
+// pass through: minutes, mostly at rest, and unhurried when they move. The top of the scene stays empty:
 // nobody flies or sits above s.top, so everyone comes and goes low, at the
 // sides, and there are no passing flocks (clouds.js keeps to the same line). And nothing is a routine:
 // what a creature does, where, how long and in what order is drawn each time.
@@ -38,7 +39,7 @@ const sitOn = (s, a, p, dy = 0) => {
 
 /* Butterfly flight. Steering, not a path: it wants to go somewhere, but its heading
    wanders, and every wingbeat throws it up a little. */
-function* flutter(s, a, target, { speed = 38, near = 3 } = {}) {
+function* flutter(s, a, target, { speed = 25, near = 3 } = {}) {
   let vx = a.vx || 0,
     vy = a.vy || 0,
     ph = a.ph || 0,
@@ -53,21 +54,21 @@ function* flutter(s, a, target, { speed = 38, near = 3 } = {}) {
       dx = g.x - a.x,
       dy = g.y - a.y,
       d = hypot(dx, dy);
-    if (d < near * s.size || t > 40) break;
+    if (d < near * s.size || t > 90) break;
     const close = clamp(d / (55 * s.size), 0.16, 1),
       v = speed * s.size * close;
     const wob = close * 1.05,
-      h = atan2(dy, dx) + wob * (sin(t * 1.9 + w1) * 0.8 + sin(t * 3.7 + w2) * 0.6);
+      h = atan2(dy, dx) + wob * (sin(t * 1.3 + w1) * 0.8 + sin(t * 2.5 + w2) * 0.6);
     if (glide > 0) glide -= dt;
     else if (s.chance(dt * 0.45 * close)) glide = s.rand(0.2, 0.45);
-    ph += dt * TAU * (glide > 0 ? 0 : 5.2 - close);
+    ph += dt * TAU * (glide > 0 ? 0 : 4.4 - close);
     if (glide > 0) ph += (TAU * Math.round(ph / TAU) + 0.5 - ph) * min(1, dt * 9);
     const k = min(1, dt * 3.4);
     vx += (cos(h) * v - vx) * k;
     vy += (sin(h) * v - vy) * k;
     // the wind carries something this light
     a.x += (vx + s.wind(a.x) * 26 * s.size * close) * dt;
-    a.y += (vy - sin(ph) * 30 * s.size * (glide > 0 ? 0.2 : 1) * max(0.35, close)) * dt;
+    a.y += (vy - sin(ph) * 24 * s.size * (glide > 0 ? 0.2 : 1) * max(0.35, close)) * dt;
     a.show('fly', 0.5 + 0.5 * cos(ph));
     if (abs(vx) > 3 && (vx > 0 ? 1 : -1) !== a.face && s.chance(dt * 7)) a.face = -a.face;
     a.rot = clamp(vy / (90 * s.size), -0.3, 0.3) * a.face;
@@ -99,7 +100,7 @@ function* butterfly(s, art) {
   a.x = dir > 0 ? -12 : s.W + 12;
   a.y = s.H * s.rand(0.45, 0.75);
   a.face = dir;
-  const stops = s.pick([1, 1, 2, 3]);
+  const stops = s.pick([3, 4, 5, 6]);
   for (let i = 0; i < stops && !s.leaving; i++) {
     const p = s.perch();
     if (!p) break;
@@ -124,7 +125,7 @@ function* butterfly(s, art) {
       want = 1,
       wait = s.rand(0.6, 1.6),
       slow = 1.6;
-    for (let t = s.rand(9, 28); t > 0 && !s.leaving;) {
+    for (let t = s.rand(16, 55); t > 0 && !s.leaving;) {
       const dt = yield;
       t -= dt;
       const w = abs(s.wind(p.x));
@@ -140,13 +141,13 @@ function* butterfly(s, art) {
       sitOn(s, a, p);
     }
     s.nudge(p.x, -0.08);
-    a.vy = -46 * s.size;
+    a.vy = -32 * s.size;
     a.vx = a.face * 14 * s.size;
     a.ph = 0;
     s.free(p);
   }
   const out = away(s, s.chance(0.7) ? a.face : -a.face, s.rand(0.45, 0.75));
-  yield* flutter(s, a, () => out, { speed: 46, near: 14 });
+  yield* flutter(s, a, () => out, { speed: 30, near: 14 });
 }
 
 /* Several creatures in one visit, each living its own life. */
@@ -158,12 +159,12 @@ function* together(lives) {
   }
 }
 
-/* Time spent in the garden: `n` things to do, drawn one at a time and never the same
-   twice running, so no two visits are alike. todo: { name: [weight, what] }; `what` is a
-   generator function, and returns false if it couldn't be done after all. */
-function* potter(s, n, todo) {
+/* Time spent in the garden: about `secs` of it, on things drawn one at a time and never
+   the same twice running, so no two visits are alike, with a rest between them. todo: { name: [weight, what] }; `what` is a
+   generator function. */
+function* potter(s, a, secs, todo) {
   let last = '';
-  for (let tries = 0; n > 0 && tries < 40 && !s.leaving; tries++) {
+  for (const end = s.t + secs; s.t < end && !s.leaving;) {
     const able = Object.entries(todo).filter(([name]) => name !== last);
     let left = s.rand(
       0,
@@ -171,9 +172,8 @@ function* potter(s, n, todo) {
     );
     const [name, [, what]] = able.find(([, [w]]) => (left -= w) < 0) || able[0];
     last = name;
-    if ((yield* what()) === false) continue;
-    n--;
-    yield* s.pause(0.2, 1.8);
+    yield* what();
+    yield* a.hold(s.rand(1, 7)); // also after something that couldn't be done, or it would try for ever
   }
 }
 
@@ -217,15 +217,18 @@ function* flyTo(s, a, to, { land } = {}) {
     end = goal(),
     dist = hypot(end.x - from.x, end.y - from.y),
     dir = end.x > from.x ? 1 : -1,
-    secs = clamp(dist / (s.rand(88, 128) * s.size), 0.55, 6);
+    secs = clamp(dist / (s.rand(46, 64) * s.size), 0.8, 18);
   // which way the path bows: up off the ground, a shallow swoop on the way in
-  const bow = (land ? s.rand(-0.02, 0.16) : s.rand(-0.1, 0.02)) * dist,
+  // (never under the ground: a bird that did was cut off behind the cards)
+  const room = max(0, a.floor() - max(from.y, end.y)) * 0.5 + max(0, end.y - from.y) / PI,
+    bow = land ? min(room, s.rand(-0.02, 0.1) * dist) : s.rand(-0.1, 0.02) * dist,
     waves = Math.max(1, Math.round(dist / (s.rand(70, 120) * s.size)));
   let ph = s.rand(0, 1),
     beats = s.rand(3, 6),
     glide = 0,
     wasY = from.y;
   if (abs(end.x - from.x) > 3) a.face = dir;
+  const sides = from.x < 0 || from.x > s.W || end.x < 0 || end.x > s.W;
   for (let t = 0; t < secs;) {
     const dt = yield;
     t += dt;
@@ -234,18 +237,19 @@ function* flyTo(s, a, to, { land } = {}) {
       q = goal(),
       dip = sin(PI * u);
     a.x = from.x + (q.x - from.x) * u;
-    const y = max(s.top, from.y + (q.y - from.y) * u + bow * dip + sin(u * waves * TAU) * 3.5 * s.size * dip);
+    const y = clamp(from.y + (q.y - from.y) * u + bow * dip + sin(u * waves * TAU) * 3 * s.size * dip, s.top, a.floor());
     a.lift = a.floor() - y;
+    if (sides) a.fade = 28 + 62 * (land ? 1 - k : k); // in the air it comes out of the haze, not round a corner
     const flare = land && k > 0.84;
     if (glide > 0 && !flare) {
       glide -= dt;
       a.show('glide', 0);
       if (glide <= 0) beats = s.rand(2, 6);
     } else {
-      const rate = flare || t < 0.3 ? 8.5 : 6;
+      const rate = flare || t < 0.3 ? 6.5 : 4.6;
       ph += dt * rate;
       a.show(flare ? 'flare' : 'fly', ph % 1);
-      if ((beats -= dt * rate) <= 0 && k > 0.15 && k < 0.75) glide = s.rand(0.1, 0.35);
+      if ((beats -= dt * rate) <= 0 && k > 0.15 && k < 0.75) glide = s.rand(0.2, 0.6);
     }
     const slope = clamp((y - wasY) / max(0.001, dt) / (150 * s.size), -0.35, 0.35);
     a.rot += ((flare ? 0 : slope * a.face) - a.rot) * min(1, dt * 8);
@@ -303,7 +307,7 @@ function* birdLife(s, name, late = 0) {
       a.rot = q.rot;
     };
     yield* a.play('bob');
-    yield* potter(s, s.pick([1, 2, 3]), {
+    yield* potter(s, a, s.rand(15, 60), {
       left: [3, () => lookRound('sit')],
       right: [3, () => lookRound('turn')],
       bob: [2, () => a.play('bob', { times: s.pick([1, 1, 2]) })],
@@ -332,7 +336,7 @@ function* birdLife(s, name, late = 0) {
     const w = s.water(a),
       left = a.x < (w.left + w.right) / 2,
       x = left ? min(to, w.left - 6 * s.size) : max(to, w.right + 6 * s.size);
-    yield* a.travel('walk', clamp(x, 24 * s.size, s.W - 24 * s.size), s.rand(12, 21) * pace, { snap: 120, land: 0 });
+    yield* a.travel('walk', clamp(x, 24 * s.size, s.W - 24 * s.size), s.rand(9, 15) * pace, { snap: 90, land: 0 });
   };
   const hops = function* () {
     if (s.chance(0.4)) a.face = -a.face;
@@ -382,7 +386,7 @@ function* birdLife(s, name, late = 0) {
     );
   yield* a.hold(s.rand(0.3, 1.2));
   if (thirsty && s.chance(0.5)) yield* drink();
-  yield* potter(s, s.pick([4, 5, 6, 8, 10]), {
+  yield* potter(s, a, s.rand(100, 240), {
     walk: [5, () => walk(a.x + s.side() * s.rand(14, 80) * s.size)],
     hops: [3, hops],
     peck: [
@@ -417,7 +421,7 @@ function* birdLife(s, name, late = 0) {
     ],
   });
   if (a.lift < 2) yield* jump();
-  const goes = s.side();
+  const goes = (a.x > s.W / 2 ? 1 : -1) * (s.chance(0.8) ? 1 : -1); // out by the nearer side, as a rule
   yield* flyTo(s, a, { x: goes > 0 ? s.W + 34 * s.size : -34 * s.size, y: s.H * s.rand(0.42, 0.62) });
 }
 // Sometimes it brings a friend, who does as it likes.
@@ -435,10 +439,10 @@ function* squirrel(s) {
       const dir = to > a.x ? 1 : -1,
         // it stops anywhere but in the water, and never past where it's going
         stop = s.dry(a.x + dir * s.rand(40, 140) * s.size, a, 14, dir);
-      yield* a.travel('run', dir > 0 ? min(to, stop) : max(to, stop), s.rand(84, 130), { snap: 320, leap: 11 });
+      yield* a.travel('run', dir > 0 ? min(to, stop) : max(to, stop), s.rand(44, 66), { snap: 170, leap: 11 });
       if (a.gone) return;
       a.show('rise', 0);
-      yield* a.hold(s.rand(0.12, 0.9));
+      yield* a.hold(s.rand(0.4, 2.4));
     }
   };
   // some things it does sitting up, with its tail behind it
@@ -450,7 +454,7 @@ function* squirrel(s) {
       yield* a.play('rise', { back: true });
     };
   const nibble = function* () {
-    yield* a.play('nibble', { times: Math.round(s.rand(4, 14)) });
+    yield* a.play('nibble', { times: Math.round(s.rand(10, 34)) });
     if (s.chance(0.4)) yield* a.play('flick');
   };
   const look = function* () {
@@ -460,11 +464,11 @@ function* squirrel(s) {
     yield* a.play('look', { back: true });
   };
   yield* dash(s.dry(s.W * s.rand(0.12, 0.88), a, 14));
-  yield* potter(s, s.pick([3, 4, 5, 7]), {
-    nibble: [4, sitting(nibble)],
+  yield* potter(s, a, s.rand(100, 220), {
+    nibble: [5, sitting(nibble)],
     look: [3, sitting(look)],
     flick: [2, sitting(() => a.play('flick', { times: s.pick([1, 2, 3]) }))],
-    dash: [4, () => dash(s.dry(clamp(a.x + s.side() * s.rand(40, 260) * s.size, 30, s.W - 30), a, 14))],
+    dash: [2.5, () => dash(s.dry(clamp(a.x + s.side() * s.rand(30, 170) * s.size, 30, s.W - 30), a, 14))],
     drink: [
       2.5,
       function* () {
@@ -477,17 +481,17 @@ function* squirrel(s) {
   a.face = s.side();
   yield* a.hold(s.rand(0.1, 0.35));
   while (!a.gone) {
-    yield* a.travel('run', s.dry(a.exitX(s.rand(80, 240)), a, 14, a.face), s.rand(105, 135), { snap: 340, leap: 11 });
+    yield* a.travel('run', s.dry(a.exitX(s.rand(80, 240)), a, 14, a.face), s.rand(54, 72), { snap: 190, leap: 11 });
     if (!a.gone && s.chance(0.6)) {
       a.show('rise', 0);
-      yield* a.hold(s.rand(0.12, 0.5));
+      yield* a.hold(s.rand(0.4, 1.4));
     }
   }
 }
 
 function* fox(s) {
   const a = s.actor('fox', { size: s.rand(0.94, 1.06) }),
-    pace = s.rand(38, 54);
+    pace = s.rand(23, 32);
   a.enter(s.side());
   const trot = function* (to) {
     yield* a.travel('trot', to, pace, { snap: 60, land: 0, leap: 12 });
@@ -502,12 +506,12 @@ function* fox(s) {
   const spot = () => s.dry(s.W * s.rand(0.14, 0.86), a, 26);
   yield* trot(spot());
   yield* a.hold(s.rand(0.3, 0.9));
-  yield* potter(s, s.pick([2, 3, 4, 5]), {
+  yield* potter(s, a, s.rand(80, 170), {
     look: [
       3,
       function* () {
         yield* a.play('look');
-        yield* a.hold(s.rand(0.9, 3.4));
+        yield* a.hold(s.rand(2, 7));
         yield* a.play('look', { back: true });
       },
     ],
@@ -541,7 +545,7 @@ function* fox(s) {
 
 function* reindeer(s) {
   const a = s.actor('reindeer', { size: s.rand(0.94, 1.06) }),
-    pace = s.rand(20, 30);
+    pace = s.rand(13, 19);
   a.enter(s.side());
   const walk = function* (to) {
     yield* a.travel('walk', to, pace, { snap: 22, land: 0 }); // it wades; a stream is nothing to it
@@ -557,13 +561,13 @@ function* reindeer(s) {
   };
   yield* walk(s.dry(s.W * s.rand(0.15, 0.85), a, 26));
   yield* a.hold(s.rand(0.6, 1.8));
-  yield* potter(s, s.pick([2, 3, 4, 5]), {
+  yield* potter(s, a, s.rand(110, 240), {
     graze: [4, () => down(false)],
     look: [
       3,
       function* () {
         yield* a.play('look');
-        yield* a.hold(s.rand(1.2, 4));
+        yield* a.hold(s.rand(2, 8));
         yield* a.play('look', { back: true });
       },
     ],
@@ -601,7 +605,7 @@ function* owl(s) {
     s,
     a,
     [from, { x: p.x - dir * 50 * s.size, y: p.y + 26 * s.size }, () => s.onPerch(p)],
-    clamp(abs(p.x - from.x) / (88 * s.size), 1.8, 6.5),
+    clamp(abs(p.x - from.x) / (54 * s.size), 2.4, 15),
     (u, dt) => {
       if (u > 0.84) return a.show('land', (u - 0.84) / 0.16);
       const flap = u < 0.3 || u > 0.66;
@@ -625,7 +629,7 @@ function* owl(s) {
     at = to;
   };
   a.show('turn', 0.5);
-  for (let t = s.rand(50, 110); t > 0 && !s.leaving;) {
+  for (let t = s.rand(120, 240); t > 0 && !s.leaving;) {
     // mostly it just sits; that is the gift
     const t0 = s.t;
     yield* a.hold(s.rand(1.5, 6));
@@ -654,7 +658,7 @@ function* owl(s) {
     s,
     a,
     [q, { x: q.x + a.face * 40 * s.size, y: q.y + 24 * s.size }, to],
-    clamp(abs(to.x - q.x) / (80 * s.size), 1.8, 7),
+    clamp(abs(to.x - q.x) / (52 * s.size), 2.4, 15),
     (u, dt) => {
       ph += dt * 2.4;
       a.show(u > 0.5 && u < 0.72 ? 'glide' : 'fly', ph % 1);
@@ -700,7 +704,7 @@ function* hummingbird(s) {
   };
   const PIe = u => Math.PI * min(1, u);
   Object.assign(a, c);
-  for (let i = s.pick([3, 4, 5]); i > 0 && !s.leaving; i--) {
+  for (let i = s.pick([8, 10, 12]); i > 0 && !s.leaving; i--) {
     const p = s.perch();
     if (!p) break;
     const side = p.x > a.x ? 1 : -1;
@@ -709,19 +713,19 @@ function* hummingbird(s) {
       const q = s.onPerch(p);
       return { x: q.x - side * (11 + b) * s.size, y: q.y + (3.5 - b * 0.25) * s.size };
     };
-    yield* dart(sip(7), clamp(abs(p.x - a.x) / (260 * s.size), 0.35, 1.3));
-    yield* hover(sip(7), s.rand(0.35, 0.8));
+    yield* dart(sip(7), clamp(abs(p.x - a.x) / (120 * s.size), 0.5, 5));
+    yield* hover(sip(7), s.rand(0.8, 2.4));
     for (let k = s.pick([1, 2, 2]); k > 0; k--) {
-      yield* dart(sip(0), 0.22);
-      yield* hover(sip(0), s.rand(0.6, 1.5));
-      yield* dart(sip(6), 0.2);
-      yield* hover(sip(6), s.rand(0.2, 0.7));
+      yield* dart(sip(0), 0.4);
+      yield* hover(sip(0), s.rand(1.2, 3.2));
+      yield* dart(sip(6), 0.35);
+      yield* hover(sip(6), s.rand(0.5, 1.6));
     }
     s.free(p);
   }
-  yield* dart(() => ({ x: a.x - a.face * 5, y: a.y - 4 }), 0.18);
+  yield* dart(() => ({ x: a.x - a.face * 5, y: a.y - 4 }), 0.3);
   const to = away(s, a.face, s.rand(0.45, 0.7));
-  yield* dart(() => to, clamp(abs(to.x - a.x) / (330 * s.size), 0.5, 1.6));
+  yield* dart(() => to, clamp(abs(to.x - a.x) / (130 * s.size), 0.8, 5));
 }
 
 function* fireflies(s) {
@@ -761,7 +765,7 @@ function* sleigh(s) {
     sl = s.actor('sleigh', { size: 0.8 }),
     reins = lead.map(() => s.line('var(--garden-rein)', 1)),
     dust = Array.from({ length: 9 }, () => ({ d: s.glow('var(--garden-gold)', 5, true), t: 9 })),
-    v = s.rand(38, 52) * s.size,
+    v = s.rand(26, 34) * s.size,
     gap = 22 * s.size,
     long = gap * 3 + 30 * s.size,
     height = s.rand(3, 9),

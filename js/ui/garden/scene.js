@@ -10,7 +10,7 @@
 // they aren't design tokens; the page's background is, and is passed in.
 
 import { hexRgb, mix, css, hex, toLch, fromLch } from './color.js';
-import { smooth } from './clearing.js';
+import { smooth, warp } from './clearing.js';
 import { stream as randomStream } from './rng.js';
 import { createClouds, drawClouds } from './clouds.js';
 import { drawBent } from './bend.js';
@@ -27,6 +27,8 @@ const canvasOf = (w, h) => {
   c.height = Math.max(1, Math.ceil(h));
   return c;
 };
+
+const MELT = .5; // seconds one scene takes to melt into the next
 
 // The light at a moment and a place: which body lights the scene, how warm.
 export function skyLight(date, { lat, lon }) {
@@ -58,21 +60,41 @@ export function shadowFall({ x, y, altitude }) {
   return { dx: long * x / away, dy: Math.max(.16, long * Math.max(0, y) / away) };
 }
 
+// Where the sun or moon stands: { x, y, r, on, altitude }. It sets behind the
+// hill, but is clear of it, the whole disc, once CLEAR degrees up: with a low
+// path measured in altitude alone it was never seen whole (maintainer,
+// 2026-12-25). From there it climbs fast at first, so a low winter noon still
+// stands high, and is at its top (arc.sunTop, arc.top for the moon) HIGH up.
+const CLEAR = 8, HIGH = 70;
+export function lightAt({ layout, W, sky, phone }) {
+  const { arc } = layout, { azimuth, altitude } = sky.body;
+  const r = (sky.night ? 9 : 11 + 5 * sky.low) * (phone ? .7 : 1);
+  const x = W * (arc.x0 + (arc.x1 - arc.x0) * Math.min(1, Math.max(0, (azimuth - 80) / 200)));
+  const top = sky.night ? arc.top : arc.sunTop;
+  const hill = layout.layers[0].ground(x), clear = Math.max(top, hill - r - 3);
+  const climbed = 1 - (1 - Math.min(1, Math.max(0, (altitude - CLEAR) / (HIGH - CLEAR)))) ** 2.5;
+  const y = altitude < CLEAR
+    ? hill + (clear - hill) * Math.max(0, altitude) / CLEAR
+    : clear + (top - clear) * climbed;
+  return { x, y, r, on: altitude > -5, altitude };
+}
+
 // canvas, W × H (css px), phone, dark; bg: the page's background [r, g, b];
 // sky: skyLight(); layout: clearing(), or focus-garden.js's, which has no sky
 // (arc: null), no stream, and lights the growing plant (hero); wind(x, t);
 // areas: [{ color, items: showcase() }], in focus order.
-// → { frame(t), perches, phase }, t in seconds. The sprites must be loaded (tint.js).
-export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, areas, seed = 7 }) {
+// was: a picture of the scene this one takes over from, to melt out of it
+// (grass, light and shadows all change a little), or null.
+// → { frame(t), follow(W, layout), perches, phase }, t in seconds. The sprites must be loaded (tint.js).
+export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, areas, seed = 7, was = null }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   canvas.style.width = `${W}px`;
   canvas.style.height = `${H}px`;
   const g = canvas.getContext('2d');
-  const rnd = randomStream(seed);
   const hazeColor = dark ? mix(bg, sky.light, .16) : mix(bg, mix([190, 214, 222], sky.light, .35), .6);
-  const lamp = lampAt();
+  const lamp = layout.arc ? lightAt({ layout, W, sky, phone }) : { x: W / 2, y: 0, on: false, altitude: sky.body.altitude };
 
   const colors = areas.map((a, i) => harmonise(a.color, i, sky.light, dark));
   const plants = areas.flatMap((a, rank) => a.items.map((item, i) => {
@@ -80,21 +102,17 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     if (!art || !at) return null;
     // A Braidstem carries the colours of two areas.
     const color2 = item.species === 'braidstem' ? colors[rank ? 0 : 1] : null;
-    return makePlant(item, art, colors[rank], color2, at);
+    const nth = a.items.slice(0, i).filter(o => o.key === item.key).length;
+    return { ...makePlant(item, art, colors[rank], color2, at), item, rank, i, id: `${rank}.${item.key}.${nth}` };
   })).filter(Boolean).sort((a, b) => a.y - b.y);
   const hero = layout.hero ? plants.find(p => p.sprout) : null;
   const layers = layout.layers.map(paintGround);
+  const rnd = randomStream(seed), stars = randomStream(seed + 1);
   const motes = Array.from({ length: phone ? 9 : 16 }, () => ({ u: rnd(), v: rnd(), s: .3 + rnd() * .7, f: rnd() * 7 }));
-  const skyPicture = layout.arc && paintSky(), clouds = layout.arc && createClouds({ W, layout, night: sky.night });
-
-  // Where the light is: the real sun or moon on its arc.
-  function lampAt() {
-    const { arc } = layout, { azimuth, altitude } = sky.body;
-    if (!arc) return { x: W / 2, y: 0, on: false, altitude };
-    const t = Math.min(1, Math.max(0, (azimuth - 80) / 200));
-    const up = Math.min(1, Math.max(0, altitude / 48));
-    return { x: W * (arc.x0 + (arc.x1 - arc.x0) * t), y: arc.hor + (arc.top - arc.hor) * up ** .8, on: altitude > -5, altitude };
-  }
+  const skyPicture = layout.arc && paintSky();
+  let began;
+  const W0 = W, knots0 = layout.knots; // what the pictures were painted at
+  let clouds = layout.arc && createClouds({ W, layout, night: sky.night });
 
   function makePlant(item, art, color, color2, at) {
     const shrink = layout.shrink ?? (phone ? .66 : 1);
@@ -258,9 +276,12 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   function growGrass(layer) {
     const blades = [], S = layout.stream, tufts = Math.round(layer.grass * W / (phone ? 20 : 26));
     const base = dark ? mix([92, 138, 122], sky.light, .15) : mix([126, 172, 150], WHITE, .18);
+    const across = layout.knots ? warp([0, .2, .85, 1], layout.knots) : u => u * W;
     for (let b = 0; b < tufts; b++) {
+      // Each tuft has luck of its own: a wider page adds some and moves none.
+      const rnd = randomStream(seed * 1009 + b);
       const by = plants.length && rnd() < .55 ? plants[Math.floor(rnd() * plants.length)] : null;
-      const q = by ? by.x + (rnd() + rnd() - 1) * 46 : rnd() * W;
+      const q = by ? by.x + (rnd() + rnd() - 1) * 46 : across(rnd());
       const v = rnd(), at = layer.spread(v, q);
       if (layout.hero && Math.abs(q - W / 2) < 18) continue;
       if (S && Math.abs(q - S.x(v)) < S.wide(v) * 1.3) continue;
@@ -298,7 +319,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     if (sky.night) {
       if (!dark) blob(lamp.x, lamp.y, R * 1.3, .6, [168, 178, 226], .3);
       for (let i = phone ? 8 : 20; i > 0; i--) {
-        const sx = W * (arc.x0 + (1 - arc.x0) * rnd()), sy = layout.skyTop + rnd() * (arc.hor - layout.skyTop), size = rnd();
+        const sx = W * (arc.x0 + (1 - arc.x0) * stars()), sy = layout.skyTop + stars() * (arc.hor - layout.skyTop), size = stars();
         x.fillStyle = css(dark ? [220, 230, 255] : [150, 160, 205], (.25 + .6 * size) * layout.solid(sx));
         x.beginPath();
         x.arc(sx, sy, .5 + size * .6, 0, TAU);
@@ -308,7 +329,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       blob(lamp.x, arc.hor, R * 1.2, .16, mix(sky.light, [255, 170, 150], sky.low * .5), (dark ? .13 : .42) * strength);
     }
     if (lamp.on) {
-      const r = (sky.night ? 9 : 11 + 5 * sky.low) * (phone ? .7 : 1);
+      const { r } = lamp;
       blob(lamp.x, lamp.y, r * 4, 1, sky.light, dark ? .4 : .75);
       if (sky.night) paintMoon(x, r); else paintSun(x, r);
     }
@@ -319,7 +340,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       x.fillStyle = gr;
       x.fillRect(0, 0, W, H);
     };
-    mask(x.createLinearGradient(0, 0, 0, H), [[0, 0], [layout.top / H, .7], [arc.top / H, 1], [phone ? .71 : .65, 1], [1, 0]]);
+    const high = sky.night ? arc.top : arc.sunTop;
+    mask(x.createLinearGradient(0, 0, 0, H), [[0, 0], [(high - (phone ? 9 : 13)) / H, .75], [high / H, 1], [phone ? .71 : .65, 1], [1, 0]]);
     if (!phone) mask(x.createLinearGradient(0, 0, W, 0), [[0, 0], [.22, 1], [1, 1]]);
     return c;
   }
@@ -411,17 +433,58 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     }
   }
 
+  // The page is changing width (the areas panel sliding): everything keeps its
+  // place in the grove and moves over with it. Cheap enough for every frame;
+  // pictures are stretched meanwhile, so a new scene follows once it settles.
+  // next must be of the same kind (clearing.js).
+  function follow(width, next) {
+    W = width;
+    layout = next;
+    canvas.width = W * dpr;
+    canvas.style.width = `${W}px`;
+    clouds = createClouds({ W, layout, night: sky.night });
+    for (const p of plants) Object.assign(p, (({ x, y }) => ({ x, y }))(layout.place(p.rank, p.i, p.item)));
+    const to = warp(knots0, layout.knots);
+    for (const { blades } of layers) for (const b of blades) b.x = to(b.x0 ??= b.x);
+    was = null;
+  }
+
+  function drawWide(picture) {
+    if (W === W0) { g.drawImage(picture, 0, 0); return; }
+    const a = knots0, b = layout.knots, h = picture.height;
+    for (let i = 0; i < a.length - 1; i++) {
+      g.drawImage(picture, a[i] * dpr, 0, (a[i + 1] - a[i]) * dpr, h, b[i] * dpr, 0, (b[i + 1] - b[i]) * dpr, h);
+    }
+  }
+
   function frame(t) {
+    paint(t);
+    if (!was) return;
+    const f = (t - (began ??= t)) / MELT;
+    if (f >= 1) { was = null; return; }
+    // A true mix of the two, so what is the same in both never flickers.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = css([0, 0, 0], f);
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 1 - f;
+    g.drawImage(was, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  function paint(t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (skyPicture) {
-      g.drawImage(skyPicture, 0, 0);
+      drawWide(skyPicture);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawClouds(g, clouds(Date.now() / 1000), dark);
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     for (const layer of layers) {
-      g.drawImage(layer.picture, 0, 0);
+      drawWide(layer.picture);
       if (!layer.near) continue;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawBlades(layer.blades, t);
@@ -439,10 +502,11 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   // Where a creature can sit: each plant's highest points, clear of the haze.
   // flex: how far that point moves in the wind, per px of its height, so
   // whoever sits there moves exactly as drawBent() bends the stem.
-  const perches = plants.flatMap((p, i) => p.perches.map((q, j) => ({
-    key: `${i}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
+  // The key outlives a rebuild, and so does whoever is sitting there.
+  const perches = () => plants.flatMap(p => p.perches.map((q, j) => ({
+    key: `${p.id}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
     flex: .13 * p.bend * (1 - p.haze * .4) * (q.h / p.h) ** .8,
   })));
 
-  return { frame, perches, phase: sky.phase };
+  return { frame, follow, perches, phase: sky.phase };
 }

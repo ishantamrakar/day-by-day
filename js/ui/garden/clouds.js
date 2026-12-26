@@ -1,58 +1,66 @@
-// UI: the garden's clouds: a few small ones, low on the horizon, drifting west
-// to east behind the hills and the plants.
+// UI: the garden's clouds: thin veils of haze high over the trees, drifting
+// west to east so slowly that you notice only later that they've moved.
 //
-// They were taken out and asked back on the same day (maintainer, 2026-12-23):
-// what mattered was the blank sky above them, so a whole cloud always fits
-// between layout.skyTop and the horizon. Never higher.
+// Light on purpose (maintainer, 2026-12-25). White baked ones couldn't be seen
+// on the white page; given an outline they were blobs. So each is a handful of
+// long, soft strokes in the faint blue of distant air, with no edge anywhere.
 //
 // Where each one is comes from the time alone, because the scene is made anew
 // every few minutes (the light, a resize) and a cloud must not jump then. Each
 // crossing draws its own shape, size, height and speed.
 
+import { css } from './color.js';
 import { stream, between } from './rng.js';
 import { smooth } from './clearing.js';
 
-const ART = new URL('../../../art/life/', import.meta.url);
-// base: how far down the picture the cloud's flat underside is.
-const SHAPES = [['cloud-a', 59.7], ['cloud-b', 62.7], ['cloud-c', 46.7]];
 const FADE = 90; // px over which one appears, clear of the clock
-const LANES = 3; // most in the sky at once
+const LANES = 4; // most in the sky at once
+const PERIOD = 1500; // seconds from one cloud of a lane to its next
+const SHAPES = 6, WIDE = 230, TALL = 34, SHARP = 2; // a picture: WIDE × TALL css px, at SHARP times that
 const pictures = new Map();
 
-// Clouds are a nicety: offline before they were cached, there are none.
-export async function loadClouds(dark) {
-  await Promise.all(SHAPES.map(async ([name]) => {
-    const key = `${name}-${dark ? 'dark' : 'light'}`;
-    if (pictures.has(key)) return;
-    const im = new Image();
-    im.src = new URL(`${key}.webp`, ART);
-    try { await im.decode(); pictures.set(key, im); } catch { /* the next build tries again */ }
-  }));
+function picture(shape, dark) {
+  const key = `${shape} ${dark}`;
+  if (pictures.has(key)) return pictures.get(key);
+  const c = document.createElement('canvas'), rnd = stream(shape * 101 + 5);
+  c.width = WIDE * SHARP;
+  c.height = TALL * SHARP;
+  const g = c.getContext('2d'), color = dark ? [172, 190, 226] : [128, 164, 204];
+  for (let i = 0; i < 9; i++) {
+    // Longest in the middle, trailing off to the sides, on a slight slant.
+    const u = (i + rnd()) / 9, middle = Math.sin(Math.PI * u);
+    const rx = between(rnd, 22, 38) + 26 * middle, ry = between(rnd, 3, 5) + 5 * middle * rnd();
+    const x = rx + (WIDE - 2 * rx) * u, y = TALL * (.62 - .2 * u) + (rnd() - .5) * 9;
+    g.setTransform(rx * SHARP, 0, 0, ry * SHARP, x * SHARP, y * SHARP);
+    const soft = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    [[0, .2], [.35, .13], [.7, .04], [1, 0]].forEach(([at, a]) => soft.addColorStop(at, css(color, a * (dark ? .8 : 1))));
+    g.fillStyle = soft;
+    g.fillRect(-1, -1, 2, 2);
+  }
+  pictures.set(key, c);
+  return c;
 }
 
-// secs → [{ shape, x, y, k, alpha }]: x is the cloud's left edge, y its top,
-// k its size against the picture.
+// secs → [{ shape, x, y, w, h, alpha }]: x, y: the picture's top left.
 export function createClouds({ W, layout, night }) {
-  const { top, skyTop, arc } = layout, from = W * arc.x0 - 30, room = arc.hor - top;
-  const length = W + FADE - from;
+  const { cloudTop, arc } = layout, from = W * arc.x0 - 30, room = arc.hor - cloudTop;
   return secs => Array.from({ length: LANES }, (_, lane) => {
-    const period = length / 1.7 + lane * 47; // the slowest just makes it; unequal, so they never march in step
-    const turn = secs / period + lane / LANES, n = Math.floor(turn);
+    // Counted in crossings, not px, so a wider page moves no cloud out of turn.
+    // Evenly started, so the sky is never empty or crowded; each a little late
+    // and at its own pace, so they never march in step.
+    const turn = secs / PERIOD + lane / LANES, n = Math.floor(turn);
     const rnd = stream(n * 31 + lane * 7919);
-    const shape = Math.floor(rnd() * SHAPES.length), base = SHAPES[shape][1];
-    const k = room / base * between(rnd, .7, 1);
-    const y = skyTop + rnd() * (arc.hor - skyTop - base * k);
-    const gone = (turn - n) * period * between(rnd, 1.8, 3.2);
-    return { shape, x: from + gone, y, k, alpha: smooth(0, FADE, gone) * between(rnd, .85, 1) * (night ? .45 : 1) };
+    const shape = Math.floor(rnd() * SHAPES), k = room / 82 * between(rnd, .6, 1.05);
+    const y = cloudTop + rnd() * room * .14;
+    const gone = ((turn - n) * between(rnd, 1.13, 1.35) - .12 * rnd()) * (W + FADE - from);
+    return { shape, x: from + gone, y, w: WIDE * k, h: TALL * k, alpha: smooth(0, FADE, gone) * between(rnd, .75, 1) * (night ? .7 : 1) };
   }).filter(c => c.alpha > 0 && c.x < W);
 }
 
 export function drawClouds(g, clouds, dark) {
   for (const c of clouds) {
-    const im = pictures.get(`${SHAPES[c.shape][0]}-${dark ? 'dark' : 'light'}`);
-    if (!im) continue;
     g.globalAlpha = c.alpha;
-    g.drawImage(im, c.x, c.y, im.width * c.k, im.height * c.k);
+    g.drawImage(picture(c.shape, dark), c.x, c.y, c.w, c.h);
   }
   g.globalAlpha = 1;
 }

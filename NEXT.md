@@ -99,6 +99,8 @@
         a. The page, its plots, one opened with "Growing now", Garden in the dock (Settings left the phone's bar), 2026-12-25.
         a2. The growth rule settled (2026-12-25): sizes side by side, species from how you work (as decided 2026-12-16; don't
            propose a fixed order again), later smalls slower, the seedling taller every session, one line on the wrap-up.
+        a3. Today's garden, the maintainer's list (2026-12-25): the areas panel resets nothing, slower creatures that stay for
+           minutes, no bird under the cards, clouds as light haze (not blobs), high and slow, a sun and moon clear of the hill, a grey-brown squirrel, the good-spell glow a neon of the area's own colour.
         b. Next: tap a plant for its story (a sheet on phones), the Collection tab, a butterfly or two (`createLife`
            takes `visitors`).
         c. Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost

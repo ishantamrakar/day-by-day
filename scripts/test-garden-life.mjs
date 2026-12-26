@@ -13,6 +13,8 @@ import { runSuite, booted, newContext, markOnboarded, settled } from './harness.
 import { canAppear, createScheduler, dayNumber, inDates } from '../js/ui/garden/schedule.js';
 import { stream } from '../js/ui/garden/rng.js';
 import { VISITORS } from '../js/ui/garden/visitors.js';
+import { clearing } from '../js/ui/garden/clearing.js';
+import { lightAt } from '../js/ui/garden/scene.js';
 import { existsSync, readFileSync } from 'node:fs';
 
 const at = s => new Date(s);
@@ -108,31 +110,32 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   const blank = await page.evaluate(async () => {
     const { createScene } = await import('/js/ui/garden/scene.js');
     const { clearing } = await import('/js/ui/garden/clearing.js');
-    const { loadClouds, createClouds } = await import('/js/ui/garden/clouds.js');
-    await Promise.all([loadClouds(false), loadClouds(true)]);
+    const { createClouds, drawClouds } = await import('/js/ui/garden/clouds.js');
     const out = { glare: [], top: [], lampSeen: [], cloudsHigh: 0, cloudsSeen: 0, shapes: new Set() };
     for (const phone of [false, true]) {
       const W = phone ? 390 : 1100, H = phone ? 118 : 212, ground = phone ? 84 : 137;
-      const layout = clearing({ W, ground, phone, n: 1, clear: phone ? 0 : 222 }), line = ground * .4;
+      const layout = clearing({ W, ground, phone, n: 1, clear: phone ? 0 : 222 });
       const c = createClouds({ W, layout, night: false });
-      for (let s = 0; s < 40000; s += 20) for (const { shape, y, k } of c(s)) {
+      for (let s = 0; s < 120000; s += 60) for (const { shape, y, w, h } of c(s)) {
         out.cloudsSeen++;
-        out.shapes.add(`${shape} ${k.toFixed(3)}`);
-        if (y < ground * .24 - .01 || y + 46 * k > layout.arc.hor + .01) out.cloudsHigh++;
+        out.shapes.add(`${shape} ${w.toFixed(1)}`);
+        if (y < 0 || y + h > ground * .5) out.cloudsHigh++;
       }
-      // Clouds may cross the sun's line, so look when none does.
+      // Clouds may cross the sun's line, so look at the sun when none is near.
+      const mid = W * (layout.arc.x0 + (layout.arc.x1 - layout.arc.x0) / 2), reach = phone ? 25 : 40;
       let quiet = 0;
-      while (c(quiet).some(({ y }) => y < line)) quiet += 5;
+      while (c(quiet).some(({ x, w }) => x < mid + reach && x + w > mid - reach)) quiet += 5;
       const now = Date.now;
       Date.now = () => quiet * 1000;
       for (const night of [false, true]) for (const altitude of [3, 25, 60, 90]) {
+        const line = ground * (night ? .24 : .1); // the sun's own line is higher
         const canvas = document.createElement('canvas');
         createScene({
           canvas, W, H, phone, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [],
           sky: { phase: night ? 'night' : 'day', night, low: 0, dusk: 0, light: [255, 230, 190], body: { azimuth: 180, altitude }, moon: { illumination: 1, waxing: true } },
         }).frame(0);
-        const k = canvas.width / W, solid = (y0, y1) => {
-          const d = canvas.getContext('2d').getImageData(0, y0 * k, canvas.width, (y1 - y0) * k).data;
+        const k = canvas.width / W, solid = (y0, y1, x0 = mid - reach, x1 = mid + reach) => {
+          const d = canvas.getContext('2d').getImageData(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k).data;
           let most = 0;
           for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]);
           return most / 255;
@@ -140,16 +143,55 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
         out.glare.push(solid(0, line * .9));
         // Near the horizon it is meant to be half behind the hill.
         if (altitude > 20) out.lampSeen.push(solid(line, layout.arc.hor - 2 - 8 * (phone ? .62 : 1)));
-        out.top.push(solid(0, ground * .24 - 2));
+        out.top.push(solid(0, line - 2));
       }
       Date.now = now;
     }
+    // They were there for two days and nobody could see them, white on a white
+    // page; then they were solid blobs. How much a page changes where they are.
+    out.contrast = [false, true].map(dark => {
+      const W = 1100, layout = clearing({ W, ground: 137, phone: false, n: 1, clear: 222 }), c = createClouds({ W, layout, night: false });
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = 137;
+      const g = canvas.getContext('2d'), page = dark ? 30 : 240;
+      let least = 255, solid = 0, fewest = 9;
+      for (let s = 0; s < 12000; s += 300) {
+        g.fillStyle = `rgb(${page}, ${page}, ${page})`;
+        g.fillRect(0, 0, W, 137);
+        drawClouds(g, c(s), dark);
+        const d = g.getImageData(0, 0, W, 137).data;
+        let most = 0;
+        for (let i = 0; i < d.length; i += 4) most = Math.max(most, Math.abs(d[i] - page));
+        least = Math.min(least, most);
+        solid = Math.max(solid, most);
+        fewest = Math.min(fewest, c(s).filter(({ x }) => x < W - 40).length);
+      }
+      return [least > 18 || least, solid < 85 || solid, fewest >= 2 || fewest];
+    });
     return { ...out, shapes: out.shapes.size };
   });
+  // At 1pm on a winter day the hill cut the sun in half.
+  const hidden = [], late = [], noon = [];
+  for (const phone of [false, true]) for (const W of phone ? [360, 430] : [700, 1030, 1350, 1950]) for (const night of [false, true]) {
+    const layout = clearing({ W, ground: phone ? 84 : 137, phone, n: 3, clear: phone ? 0 : 222 });
+    for (let azimuth = 80; azimuth <= 280; azimuth += 20) for (const altitude of [0, 8, 15, 25, 48, 90]) {
+      const { x, y, r } = lightAt({ layout, W, phone, sky: { night, low: altitude < 15 ? .8 : 0, body: { azimuth, altitude } } });
+      const bottom = layout.layers[0].ground(x) - (y + r);
+      if (altitude >= 8 && bottom < 0) hidden.push([W, azimuth, altitude, Math.round(bottom)]);
+      if (altitude === 0 && Math.abs(bottom + r) > 1) late.push([W, azimuth]);
+    }
+    // Noon at Christmas is only 28 degrees up, and looked like mid-morning.
+    const at = (altitude) => lightAt({ layout, W, phone, sky: { night, low: 0, body: { azimuth: 180, altitude } } }).y;
+    noon.push((at(8) - at(28)) / (at(8) - at(90)) > .55 && at(50) > at(65));
+  }
+  check('the sun and moon stand whole above the hill once they\'re up, and set behind it', [hidden, late], [[], []]);
+  check('a low winter noon already stands high, and summer still climbs past it', noon.filter((ok) => !ok), []);
   check('no sun or moon above the line, however high they really are', blank.glare.filter(a => a > .6), []);
-  check('and above the stars\' line there is only a breath of light', blank.top.filter(a => a > .3), []);
+  check('and above it there is only a glow', blank.top.filter(a => a > .45), []);
   check('and they still show below it', blank.lampSeen.filter(a => a < .9), []);
-  check('a cloud stays under its own, higher line, and no two crossings are alike',
+  check('there are always clouds; they show on a light page and a dark one, and only as haze', blank.contrast, [[true, true, true], [true, true, true]]);
+  check('clouds keep to the upper half of the sky, and no two crossings are alike',
     [blank.cloudsHigh, blank.cloudsSeen > 1000, blank.shapes > 100], [0, true, true]);
 
   console.log('  — whole visits, every creature, computer and phone');
@@ -158,7 +200,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   const visits = await page.evaluate(async () => {
     const [{ createLife }, { VISITORS: all }, { stream: luck }, { clearing }] = await Promise.all(
       ['life', 'visitors', 'rng', 'clearing'].map(f => import(`/js/ui/garden/${f}.js`)));
-    const wrong = { endless: [], alike: [], tooHigh: [], broken: [], drySips: [] }, drank = new Set();
+    const wrong = { endless: [], alike: [], tooHigh: [], broken: [], drySips: [], underground: [], short: [], fast: [] }, drank = new Set();
     for (const phone of [false, true]) for (const v of all) {
       const W = phone ? 390 : 880, ground = phone ? 84 : 137, top = ground * .4, size = phone ? .72 : 1;
       const L = clearing({ W, ground, phone, n: 3, clear: phone ? 0 : 100, gapX: phone ? null : 420 });
@@ -177,7 +219,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
         let t = 0, came = false, story = '';
         life.tick(t += .04); // it is sent for…
         while (!life.here.length) await new Promise(ok => { setTimeout(ok, 1); }); // …and its art loads
-        for (; t < 200 && !(came && !life.here.length); t += .04) {
+        for (; t < 700 && !(came && !life.here.length); t += .04) {
           life.tick(t);
           came = came || life.here.length > 0;
           for (const d of front.children) {
@@ -185,6 +227,12 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
             if (!m) { if (d.style.transform) wrong.broken.push(name); continue; }
             const x = +m[1], y = +m[2];
             if (!Number.isFinite(x + y)) wrong.broken.push(name);
+            // Its feet, not its picture: a frame has room under them.
+            if (d.firstChild && y + +d.style.transformOrigin.split(' ')[1].slice(0, -2) > ground + 7 * size) wrong.underground.push(name);
+            if (d.firstChild && !v.rare) {
+              if (d.lastX > -500 && Math.abs(x - d.lastX) / .04 > 110 * size) wrong.fast.push(`${name} ${Math.round(Math.abs(x - d.lastX) / .04)}`);
+              d.lastX = x;
+            }
             if (+d.style.opacity > .02 && y + d.offsetHeight < top - 1) wrong.tooHigh.push(name);
             if (d.style.border) { // a ripple: only on the water
               drank.add(v.id);
@@ -194,7 +242,8 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
           }
           if (Math.round(t / .04) % 50 === 0) story += front.firstElementChild?.style.transform;
         }
-        if (t >= 200) wrong.endless.push(name);
+        if (t >= 700) wrong.endless.push(name);
+        if (t < 60 && v.id !== 'sleigh') wrong.short.push(`${name} ${Math.round(t)}s`);
         seen.add(story);
         life.clear();
         front.remove();
@@ -206,6 +255,9 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('every visit ends by itself', visits.endless, []);
   check('no two visits are alike', visits.alike, []);
   check('nobody goes into the empty top of the scene', visits.tooHigh, []);
+  check('nobody flies below the ground, where the cards would cut it off', visits.underground, []);
+  check('they stay: a minute at the very least', visits.short, []);
+  check('nobody everyday goes faster than you can comfortably follow', visits.fast, []);
   check('nobody is ever drawn nowhere', visits.broken, []);
   check('birds, squirrels, foxes and reindeer drink, and only from the stream', [visits.drank, visits.drySips], [['bluebird', 'fox', 'reindeer', 'robin', 'squirrel'], []]);
 
@@ -265,8 +317,31 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
     const r = document.querySelector('.garden-life img[src*="squirrel"]').parentElement.getBoundingClientRect();
     return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.garden-scene');
   }), false);
+  // Opening the areas panel makes the page narrower. It used to send every
+  // creature away and lay the grass anew.
+  const whole = () => p.evaluate(() => { const c = document.querySelector('.garden-scene canvas'); return [c.clientWidth, c.width / c.clientWidth]; });
+  const [wide] = await whole();
+  await p.evaluate(() => { document.querySelector('.garden-life img').parentElement.dataset.same = 'yes'; });
+  const toggle = () => p.evaluate(() => { const shut = document.getElementById('sidebar-expand-btn'); (shut.offsetParent ? shut : document.getElementById('sidebar-close')).click(); });
+  await toggle();
+  await p.waitForFunction(was => document.querySelector('.garden-scene canvas').clientWidth !== was, wide);
+  const resting = () => p.waitForFunction(() => !document.getAnimations().some(a => a.transitionProperty === 'padding-left'));
+  await resting();
+  await p.clock.runFor(1000);
+  await settled(p);
+  const inside = () => p.evaluate(() => {
+    const el = document.querySelector('.garden-life [data-same]'), r = el && el.getBoundingClientRect(), host = document.querySelector('.garden-scene').getBoundingClientRect();
+    return [!!el, !!el && r.right > host.left && r.left < host.right,
+      Math.abs(host.left - (document.getElementById('col-left').getBoundingClientRect().left - 40)) <= 1];
+  });
+  check('opening or closing the areas panel sends nobody away', await inside(), [true, true, true]);
+  await toggle();
+  await resting();
+  await p.clock.runFor(1000);
+  await settled(p);
+  check('…nor does putting it back', [await inside(), (await whole())[0]], [[true, true, true], wide]);
   const before = await pose(p);
-  await p.clock.runFor(3000);
+  await p.clock.runFor(8000);
   check('it moves', await pose(p) !== before, true);
   await p.evaluate(() => { location.hash = '#history'; });
   await p.waitForFunction(() => document.documentElement.dataset.view === 'history');

@@ -36,7 +36,7 @@ export function canAppear(v, now) {
 }
 
 export const MAX_AT_ONCE = 2;
-const RARE_WAITS = 180; // seconds a rare visitor waits for a free place
+const RARE_WAITS = 600; // seconds a rare visitor waits for a free place
 
 // memory: { id: { day, n } }, how often each came on its last day; onChange
 // is told when a rare one came, so its limit can outlive the page.

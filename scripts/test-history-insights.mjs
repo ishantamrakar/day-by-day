@@ -242,6 +242,24 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   await finish(100);
   check('a session that extends the same spell doesn\'t say it again', await page.locator('.note-toast').count(), 0);
   const career = await areaColor('career');
+  // As painted, not as asked for: with one neon strength for every area, grey
+  // glowed blue, and the property above was right all along.
+  const painted = await page.evaluate(() => {
+    const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), line = document.querySelector('.spell-glow');
+    const rgb = (c) => { g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const kept = line.style.getPropertyValue('--spell-color');
+    const hue = ([r, g2, b]) => (Math.atan2(Math.sqrt(3) * (g2 - b), 2 * r - g2 - b) * 180 / Math.PI + 360) % 360;
+    const spread = (v) => Math.max(...v) - Math.min(...v);
+    const off = ['#2D6A4F', '#3a86ff', '#ff6b9d', '#8d99ae'].map((c) => {
+      line.style.setProperty('--spell-color', c);
+      const shown = rgb(getComputedStyle(line, '::after').backgroundColor), own = rgb(c), turn = Math.abs(hue(shown) - hue(own));
+      return { c, turned: Math.min(turn, 360 - turn) > 20, stronger: spread(shown) / spread(own) };
+    });
+    line.style.setProperty('--spell-color', kept);
+    return off;
+  });
+  check('…a neon version of it: the same hue for every area', painted.filter((d) => d.turned), []);
+  check('…a deep green made vivid, and a grey still a grey', [painted[0].stronger > 1.5, painted[3].stronger < 2.5], [true, true]);
   check('…and continued in another area, the glow takes that area\'s colour', [await glowColor(), career !== general], [[career, career], true]);
   await page.clock.fastForward(15 * 60000);
   await page.fill('#success-input', 'Finished the outline');

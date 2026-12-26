@@ -12,7 +12,7 @@
 
 import { currentGarden, gardenStartedOn, openDay, choose } from './garden-data.js';
 import { createPlot, plotWidth, headroom, artKeys } from './plot.js';
-import { plotLine, plotItems, growingRows, plantStory, collectionCards, tradeWords, clearWords, bringBackWords, dayWords, count } from './plot-words.js';
+import { plotLine, plotItems, growingRows, growingKind, plantStory, collectionCards, tradeWords, clearWords, bringBackWords, dayWords, count } from './plot-words.js';
 import { storyCard, openStorySheet, closeStorySheet } from './plant-story.js';
 import { createLife } from './life.js';
 import { PLOT_VISITORS } from './visitors.js';
@@ -381,12 +381,18 @@ function plotPage({ plot, area }) {
   const stage = el('div', 'garden-stage'), { wrap, canvas } = bedCanvas();
   stage.append(heading(area.name, plotLine(plot) + (waiting ? `, ${waiting} waiting for room` : '')), wrap);
 
-  const side = el('section', 'garden-side'), rows = growingRows(plot);
+  const side = el('section', 'garden-side'), rows = growingRows(plot), lead = growingKind(plot);
   side.setAttribute('aria-labelledby', 'garden-growing');
   const title = el('h3', 'garden-side-title', rows.length ? 'Growing now' : 'Nothing growing yet');
   title.id = 'garden-growing';
   side.append(title);
   const icons = rows.map(r => {
+    // Above the area's own three, after any kind brought back.
+    if (lead && r.size === 'small' && !r.back) {
+      const p = el('p', 'garden-side-lead', lead.why);
+      if (lead.kind) p.prepend(el('strong', '', lead.kind), ' ');
+      side.append(p);
+    }
     const row = el('div', 'garden-grow'), pic = el('span', 'garden-grow-pic'), body = el('div'), c = smallCanvas();
     const top = el('p', 'garden-grow-top'), bar = el('span', 'garden-grow-bar'), fill = el('span');
     pic.setAttribute('aria-hidden', 'true');
@@ -395,16 +401,17 @@ function plotPage({ plot, area }) {
     fill.style.width = `${Math.round(r.done * 100)}%`;
     bar.setAttribute('aria-hidden', 'true'); // the numbers beside it say it
     bar.append(fill);
-    body.append(top, bar, el('p', 'garden-grow-note', r.note));
+    body.append(top, bar);
+    if (r.note) body.append(el('p', 'garden-grow-note', r.note));
     row.append(pic, body);
     side.append(row);
-    return { canvas: c, key: r.species ? `${r.species}-${{ small: 0, shrub: 1, tree: 2 }[r.size]}` : 'seed', color: area.color };
+    return { canvas: c, key: r.species ? `${r.species}-${{ small: 0, shrub: 1, tree: 2 }[r.size]}` : r.fed ? 'seedling' : 'seed', color: area.color };
   });
   if (!plot.inFocus && (!rows.length || rows.some(r => !r.back))) {
     side.append(el('p', 'garden-side-note', rows.length
       ? `${rows.some(r => r.back) ? 'The others' : 'These'} wait while ${area.name} is out of today's focus.`
       : `A seed starts here when ${area.name} is in today's focus.`));
-  }
+  } else if (lead) side.append(el('p', 'garden-side-note', 'Every hour here grows all three.'));
 
   if (plot.plants.some(p => p.pos)) side.append(el('p', 'garden-side-note', 'Tap a plant for its story.'));
   const usual = editing ? editPanel(plot) : [...side.childNodes];

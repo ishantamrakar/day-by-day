@@ -112,6 +112,9 @@
            To try on the real iPhone: dragging a plant with a finger.
         d. Built 2026-12-26: the sidebar cards' old growth stages are gone (plant, 24h bar, toast, `js/core/growth.js`), and
            the art's sources are in `scripts/art/` (rebuilds byte for byte).
+        e. "Growing now" says the kind once, and none before 3 days and 3 sessions, or 5 days by hand (2026-12-26): the
+           maintainer read Evenleaf on all three rows as a mistake. The kind is how you work, the size how much time.
+     Under discussion: start and end times for hand-added time (not agreed yet), as its own branch after the garden.
      **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:

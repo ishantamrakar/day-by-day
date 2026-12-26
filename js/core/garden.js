@@ -66,6 +66,11 @@ export const GARDEN_RULES = Object.freeze({
   // How the sessions that fed a plant decide its species (decideSpecies).
   species: Object.freeze({
     minSessions: 3,         // fewer, and the session rules don't apply
+    // When a growing plant's kind is first said aloud (sayLeaning). Two days out
+    // of two is "nearly every day", so without this everyone began as Evenleaf
+    // (maintainer, 2026-12-26). It changes what's said, never what grows.
+    sayDays: 3,             // …with minSessions
+    sayDaysByHand: 5,       // …with fewer: hand-added time says little about when
     sharedShare: 0.5,       // of session minutes in sessions shared with another area
     weekendShare: 0.6,      // of fed hours on Saturdays and Sundays
     deepSessionMins: 90,    // a "long deep" session
@@ -235,6 +240,14 @@ export function decideSpecies({ sessions = [], feedDays = [], hours100 = 0, week
   else if (enough && facts.focusPct != null && facts.focusPct >= rules.clearFocusPct) species = 'clearbloom';
   else if (facts.steadyShare >= rules.steadyShare) species = 'evenleaf';
   return { species, facts };
+}
+
+// What a growing plant would be if it matured now, or null while that would
+// be a guess.
+export function sayLeaning(growing, rules = GARDEN_RULES.species) {
+  const days = growing.feedDays.length;
+  const enough = growing.sessions.length >= rules.minSessions ? days >= rules.sayDays : days >= rules.sayDaysByHand;
+  return enough ? decideSpecies(growing).species : null;
 }
 
 // The heritage plant's size for an area's hours before the garden, or null.
@@ -809,8 +822,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
         days: nur.feedDays.length, needDays: tier.days,
         spanDays: fed ? nur.feedDays[nur.feedDays.length - 1] - nur.feedDays[0] + 1 : 0, needSpanDays: tier.spanDays,
         startedOn: fed ? dayStr(nur.feedDays[0]) : null,
-        // What it would be if it matured now; it can still change.
-        leaning: fed ? decideSpecies(nur).species : null,
+        leaning: sayLeaning(nur), // it can still change
       };
     };
     return {

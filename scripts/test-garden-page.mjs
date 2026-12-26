@@ -13,7 +13,7 @@
 // - on a phone, the dock's five fit and Settings can still be reached.
 import { SPECIES } from '../js/core/garden.js';
 import { runSuite, booted, newContext, markOnboarded } from './harness.mjs';
-import { plotLine, plotItems, growingRows, plantStory, collectionCards } from '../js/ui/garden/plot-words.js';
+import { plotLine, plotItems, growingRows, growingKind, plantStory, collectionCards } from '../js/ui/garden/plot-words.js';
 
 await runSuite('Garden page', 8351, async ({ page, check }) => {
   // ── The words, from made-up plots ──
@@ -32,6 +32,18 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
     growingRows(plot([], { nursery: nursery(grow(26, 14, 20)) }))[1].amount,
     growingRows(plot([], { nursery: nursery(grow(26, 14, 20)) }))[1].note, growingRows(plot([])).length,
   ], ['20h of 20h, 9 of 12 days', 'Nearly grown', 'It has its hours. It needs 1 more day to settle', 0]);
+  // The kind said once: three rows each naming Evenleaf read as three facts.
+  const lean = (s, b, t) => plot([], { nursery: { small: grow(1, 1, 1, s), shrub: grow(1, 1, 1, b), tree: grow(1, 1, 1, t) } });
+  const says = (p) => [growingKind(p).kind, ...growingRows(p).map((r) => r.note)];
+  check('the kind is said once, and on a row only where it differs or can\'t be told yet', [
+    says(lean('dawnpane', 'dawnpane', 'dawnpane')), says(lean(null, 'dawnpane', 'spirereed')), says(lean('dawnpane', 'dawnpane', 'spirereed')), says(lean(null, null, null)),
+  ], [['Looks like Dawnpane.', '', '', ''], ['Looks like Spirereed.', 'Too early to tell what kind', 'This one looks like Dawnpane', ''],
+    ['Looks like Dawnpane.', '', '', 'This one looks like Spirereed'], ['', '', '', '']]);
+  const next = lean('dawnpane', 'dawnpane', 'dawnpane');
+  next.nursery.small = grow(0, 0, 0, null);
+  check('…one not begun yet waits for its first hour', growingRows(next)[0].note, 'Starts with the next hour');
+  check('…too early for all: it says so', [growingKind(lean(null, null, null)).why, growingKind(plot([], { nursery: none })).why, growingKind(plot([]))],
+    ['Too early to tell what kind. How you work will decide.', 'They start with the first hour. How you work decides the kind.', null]);
   const drawn = plotItems(plot([plant('a', 'withered', 0), { ...plant('b', 'healthy', 0), pos: null }], { nursery: none }));
   check('drawn: the plants with a place, as they fare, and one seed', drawn.map((i) => i.key).sort(), ['evenleaf-0-withered', 'seed']);
 

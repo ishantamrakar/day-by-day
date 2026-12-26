@@ -42,10 +42,42 @@ export function plotItems(plot) {
   return items.sort((a, b) => a.y - b.y);
 }
 
+// The kind most of the three look like; in a tie, the one with the longest
+// record (the tree, then the shrub). null while it's too early to say.
+function commonKind(plot) {
+  const kinds = ['tree', 'shrub', 'small'].map(s => plot.nursery[s].leaning).filter(Boolean);
+  const times = k => kinds.filter(x => x === k).length;
+  return kinds.reduce((best, k) => (best && times(best) >= times(k) ? best : k), null);
+}
+
+// The habit behind each kind, as it's going now (the rule: decideSpecies, core/garden.js).
+const HABIT = {
+  mendvine: 'You came back here after a while away.',
+  braidstem: 'Most of your time here is shared with another area.',
+  hearthorb: 'Most of your time here is on weekends.',
+  spirereed: 'Most of your time here is in long sessions.',
+  prismfern: 'Most of your time here is in short sessions, two or more a day.',
+  dawnpane: 'Most of your time here is in the morning.',
+  lanternbell: 'Most of your time here is in the evening or at night.',
+  clearbloom: 'Your sessions here are clear and focused.',
+  evenleaf: 'You give this time nearly every day.',
+  meadowglass: 'You work here in all sorts of ways.',
+};
+
+// Said once, above the three: the kind is how you work, the size how much time
+// (maintainer, 2026-12-26: the same kind on every row read as three facts).
+// → { kind, why }, or null with nothing of the area's own growing.
+export function growingKind(plot) {
+  if (!plot.nursery) return null;
+  const kind = commonKind(plot);
+  if (kind) return { kind: `Looks like ${speciesInfo(kind).name}.`, why: HABIT[kind] };
+  return { kind: '', why: fed(plot) ? 'Too early to tell what kind. How you work will decide.' : 'They start with the first hour. How you work decides the kind.' };
+}
+
 const LABEL = { small: 'Small', shrub: 'Shrub', tree: 'Tree' };
 
 // What is growing in a plot: any kind brought back, then its own three at once:
-// [{ size, label, species, done (0–1), amount, note, back }], or [] when none are.
+// [{ size, label, species, fed, done (0–1), amount, note ('' for none), back }], or [] when none are.
 export function growingRows(plot) {
   const progress = n => `${formatHours(Math.min(n.hours, n.needHours), '0h')} of ${n.needHours}h, ${Math.min(n.days, n.needDays)} of ${n.needDays} days`;
   const back = plot.seedlings.map(s => ({
@@ -53,15 +85,17 @@ export function growingRows(plot) {
     done: Math.min(1, s.hours / s.needHours, s.days / s.needDays), amount: progress(s),
   }));
   if (!plot.nursery) return back;
+  const kind = commonKind(plot);
   return back.concat(SIZES.map(size => {
     const n = plot.nursery[size], info = speciesInfo(n.leaning);
     const wait = n.needSpanDays - n.spanDays, settling = n.hours >= n.needHours && n.days >= n.needDays && wait > 0;
-    let note = 'Starts with the first hour';
+    let note = '';
     // The one rule the two numbers can't show: a tree also takes its time.
     if (settling) note = `It has its hours. It needs ${count(wait, 'more day')} to settle`;
-    else if (info) note = `Leaning towards ${info.name}: ${info.pattern.charAt(0).toLowerCase()}${info.pattern.slice(1)}`;
+    else if (info && n.leaning !== kind) note = `This one looks like ${info.name}`;
+    else if (kind && !info) note = n.days ? 'Too early to tell what kind' : 'Starts with the next hour';
     return {
-      size, label: LABEL[size], species: n.leaning, note,
+      size, label: LABEL[size], species: n.leaning, fed: n.days > 0, note,
       done: Math.min(1, n.hours / n.needHours, n.days / n.needDays, n.needSpanDays ? n.spanDays / n.needSpanDays : 1),
       // Never past what's asked: "111h of 60h" reads as a mistake.
       amount: settling ? 'Nearly grown' : progress(n),
@@ -85,8 +119,7 @@ export function growthLine(before, after, areaName) {
   const now = after.nursery && after.nursery.small, was = before && before.nursery ? before.nursery.small : { hours: 0, days: 0 };
   if (!now || now.hours <= was.hours) return '';
   if (!was.days) return 'Your seed is a seedling now.';
-  // One day says little about how you work: the lean waits for a second.
-  return `Your seedling grew.${now.days > 1 && now.leaning ? ` It's leaning towards ${speciesInfo(now.leaning).name}.` : ''}`;
+  return `Your seedling grew.${now.leaning ? ` It looks like ${speciesInfo(now.leaning).name}.` : ''}`;
 }
 
 // '3 October', with the year only when it isn't this one's.

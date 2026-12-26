@@ -110,7 +110,7 @@ numbers for gardens already grown if that matters. Grid and footprints are `GRID
                           hours, needHours, days, needDays, spanDays, needSpanDays }],
             // One each, all fed by the same focus hours; null when nothing grows and the area isn't in focus.
             nursery: { small, shrub, tree /* each { hours, needHours, days, needDays, spanDays, needSpanDays,
-                                                    startedOn, leaning } */ } | null }],
+                                                    startedOn, leaning (null: too early to say) } */ } | null }],
   collection: [{ species, name, rarity, size, found, count, alive, lost, converted, lostOn,
                  plants: [{ id, areaId, plantedOn, lostOn, converted, convertedOn, points? }] }],
   skipped: [{ index /* in the log */, type, reason }],

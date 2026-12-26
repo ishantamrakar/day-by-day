@@ -97,7 +97,10 @@
   Under each, its name and one line: how many plants, or, if neglected, how it comes back ("Thirsty. Any time brings it
   back"), never how long it was left. It's for looking at: nothing on it asks for anything.
   - **A plot opens large** (`#garden/<area id>`, so Back and links work) beside **Growing now**: the small, the shrub and
-    the tree growing at once, each with its hours and days, and the species it is leaning towards. One that has its hours
+    the tree growing at once, each with its hours and days. The kind is said once, above them (`growingKind`: "Looks like
+    Dawnpane. Most of your time here is in the morning."), and on a row only when that one differs. Until 3 days and 3
+    sessions, or 5 days without them, it's "Too early to tell" (`sayLeaning`, core; 2026-12-26: two days out of two read
+    as Evenleaf for everyone). One that has its hours
     but not its time yet says "Nearly grown". A plot out of today's focus says its plants wait.
   - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
     Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
@@ -125,7 +128,7 @@
   sizes, and how the hours were worked picks the species. An area's first small is quick (5h over 5 days), the later
   ones take 10h over 8 days, so a plot doesn't fill with sprigs (2026-12-25). No fixed order of sizes: tried and dropped.
   - **Effort shows at once:** the seedling is drawn a little taller after every session (`sproutScale`, showcase.js), and
-    the focus wrap-up has one line on what the session grew ("Your seedling grew. It's leaning towards Dawnpane."),
+    the focus wrap-up has one line on what the session grew ("Your seedling grew. It looks like Dawnpane."),
     following the focus slider. It says nothing when nothing grew.
 - **The garden in a focus session** (2026-12-24; `js/ui/garden/focus-garden.js`): only the area being worked on, small, along
   the foot of the screen (about 15% of a computer's), with what's growing now in the middle in its own light, called "a

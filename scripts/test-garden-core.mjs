@@ -19,7 +19,7 @@
 // history with a long choices log stay fast.
 import { addDays } from '../js/core/history.js';
 import {
-  computeGarden, focusByDayFrom, decideSpecies, heritageSize, plantPoints, replantCost, canConvert, canReplant,
+  computeGarden, focusByDayFrom, decideSpecies, sayLeaning, heritageSize, plantPoints, replantCost, canConvert, canReplant,
   placeOk, nearestPlace, addChoice, layoutPlot, readChoices, gardenStart, GARDEN_RULES, GRID, SPECIES,
 } from '../js/core/garden.js';
 import { archiveDay, loadHistory, configureStorage } from '../js/core/state.js';
@@ -205,6 +205,13 @@ console.log('\nGarden: a plant\'s species comes from how you worked');
 }
 
 // --- Neglect -----------------------------------------------------------------
+// Two days out of two is "nearly every day": everyone's first days read as Evenleaf.
+{
+  const early = (days, n) => sayLeaning({ sessions: Array.from({ length: n }, () => ({ startHour: 9, minutes: 60 })), feedDays: Array.from({ length: days }, (_, i) => i + 1), hours100: 100, weekend100: 0 });
+  check('a kind is named after 3 days and 3 sessions, or 5 days of hand-added time; before that, none',
+    [early(0, 0), early(2, 4), early(3, 2), early(3, 3), early(4, 0), early(5, 0)], [null, null, null, 'dawnpane', null, 'evenleaf']);
+}
+
 console.log('\nGarden: wilting, withering, reviving, and loss');
 {
   // A Prismfern (fragile: wilt 5, wither 14, dead 30) planted on day 4.

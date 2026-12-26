@@ -20,7 +20,7 @@
 import { addDays } from '../js/core/history.js';
 import {
   computeGarden, focusByDayFrom, decideSpecies, heritageSize, plantPoints, replantCost, canConvert, canReplant,
-  placeOk, layoutPlot, readChoices, gardenStart, GARDEN_RULES, GRID, SPECIES,
+  placeOk, nearestPlace, addChoice, layoutPlot, readChoices, gardenStart, GARDEN_RULES, GRID, SPECIES,
 } from '../js/core/garden.js';
 import { archiveDay, loadHistory, configureStorage } from '../js/core/state.js';
 import { HISTORY_KEY, GARDEN_KEY } from '../js/core/keys.js';
@@ -432,6 +432,39 @@ console.log('\nGarden: plants have a place in the round plot');
   const later = garden(daily, 90, { categories: cats, actions: [act(1, 'place', { plantId: 'career#heritage', x: 0, y: -0.5 })] });
   check('a moved plant keeps its spot; new plants fill in around it, still without overlap',
     [plot(later).plants[0].pos, overlapFree(plot(later).plants), plot(later).plants[1].pos], [{ x: 0, y: -0.5 }, true, GRID.anchor]);
+}
+
+// --- A plant that finishes after a choice made the same day -----------------------
+// Growth is replayed before choices, so without care the evening's new plant
+// took the place chosen in the morning, or was traded unseen (2026-12-26).
+console.log('\nGarden: a plant that finishes later the same day gives way');
+{
+  // Career's first small is there on day 4; its next one is planted on day 14.
+  const daily = run(0, 15, i => day(i, { hours: { career: 1 }, focus: ['career'] }));
+  const morning = garden(daily.slice(0, 14), 14);
+  const fresh = plot(garden(daily, 15)).plants.find(p => p.plantedOn === d(14));
+  check('(a second small is planted on day 14, at the free spot nearest the front)', [plot(morning).plants.length, !!fresh], [1, true]);
+  const first = plot(morning).plants[0].id;
+  const move = act(14, 'place', { plantId: first, ...fresh.pos });
+  check('(in the morning that spot is free to move to)', placeOk(morning, { plantId: first, ...fresh.pos }).ok, true);
+  const after = garden(daily, 15, { actions: [move] }), at = id => plot(after).plants.find(p => p.id === id).pos;
+  check('a move made that morning holds; the new plant stands elsewhere',
+    [after.skipped, at(first), !!at(fresh.id) && Math.hypot(at(fresh.id).x - at(first).x, at(fresh.id).y - at(first).y) >= 0.2 - 1e-9], [[], fresh.pos, true]);
+  const cleared = garden(daily, 15, { actions: [act(14, 'clear', { areaId: 'career', plants: [first] })] });
+  check('a plot cleared that morning trades what stood there, not the new one', [plot(cleared).plants.map(p => p.id), cleared.points.earned], [[fresh.id], 5]);
+}
+
+console.log('\nGarden: moving and saving a choice');
+{
+  const g = garden(run(0, 60, i => day(i, { hours: { career: 1 }, focus: ['career'] })), 60);
+  const [a, b] = plot(g).plants;
+  const near = nearestPlace(g, { plantId: a.id, ...b.pos });
+  check('dropped on another plant, it takes the nearest free cell', [near && placeOk(g, { plantId: a.id, ...near }).ok, near && Math.hypot(near.x - b.pos.x, near.y - b.pos.y) < 0.4], [true, true]);
+  check('on its own cell it stays; far outside the plot there is none',
+    [nearestPlace(g, { plantId: a.id, ...a.pos }), nearestPlace(g, { plantId: a.id, x: 2, y: 0 }), nearestPlace(g, { plantId: 'gone', x: 0, y: 0 })], [a.pos, null, null]);
+  const log = { v: 1, startedOn: d(0), actions: [act(1, 'x')], later: 'kept' };
+  check('a choice is added at the end, and the rest is kept', JSON.parse(addChoice(JSON.stringify(log), act(2, 'y'))), { ...log, actions: [...log.actions, act(2, 'y')] });
+  check('…never over a log that can\'t be read or is newer', ['{oops', '{"v":1}', '{"v":2,"actions":[]}'].map(x => addChoice(x, act(1, 'y'))), [null, null, null]);
 }
 
 // --- The day the garden began ---------------------------------------------------

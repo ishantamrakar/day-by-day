@@ -3,7 +3,7 @@
 // One calm line each. A neglected plot is told how it comes back, never how
 // long it was left (CLAUDE.md § Philosophy & Tone).
 
-import { SIZES, SPECIES, speciesInfo, freeSpot, layoutPlot } from '../../core/garden.js';
+import { SIZES, SPECIES, replantCost, speciesInfo, freeSpot, layoutPlot } from '../../core/garden.js';
 import { formatHours } from '../../core/format.js';
 import { grownBy } from './showcase.js';
 
@@ -24,7 +24,7 @@ export function plotLine(plot) {
   if (plants.some(p => p.status === 'withered')) return 'Withered. Any time brings it back';
   if (plants.some(p => p.status === 'wilting')) return 'Thirsty. Any time brings it back';
   if (plants.length) return count(plants.length, 'plant');
-  if (fed(plot)) return 'A seedling, growing';
+  if (fed(plot) || plot.seedlings.length) return 'A seedling, growing';
   if (plot.nursery) return 'A seed, waiting for its first hour';
   return 'Open ground';
 }
@@ -34,7 +34,7 @@ export function plotLine(plot) {
 export function plotItems(plot) {
   const placed = layoutPlot(plot);
   const items = placed.map(p => (p.seedling
-    ? { key: p.days > 0 ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(p), ...off(p) }
+    ? { id: p.id, key: p.days > 0 ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(p), ...off(p) }
     : { id: p.id, key: `${p.species}-${Z[p.size]}${p.status === 'healthy' ? '' : `-${p.status}`}`, species: p.species, z: Z[p.size], sprout: false, ...off(p) }));
   // The spot the next plant would take, so it grows up where it stood.
   const spot = plot.nursery && freeSpot('small', placed);
@@ -44,11 +44,16 @@ export function plotItems(plot) {
 
 const LABEL = { small: 'Small', shrub: 'Shrub', tree: 'Tree' };
 
-// The three plants growing in a plot at once:
-// [{ size, label, species, done (0–1), amount, note }], or [] when none are.
+// What is growing in a plot: any kind brought back, then its own three at once:
+// [{ size, label, species, done (0–1), amount, note, back }], or [] when none are.
 export function growingRows(plot) {
-  if (!plot.nursery) return [];
-  return SIZES.map(size => {
+  const progress = n => `${formatHours(Math.min(n.hours, n.needHours), '0h')} of ${n.needHours}h, ${Math.min(n.days, n.needDays)} of ${n.needDays} days`;
+  const back = plot.seedlings.map(s => ({
+    size: 'small', label: speciesInfo(s.species).name, species: s.species, back: true, note: 'Brought back. Any time here feeds it',
+    done: Math.min(1, s.hours / s.needHours, s.days / s.needDays), amount: progress(s),
+  }));
+  if (!plot.nursery) return back;
+  return back.concat(SIZES.map(size => {
     const n = plot.nursery[size], info = speciesInfo(n.leaning);
     const wait = n.needSpanDays - n.spanDays, settling = n.hours >= n.needHours && n.days >= n.needDays && wait > 0;
     let note = 'Starts with the first hour';
@@ -59,9 +64,9 @@ export function growingRows(plot) {
       size, label: LABEL[size], species: n.leaning, note,
       done: Math.min(1, n.hours / n.needHours, n.days / n.needDays, n.needSpanDays ? n.spanDays / n.needSpanDays : 1),
       // Never past what's asked: "111h of 60h" reads as a mistake.
-      amount: settling ? 'Nearly grown' : `${formatHours(Math.min(n.hours, n.needHours), '0h')} of ${n.needHours}h, ${Math.min(n.days, n.needDays)} of ${n.needDays} days`,
+      amount: settling ? 'Nearly grown' : progress(n),
     };
-  });
+  }));
 }
 
 const nameOf = p => `${p.size === 'small' ? 'small ' : ''}${speciesInfo(p.species).name}${p.size === 'small' ? '' : ` ${p.size}`}`;
@@ -153,3 +158,22 @@ export function collectionCards(collection, areaName, today) {
     cards: cards.sort((a, b) => rank[a.state] - rank[b.state]), // stable: catalogue order within each
   };
 }
+
+// Trading: asked before it's done, since it can't be undone.
+export const tradeWords = plant => ({
+  title: plantStory(plant, '', {}).title,
+  lines: [`Trade it for ${count(plant.points, 'point')}?`,
+    `It leaves the plot for good and stays in your Collection.${plant.status === 'healthy' ? '' : ' It\'s worth more when it\'s well.'}`],
+});
+export const clearWords = plants => ({
+  title: 'Clear this plot',
+  lines: [`Trade ${plants.length === 1 ? 'its one plant' : `all ${plants.length} plants`} for ${count(plants.reduce((n, p) => n + p.points, 0), 'point')}?`,
+    'They leave for good and stay in your Collection. What\'s growing now carries on.'],
+});
+
+// Bringing a lost kind back. where: how many areas have room.
+export const bringBackWords = (species, balance, where) => ({
+  title: `Bring back ${speciesInfo(species).name}`,
+  lines: [`It takes ${replantCost(species)} of your ${balance} points.`,
+    where ? 'A seedling starts in the area you choose, and any time you give that area feeds it.' : 'Every plot is full. Make room in one first.'],
+});

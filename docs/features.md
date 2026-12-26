@@ -109,7 +109,14 @@
     now" is its story.
   - **Collection** (a tab, `#garden-collection`, 2026-12-26): a card for every kind, showing the finest one grown, its area
     and day. Found first, then lost (an empty outline, with the day), then "Not found yet" with how it's grown but not its
-    name. An Heirloom can't be grown, so it's counted only for those who have one. Points don't show here yet.
+    name. An Heirloom can't be grown, so it's counted only for those who have one.
+    A lost kind says what brings it back: with the points, a button to choose an area with room (`wayBack`), where a
+    seedling starts, fed by any time in that area and shown first under "Growing now".
+  - **Edit** (on an open plot, 2026-12-26): dots show where plants can stand. Drag one, and a dashed ring shows the nearest
+    free place, which it takes (`nearestPlace`, core/garden.js); off the plot it goes back. The arrow keys move a focused
+    one. A tap asks to **trade** it for points (the word for `convert`), and "Clear this plot" trades all of them; both ask
+    first, as neither can be undone. Points show only here and on lost kinds. Each choice is saved at once
+    (`daybyday_garden`); Done, Escape or leaving the page ends it.
   - **A butterfly or two** (`PLOT_VISITORS`, visitors.js; `bringLife`, garden-page.js): at the open plot, or at one of those
     on screen. By day outside winter, and a moth at dusk and night, so in winter the day has none. They stay through a
     redraw; the sun and moon don't show on this page.

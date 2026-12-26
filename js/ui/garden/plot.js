@@ -11,6 +11,7 @@
 
 import { hexRgb, mix, css } from './color.js';
 import { shadowFall } from './scene.js';
+import { GRID } from '../../core/garden.js';
 import { drawBent } from './bend.js';
 import { stream as randomStream } from './rng.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
@@ -46,14 +47,18 @@ export function headroom(items, R) {
 }
 
 // R: half the base's width, px. head: room above the base (headroom()).
-// items: [{ key, x, y, z (0 small … 2 tree), species, sprout, grow }],
+// grid: the dots plants can stand on, while editing.
+// items: [{ id (none for what's growing by itself), key, x, y, z (0 small … 2 tree), species, sprout, grow }],
 // back to front.
 // sky: skyLight(). wind(x, t): wind.js; offset: where this canvas starts in it.
 // → { frame(t), t in seconds; choose(id): ring one plant, or none; at(x, y):
 //     the id of the plant there, or null; spots: where each is, for its button;
+//     lift(id, x, y, to): hold a plant up with its foot at x, y, and ring the
+//     place it would take (unit disc, or null); lift(null) puts it back;
+//     unit(x, y): a point as a place on the disc;
 //     perches(): for a butterfly (life.js); ground: the middle of the base }.
 // The sprites must be loaded (tint.js).
-export function createPlot({ canvas, R, head, color, items, dark, sky, wind, offset = 0 }) {
+export function createPlot({ canvas, R, head, color, items, dark, sky, wind, offset = 0, grid = false }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const ry = R * TILT, thick = Math.max(9, R * .07);
   const W = plotWidth(R), H = Math.ceil(head + 2 * ry + thick + R * .16);
@@ -72,15 +77,16 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   const fromRight = side > 0;
   const fall = shadowFall({ x: -side, y: .45, altitude: sky.body.altitude });
 
-  let chosen = null;
+  const spot = ({ x, y }) => ({ x: cx + x * R * STAND, y: cy + y * ry * STAND });
+  let chosen = null, lifted = null;
   const plants = items.map(makePlant).filter(Boolean);
-  const still = paintStill();
+  let still = paintStill();
 
   function makePlant(item) {
     const key = artFor(item), art = sprite(key);
     if (!art) return null;
     const k = art.scale * R / REFERENCE * (1 + .06 * item.y) * sproutScale(item); // nearer is a little larger
-    const w = art.w * k, h = art.h * k, id = item.sprout ? null : item.id;
+    const w = art.w * k, h = art.h * k, id = item.id || null;
     const flip = fromRight && !item.sprout; // the bake is lit from the left
     const draw = img => {
       const c = canvasOf(w * dpr, h * dpr), x = c.getContext('2d');
@@ -94,14 +100,16 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     return {
       id, perches: item.sprout ? [] : art.perches.map(([px, py]) => ({ dx: (flip ? art.w - px : px) * k - bx, h: (art.baseY - py) * k })),
       picture: draw(tinted(key, color, dark ? 'dark' : 'light')), glow: light && draw(light),
-      x: cx + item.x * R * STAND, y: cy + item.y * ry * STAND, w, h,
+      ...spot(item), w, h,
       bx, by: art.baseY * k,
       bend: 1.15 - .28 * item.z, faded: item.key.endsWith('-withered'),
     };
   }
 
-  // Everything that never moves: the base, the ground, shadows, grass.
+  // Everything that never moves: the base, the ground, shadows, grass. Not the
+  // shade of a plant that's being held up.
   function paintStill() {
+    const standing = plants.filter(p => !lifted || p.id !== lifted.id);
     const c = canvasOf(W * dpr, H * dpr), x = c.getContext('2d');
     x.scale(dpr, dpr);
     const oval = (dy = 0, r = 1) => { x.beginPath(); x.ellipse(cx, cy + dy, R * r, ry * r, 0, 0, TAU); };
@@ -150,9 +158,10 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     const moss = dark ? mix([48, 78, 70], rgb, .32) : mix([186, 214, 198], rgb, .22);
     pool(cx, cy, R, moss, [[0, .66], [.55, .54], [.82, .22], [1, 0]]);
     if (up) pool(cx + side * R * .55, cy - ry * .5, R * 1.1, sky.light, [[0, dark ? .14 : .6], [1, 0]]);
-    plants.forEach(p => pool(p.x, p.y, Math.max(10 * R / REFERENCE, p.w * .62), p.faded ? [130, 135, 130] : rgb, [[0, dark ? .42 : .34], [1, 0]]));
-    if (up) plants.forEach(p => paintShadow(x, p));
+    standing.forEach(p => pool(p.x, p.y, Math.max(10 * R / REFERENCE, p.w * .62), p.faded ? [130, 135, 130] : rgb, [[0, dark ? .42 : .34], [1, 0]]));
+    if (up) standing.forEach(p => paintShadow(x, p));
     paintGrass(x);
+    if (grid) paintDots(x);
     x.restore();
 
     // The rim, and where it catches the light.
@@ -173,6 +182,18 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     x.ellipse(cx, cy, R, ry, 0, fromRight ? Math.PI - 1.15 : .35, fromRight ? Math.PI - .35 : 1.15);
     x.stroke();
     return c;
+  }
+
+  function paintDots(x) {
+    const n = Math.round(1 / GRID.step), r = Math.max(1, R * .0055);
+    x.fillStyle = css(dark ? mix(rgb, WHITE, .55) : mix(rgb, [20, 50, 40], .25), .42);
+    for (let i = 1 - n; i < n; i++) for (let j = 1 - n; j < n; j++) {
+      if (Math.hypot(i, j) > n - 1) continue; // the smallest plant's room from the rim
+      const at = spot({ x: i / n, y: j / n });
+      x.beginPath();
+      x.ellipse(at.x, at.y, r, r * .7, 0, 0, TAU);
+      x.fill();
+    }
   }
 
   function paintShadow(x, p) {
@@ -214,7 +235,9 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(still, 0, 0);
     if (chosen) ring(chosen);
-    for (const p of plants) {
+    if (lifted && lifted.to) ring({ ...spot(lifted.to), w: lifted.plant.w }, true);
+    for (const stood of lifted ? [...plants.filter(p => p !== lifted.plant), lifted.plant] : plants) {
+      const p = lifted && stood === lifted.plant ? { ...stood, x: lifted.x, y: lifted.y } : stood;
       const lean = p.h * LEAN * wind(offset + p.x, t) * p.bend;
       const at = [(p.x - p.bx) * dpr, (p.y - p.by) * dpr, lean * dpr];
       drawBent(g, p.picture, ...at);
@@ -226,13 +249,15 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     }
   }
 
-  function ring({ x, y, w }) {
+  function ring({ x, y, w }, dashed) {
     const r = Math.min(R * .115, Math.max(R * .07, w * .42));
     g.beginPath();
     g.ellipse(x * dpr, y * dpr, r * dpr, r * TILT * dpr, 0, 0, TAU);
     g.lineWidth = Math.max(1.6, R * .009) * dpr;
     g.strokeStyle = css(dark ? WHITE : mix(rgb, [20, 50, 50], .25), .85);
+    g.setLineDash(dashed ? [R * .03 * dpr, R * .02 * dpr] : []);
     g.stroke();
+    g.setLineDash([]);
   }
 
   // Their pictures overlap a lot, and a box round one covers its neighbours:
@@ -253,6 +278,13 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   return {
     frame, at, ground: cy,
     choose(id) { chosen = (id && plants.find(p => p.id === id)) || null; },
+    lift(id, x, y, to) {
+      const plant = (id && plants.find(p => p.id === id)) || null, was = lifted;
+      lifted = plant && { id, plant, x, y, to };
+      if (!was !== !lifted) still = paintStill();
+    },
+    unit: (x, y) => ({ x: (x - cx) / (R * STAND), y: (y - cy) / (ry * STAND) }),
+    foot(id) { const p = plants.find(q => q.id === id); return p && { x: p.x, y: p.y }; },
     spots: plants.filter(p => p.id).map(p => ({ id: p.id, x: p.x - p.bx, y: p.y - p.by, w: p.w, h: p.h })),
     perches: () => plants.flatMap(p => p.perches.map((q, j) => ({
       key: `${p.id}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: false,

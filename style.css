@@ -8077,6 +8077,43 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--primary);
   cursor: pointer;
 }
+.garden-bar { display: flex; align-items: center; justify-content: space-between; }
+.garden-edit {
+  min-height: 40px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.08), 0 4px 12px rgba(var(--primary-rgb), 0.08);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.garden-quiet {
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--primary);
+  text-wrap: balance;
+  cursor: pointer;
+}
+.garden-edit:focus-visible, .garden-quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.garden-edit-lead { font-size: var(--fs-body); line-height: 1.55; color: var(--text); }
+.garden-points { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; color: var(--text); }
+.garden-points strong { font-size: var(--fs-title); }
+.garden-points .icon { color: var(--accent); }
+.garden-said:not(:empty) { margin-top: 10px; color: var(--text); }
+.garden-side > .garden-quiet { margin-top: 10px; }
+/* A finger on a plant moves it; anywhere else it scrolls the page. */
+.garden-open--editing .garden-bed { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.garden-open--editing .garden-plant { touch-action: none; cursor: grab; }
+
 .garden-open {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -8102,6 +8139,9 @@ html:not([data-view="history"]) #history-view { display: none; }
 .garden-story-pic { display: flex; align-items: flex-end; min-height: 60px; }
 .garden-story-title { margin-top: 4px; font-size: var(--fs-title); font-weight: 700; }
 .garden-story-now { font-size: var(--fs-small); color: var(--text-muted); }
+/* Answers share the row; a list to choose from wraps. */
+.garden-story-actions, .garden-story-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.garden-story-actions .btn { flex: 1; }
 .garden-story-close { position: absolute; top: 0; right: 0; }
 .garden-story-overlay {
   display: flex;
@@ -8119,6 +8159,11 @@ html:not([data-view="history"]) #history-view { display: none; }
   background: var(--bg);
   box-shadow: 0 -12px 40px rgba(var(--shadow-rgb), 0.16), inset 0 1px 0 rgba(var(--glass-rgb), 0.9);
   animation: add-sheet-up 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+/* With room beside a plot, what still needs a window (bringing a kind back) is a card in the middle. */
+@media (min-width: 1101px) {
+  .garden-story-overlay { align-items: center; }
+  .garden-story-sheet { width: 420px; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .garden-story-sheet { animation: none; } }
 

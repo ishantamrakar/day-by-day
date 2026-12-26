@@ -387,6 +387,21 @@ export function canReplant(garden, { areaId, species } = {}) {
   return replantCheck(plot, species, balance, lost, plot ? occupants(plot) : []);
 }
 
+// The free cell nearest (x, y) for a plant being moved → pos, or null well off
+// the plot. In a full plot the exact cell under a finger is seldom free, so a
+// drop takes the nearest that is; its own always counts.
+const OFF_PLOT = 1.35;
+export function nearestPlace(garden, { plantId, x, y } = {}) {
+  const hit = findIn(garden, plot => occupants(plot).find(p => p.id === plantId));
+  if (!hit || !(Math.hypot(x, y) <= OFF_PLOT)) return null;
+  const others = occupants(hit.plot), r = radius(hit.p.size), far = p => Math.hypot(p.x - x, p.y - y);
+  let best = null;
+  for (const p of CANDIDATES[hit.p.size]) {
+    if (far(p) <= (best ? far(best) - EPS : Infinity) && !overlaps(p.x, p.y, r, others, plantId)) best = p;
+  }
+  return best && { ...best };
+}
+
 // May this plant (or seedling) move to (x, y)? Returns the snapped pos too.
 export function placeOk(garden, { plantId, x, y } = {}) {
   const hit = findIn(garden, plot => occupants(plot).find(p => p.id === plantId));
@@ -405,6 +420,15 @@ export function readChoices(raw) {
     ...(typeof v.startedOn === 'string' && DATE_RE.test(v.startedOn) ? { startedOn: v.startedOn } : {}),
     actions: v.actions,
   };
+}
+
+// The log with one more choice in it, to save; or null when it mustn't be
+// written: unreadable, or from a newer version (as gardenStart).
+export function addChoice(raw, action) {
+  let known = null;
+  try { known = raw ? JSON.parse(raw) : {}; } catch { return null; }
+  if (!known || typeof known !== 'object' || (raw && !Array.isArray(known.actions)) || readChoices(raw).v !== CHOICES_VERSION) return null;
+  return JSON.stringify({ ...known, v: CHOICES_VERSION, actions: [...(known.actions || []), action] });
 }
 
 // The day this garden began, and what to save if that isn't known yet.
@@ -625,6 +649,11 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
     }
   };
 
+  // A day's hours are replayed before its choices, but a plant can finish
+  // growing after a choice was made that day. It wasn't there yet then, so it
+  // gives way: it never undoes a move, a replant or a clearing (2026-12-26).
+  const newcomer = (p, n) => p.plantedOn === dayStr(n) && !p.replanted && !p.seedling && !p.placed;
+
   const apply = ({ a, index, day: n }) => {
     const skip = reason => skipped.push({ index, type: a.type, reason });
     if (a.type === 'convert') {
@@ -635,12 +664,14 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
     } else if (a.type === 'clear') {
       const st = plotById.get(a.areaId);
       if (!st) return skip('no-plot');
-      if (!st.plants.length) return skip('empty');
-      [...st.plants].forEach(p => convert(st, p, n));
+      // `plants`: the ones that stood there when it was asked for.
+      const named = Array.isArray(a.plants) ? st.plants.filter(p => a.plants.includes(p.id)) : [...st.plants];
+      if (!named.length) return skip('empty');
+      named.forEach(p => convert(st, p, n));
     } else if (a.type === 'replant') {
       const st = plotById.get(a.areaId);
       const check = replantCheck(st, a.species, points.earned - points.spent, everLost, st ? occupants(st) : []);
-      if (!check.ok) return skip(check.reason);
+      if (!check.ok && !(check.reason === 'no-room' && st.plants.some(p => newcomer(p, n)))) return skip(check.reason);
       points.spent += check.cost;
       // Its id comes from its place in the log, which never changes
       // (append-only), so a later place or convert can name it.
@@ -660,10 +691,14 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
       const hit = byId.get(a.plantId);
       const living = hit && !hit.p.lostOn && !hit.p.convertedOn
         && (hit.p.seedling ? hit.st.seedlings.includes(hit.p) : hit.st.plants.includes(hit.p));
-      const check = placeCheck(living ? hit.p : null, living ? occupants(hit.st) : [], Number(a.x), Number(a.y));
+      const rest = living ? occupants(hit.st).filter(p => p === hit.p || !newcomer(p, n)) : [];
+      const check = placeCheck(living ? hit.p : null, rest, Number(a.x), Number(a.y));
       if (!check.ok) return skip(check.reason);
       if (!hit.p.pos) hit.st.waiting = hit.st.waiting.filter(x => x !== hit.p);
       hit.p.pos = check.pos;
+      hit.p.placed = true;
+      occupants(hit.st).filter(p => p !== hit.p && p.pos && overlaps(p.pos.x, p.pos.y, radius(p.size), [hit.p], null))
+        .forEach(p => settle(hit.st, p));
       hit.st.freed = true;
     }
     return null;

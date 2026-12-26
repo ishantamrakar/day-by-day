@@ -1,4 +1,5 @@
-// UI: a plant's story, opened from its plot on the Garden page. Beside the plot
+// UI: the Garden page's one card: a plant's story, or a question about it (trade
+// it, clear the plot, bring a kind back). Beside the plot
 // where there is room, else in a sheet from the bottom that follows the modal
 // rules (docs/design-system.md § Modals).
 //
@@ -13,8 +14,10 @@ const el = (tag, className, text) => {
   return n;
 };
 
-// story: plantStory(). draw(canvas) paints the plant. → the element
-export function storyCard({ title, lines }, draw, onClose) {
+// draw(canvas) paints the plant, or null for no picture. actions: [{ label, run,
+// main }], a question's answers; choices: the same, as a list to pick from.
+// → the element
+export function storyCard({ title, lines }, { draw, onClose, actions = [], choices = [] }) {
   const box = el('div', 'garden-story'), pic = el('span', 'garden-story-pic'), canvas = el('canvas');
   const h = el('h3', 'garden-story-title', title), close = el('button', 'cat-modal-close garden-story-close');
   pic.setAttribute('aria-hidden', 'true');
@@ -25,8 +28,25 @@ export function storyCard({ title, lines }, draw, onClose) {
   close.setAttribute('aria-label', 'Close');
   close.innerHTML = icon('x', 14);
   close.addEventListener('click', onClose);
-  box.append(pic, h, ...lines.map((line, i) => el('p', i === lines.length - 1 ? 'garden-story-now' : '', line)), close);
-  draw(canvas);
+  if (draw) box.append(pic);
+  box.append(h, ...lines.map((line, i) => el('p', i === lines.length - 1 ? 'garden-story-now' : '', line)));
+  const answer = (className, { label, run }) => {
+    const b = el('button', className, label);
+    b.type = 'button';
+    b.addEventListener('click', run);
+    return b;
+  };
+  if (choices.length) {
+    const list = el('div', 'garden-story-choices');
+    list.append(...choices.map(c => answer('btn btn-ghost', c)));
+    box.append(list);
+  }
+  if (actions.length) {
+    const row = el('div', 'garden-story-actions');
+    row.append(...actions.map(a => answer(a.main ? 'btn btn-primary' : 'btn btn-ghost', a)));
+    box.append(row);
+  } else box.append(close);
+  if (draw) draw(canvas);
   return box;
 }
 
@@ -45,7 +65,7 @@ export function openStorySheet(card, onClose) {
   overlay.addEventListener('click', e => { if (e.target === overlay) onClose(); });
   document.addEventListener('keydown', onKey, true);
   document.body.append(overlay);
-  card.querySelector('.garden-story-close').focus({ preventScroll: true });
+  card.querySelector('button').focus({ preventScroll: true });
   sheet = () => { overlay.remove(); document.removeEventListener('keydown', onKey, true); };
 }
 

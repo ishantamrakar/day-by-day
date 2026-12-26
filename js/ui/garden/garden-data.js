@@ -7,7 +7,7 @@
 // screens can disagree about what has grown.
 
 import { GARDEN_KEY } from '../../core/keys.js';
-import { computeGarden, focusByDayFrom, readChoices, gardenStart } from '../../core/garden.js';
+import { computeGarden, focusByDayFrom, readChoices, gardenStart, addChoice } from '../../core/garden.js';
 import { storageGet, storageSet } from '../../platform/storage.js';
 
 let ctx = null;
@@ -33,6 +33,15 @@ export const openDay = () => ctx.getState().date;
 
 // The garden as of the open day, or null before boot has wired it.
 export const currentGarden = () => (ctx ? gardenOf(ctx.getState()) : null);
+
+// Something the user chose to do in it: { type, … } (docs/data-model.md §
+// Garden choices). Ask canConvert / canReplant / placeOk first. → was it saved?
+export function choose(action) {
+  const next = addChoice(storageGet(GARDEN_KEY), { ...action, on: openDay(), at: new Date().toISOString() });
+  if (next === null) return false;
+  storageSet(GARDEN_KEY, next);
+  return storageGet(GARDEN_KEY) === next;
+}
 
 // The same with a session that isn't saved yet: what it would do. hours: what
 // each of today's goals would gain, by its place in the list. Nothing is

@@ -10,9 +10,9 @@
 // Today's garden it costs nothing unseen: only plots on screen are drawn, and
 // nothing moves in a hidden tab, in a focus session or under "reduce motion".
 
-import { currentGarden, gardenStartedOn, openDay } from './garden-data.js';
+import { currentGarden, gardenStartedOn, openDay, choose } from './garden-data.js';
 import { createPlot, plotWidth, headroom, artKeys } from './plot.js';
-import { plotLine, plotItems, growingRows, plantStory, collectionCards, dayWords, count } from './plot-words.js';
+import { plotLine, plotItems, growingRows, plantStory, collectionCards, tradeWords, clearWords, bringBackWords, dayWords, count } from './plot-words.js';
 import { storyCard, openStorySheet, closeStorySheet } from './plant-story.js';
 import { createLife } from './life.js';
 import { PLOT_VISITORS } from './visitors.js';
@@ -22,6 +22,7 @@ import { stream as randomStream } from './rng.js';
 import { loadFlora, sprite, tinted, glow } from './tint.js';
 import { hex } from './color.js';
 import { season } from '../../core/sky.js';
+import { canReplant, nearestPlace, placeOk, replantCost, speciesInfo, GRID } from '../../core/garden.js';
 import { currentPlace } from '../place.js';
 import { icon } from '../icons.js';
 
@@ -31,6 +32,11 @@ const SETTLE_MS = 150;          // one redraw for a burst of changes
 const MOST_R = { many: 176, one: 340 };
 const HASH = '#garden', COLLECTION = '#garden-collection';
 const BUTTERFLY_R = 230; // the base's half-width at which a butterfly is as large as on Today
+const CLEAR = '*';          // picked: not a plant but "Clear this plot"
+const DRAG_PX = 5;          // further than this and a press is a drag
+// The furthest back a plant of each size can stand. An open plot keeps room for
+// it there, so moving a plant never makes the page jump.
+const BACK = ['small', 'shrub', 'tree'].map(size => GRID.footprint[size] - 1);
 const Z = { small: 0, shrub: 1, tree: 2 };
 
 const root = document.documentElement;
@@ -58,7 +64,10 @@ let wind = null;
 let sky = null;
 let pictures = [];   // [{ canvas, plot, offset, seen }]
 let flyer = null;    // the plot the butterflies are at: { key, R, front, life, picture }
-let picked = null;   // the id of the plant whose story is open
+let picked = null;   // the id of the plant whose story (or trade) is open, or CLEAR
+let editing = false; // the open plot is being arranged
+let dragging = false;
+let said = '';       // what the last change in Edit did
 let shown = '';      // what the page was made from, to skip a rebuild that changes nothing
 let openId = null;   // the area whose plot is open
 let collecting = false; // the Collection is open
@@ -77,11 +86,15 @@ export function initGardenPage(c) {
   wind = createWind({ rng: randomStream(Date.now()), width: () => host.clientWidth || 1000 });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshGardenPage(); play(); });
   // The theme, the view and a focus session are all marked on <html>.
-  new MutationObserver(() => { if (!visible()) closeStorySheet(); refreshGardenPage(); play(); })
+  new MutationObserver(() => { if (!visible()) leaveEdit(); refreshGardenPage(); play(); })
     .observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-view', 'class'] });
   new ResizeObserver(refreshGardenPage).observe(host);
   reduced.addEventListener('change', play);
-  host.addEventListener('keydown', e => { if (e.key === 'Escape' && picked) { e.stopPropagation(); pick(null); } });
+  host.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || (!picked && !editing)) return;
+    e.stopPropagation();
+    if (picked) pick(null); else setEditing(false);
+  });
   setInterval(() => { if (!document.hidden) refreshGardenPage(); }, LIGHT_MS);
 }
 
@@ -101,7 +114,7 @@ export function showGardenPage() {
   if (was === null && id !== null) listScroll = window.scrollY;
   openId = id;
   collecting = location.hash === COLLECTION;
-  if (was !== openId || wasCollecting !== collecting) { picked = null; closeStorySheet(); }
+  if (was !== openId || wasCollecting !== collecting) leaveEdit();
   build();
   if (was === openId || !host.firstChild) return;
   // Moving between the list and a plot is a page turn: the reader's place and
@@ -109,6 +122,33 @@ export function showGardenPage() {
   window.scrollTo(0, openId === null ? listScroll : 0);
   const next = openId === null ? host.querySelector(`[data-area="${CSS.escape(was)}"]`) : host.querySelector('.garden-title');
   if (next) next.focus({ preventScroll: true });
+}
+
+// Nothing half-done is left open for the next visit.
+function leaveEdit() {
+  closeStorySheet();
+  if (!editing && !picked) return;
+  editing = dragging = false;
+  picked = null;
+  said = '';
+  shown = '';
+}
+
+function setEditing(on) {
+  leaveEdit();
+  editing = on;
+  build();
+}
+
+// A choice made in Edit: saved, then drawn from what was saved. words: said to
+// the reader once it's done.
+async function change(action, words = '') {
+  closeStorySheet();
+  picked = null;
+  said = choose(action) ? words : 'That couldn\'t be saved.';
+  shown = '';
+  await build();
+  if (document.activeElement === document.body) host.querySelector('[data-keep="edit"], .garden-title')?.focus({ preventScroll: true });
 }
 
 function areaFromHash() {
@@ -146,7 +186,7 @@ function plots() {
 }
 
 async function build() {
-  if (!visible()) return;
+  if (!visible() || dragging) return; // a drop builds it
   garden = currentGarden();
   if (!garden) return;
   const all = plots(), open = openId !== null && all.find(p => p.area.id === openId);
@@ -154,7 +194,7 @@ async function build() {
   if (!W) return;
   const today = openDay();
   const slot = Math.floor(Date.now() / LIGHT_MS);
-  const wanted = JSON.stringify([W, dark, slot, today, place.lat, place.lon, collecting, collecting && garden.collection, open ? openId : null, all.map(({ plot, area }) => [plot, area.name, area.color])]);
+  const wanted = JSON.stringify([W, dark, slot, today, place.lat, place.lon, collecting, collecting && garden.collection, garden.points, editing, open ? openId : null, all.map(({ plot, area }) => [plot, area.name, area.color])]);
   if (wanted === shown) return;
   shown = wanted;
 
@@ -183,7 +223,7 @@ async function build() {
   pictures = page.beds.map(({ canvas, items: on, color, R }) => {
     const offset = canvas.parentElement.getBoundingClientRect().left - left;
     const plot = createPlot({
-      canvas, R, head: tallest || headroom(on, R), color, items: on, dark, sky,
+      canvas, R, head: tallest || headroom(page.roomy ? on.map(i => ({ ...i, y: BACK[i.z] })) : on, R), grid: editing, color, items: on, dark, sky,
       wind: (x, t) => (reduced.matches ? 0 : wind.wind(x, t)),
       offset,
     });
@@ -291,6 +331,7 @@ function collectionPage(today) {
     pic.append(canvas);
     card.append(pic, el('strong', '', c.name), el('span', 'garden-card-line', c.line));
     if (c.note) card.append(el('span', 'garden-card-note', c.note));
+    if (c.state === 'lost') card.append(wayBack(c.species, areaOf));
     list.append(card);
     return { canvas, key: specimenKey(c.species, c.size, bare ? '-lost' : ''), color, tall: 112, wide: 140 };
   });
@@ -298,6 +339,33 @@ function collectionPage(today) {
     nodes: [pageTop(found ? `${found} of ${total} kinds found` : 'Every kind you grow is kept here.'), list],
     beds: [], icons, level: false, sizes() {},
   };
+}
+
+// Under a lost kind: how it comes back. Points show only here and in Edit
+// (maintainer, 2026-12-25).
+function wayBack(species, areaOf) {
+  const growing = garden.plots.find(p => p.seedlings.some(s => s.species === species));
+  if (growing) return el('span', 'garden-card-note', `Growing back in ${areaOf(growing.areaId)?.name}`);
+  const { balance } = garden.points, cost = replantCost(species);
+  if (balance < cost) return el('span', 'garden-card-note', `${cost} points bring it back. You have ${balance}`);
+  const b = button('garden-quiet', () => {
+    const open = garden.plots.filter(p => canReplant(garden, { areaId: p.areaId, species }).ok);
+    const close = () => { closeStorySheet(); host.querySelector(`[data-keep="${CSS.escape(b.dataset.keep)}"]`)?.focus({ preventScroll: true }); };
+    openStorySheet(storyCard(bringBackWords(species, balance, open.length), {
+      onClose: close,
+      choices: open.map(({ areaId }) => ({
+        label: areaOf(areaId).name,
+        run() {
+          closeStorySheet();
+          if (choose({ type: 'replant', areaId, species })) openPlot(areaId); else close();
+        },
+      })),
+    }), close);
+  });
+  b.dataset.keep = `back-${species}`;
+  b.textContent = `Bring back for ${cost} points`;
+  b.setAttribute('aria-label', `Bring back ${speciesInfo(species).name} for ${cost} points`);
+  return b;
 }
 
 // Small ones have a finer bake for being drawn large.
@@ -332,18 +400,21 @@ function plotPage({ plot, area }) {
     side.append(row);
     return { canvas: c, key: r.species ? `${r.species}-${{ small: 0, shrub: 1, tree: 2 }[r.size]}` : 'seed', color: area.color };
   });
-  if (!plot.inFocus) {
+  if (!plot.inFocus && (!rows.length || rows.some(r => !r.back))) {
     side.append(el('p', 'garden-side-note', rows.length
-      ? `These wait while ${area.name} is out of today's focus.`
+      ? `${rows.some(r => r.back) ? 'The others' : 'These'} wait while ${area.name} is out of today's focus.`
       : `A seed starts here when ${area.name} is in today's focus.`));
   }
 
   if (plot.plants.some(p => p.pos)) side.append(el('p', 'garden-side-note', 'Tap a plant for its story.'));
-  const growing = [...side.childNodes];
+  const usual = editing ? editPanel(plot) : [...side.childNodes];
+  side.replaceChildren(...usual);
 
   // A button over each plant, for the keyboard and a screen reader; a tap goes
   // to the plant whose glass is under it, whichever button that landed on.
+  const drag = editing && dragPlants(wrap, canvas, plot);
   wrap.addEventListener('click', e => {
+    if (drag && drag.justDropped()) return;
     const own = e.target.closest('.garden-plant'), box = canvas.getBoundingClientRect();
     const hit = e.detail > 0 && pictures[0]?.plot.at(e.clientX - box.left, e.clientY - box.top);
     const id = hit || (own && own.dataset.keep) || null;
@@ -351,38 +422,132 @@ function plotPage({ plot, area }) {
   });
   const show = () => {
     const plant = plot.plants.find(p => p.id === picked), picture = pictures[0];
-    if (!plant) picked = null;
+    if (!plant && picked !== CLEAR) picked = null;
     picture?.plot.choose(picked);
     picture?.plot.frame(performance.now() / 1000);
     wrap.querySelectorAll('.garden-plant').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.keep === picked)));
-    if (!plant) { closeStorySheet(); side.replaceChildren(...growing); side.setAttribute('aria-labelledby', 'garden-growing'); return; }
-    const key = specimenKey(plant.species, plant.size, plant.status === 'healthy' ? '' : `-${plant.status}`);
+    if (!picked) { closeStorySheet(); side.replaceChildren(...usual); side.setAttribute('aria-labelledby', 'garden-growing'); return; }
+    const key = plant && specimenKey(plant.species, plant.size, plant.status === 'healthy' ? '' : `-${plant.status}`);
     const paint = c => drawIcon({ canvas: c, key, color: area.color, tall: 130, wide: 200 }, root.dataset.theme === 'dark');
-    const card = storyCard(plantStory(plant, area.name, { today: openDay(), tendedOn: plot.lastTendedDay }), paint, () => pick(null));
-    if (stacked.matches) { side.replaceChildren(...growing); openStorySheet(card, () => pick(null)); return; }
+    const close = () => pick(null);
+    const ask = (words, draw, no, yes, action) => storyCard(words, { draw, onClose: close, actions: [{ label: no, run: close }, { label: yes, main: true, run: action }] });
+    const worth = plot.plants.reduce((n, p) => n + p.points, 0);
+    const card = !plant
+      ? ask(clearWords(plot.plants), null, 'Keep them', 'Trade them', () => change({ type: 'clear', areaId: plot.areaId, plants: plot.plants.map(p => p.id) }, `Traded for ${count(worth, 'point')}.`))
+      : editing
+        ? ask(tradeWords(plant), paint, 'Keep it', 'Trade it', () => change({ type: 'convert', plantId: plant.id }, `Traded for ${count(plant.points, 'point')}.`))
+        : storyCard(plantStory(plant, area.name, { today: openDay(), tendedOn: plot.lastTendedDay }), { draw: paint, onClose: close });
+    if (stacked.matches) { side.replaceChildren(...usual); openStorySheet(card, () => pick(null)); return; }
     closeStorySheet();
     side.setAttribute('aria-labelledby', 'garden-story-title');
     side.replaceChildren(card);
   };
   const addButtons = () => pictures[0].plot.spots.forEach(s => {
-    const plant = plot.plants.find(p => p.id === s.id), b = el('button', 'garden-plant');
+    const plant = plot.plants.find(p => p.id === s.id), seedling = !plant && plot.seedlings.find(p => p.id === s.id);
+    if (seedling && !editing) return; // its story is its row in "Growing now"
+    const b = el('button', 'garden-plant');
     b.type = 'button';
     b.dataset.keep = s.id;
-    b.setAttribute('aria-label', plantStory(plant, area.name, {}).title);
+    b.setAttribute('aria-label', plant ? plantStory(plant, area.name, {}).title : `${speciesInfo(seedling.species).name} seedling`);
     b.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`;
     wrap.append(b);
   });
 
-  const view = el('div', 'garden-open');
+  const bar = el('div', 'garden-bar');
+  bar.append(back);
+  if (editing || [...plot.plants, ...plot.seedlings].some(p => p.pos)) {
+    const edit = button('garden-edit', () => setEditing(!editing));
+    edit.textContent = editing ? 'Done' : 'Edit';
+    edit.dataset.keep = 'edit';
+    bar.append(edit);
+  }
+  const view = el('div', `garden-open${editing ? ' garden-open--editing' : ''}`);
   view.style.setProperty('--area-color', area.color);
   view.append(stage, side);
   const beds = [{ canvas, items: plotItems(plot), color: area.color }];
   showStory = show;
   return {
-    nodes: [back, view], beds, icons, level: false,
+    nodes: [bar, view], beds, icons, level: false, roomy: true,
     ready() { addButtons(); if (picked) show(); },
     sizes() { beds[0].R = Math.min(MOST_R.one, Math.floor((stage.clientWidth - plotWidth(0)) / 2)); },
   };
+}
+
+// Edit's side: what can be done, the points, and clearing it all.
+function editPanel(plot) {
+  const title = el('h3', 'garden-side-title', 'Editing'), points = el('p', 'garden-points');
+  title.id = 'garden-growing';
+  points.innerHTML = icon('leaf', 18);
+  points.append(el('strong', '', String(garden.points.balance)), garden.points.balance === 1 ? 'point' : 'points');
+  const now = el('p', 'garden-side-note garden-said', said);
+  now.setAttribute('role', 'status');
+  const nodes = [title, el('p', 'garden-edit-lead', 'Drag a plant to move it. Tap one to trade it for points.'), points,
+    el('p', 'garden-side-note', 'Points bring back a kind you\'ve lost, from the Collection.'), now];
+  if (plot.plants.length) {
+    const clear = button('garden-quiet', () => pick(CLEAR));
+    clear.dataset.keep = CLEAR;
+    clear.textContent = 'Clear this plot';
+    nodes.push(clear);
+  }
+  return nodes;
+}
+
+// Moving plants: by hand, or with the arrow keys on a focused one.
+function dragPlants(wrap, canvas, plot) {
+  let held = null, dropped = false;
+  const picture = () => pictures[0].plot, still = () => picture().frame(performance.now() / 1000);
+  const point = e => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const place = (plantId, to) => change({ type: 'place', plantId, x: to.x, y: to.y });
+  const end = () => {
+    const was = held;
+    held = null;
+    if (!was || !was.moved) return null;
+    dragging = false;
+    dropped = true;
+    return was;
+  };
+
+  wrap.addEventListener('pointerdown', e => {
+    dropped = false;
+    if (e.button || !e.isPrimary || !pictures[0]) return;
+    const at = point(e), id = picture().at(at.x, at.y) || e.target.closest('.garden-plant')?.dataset.keep;
+    const foot = id && picture().foot(id);
+    if (foot) held = { id, dx: at.x - foot.x, dy: at.y - foot.y, from: at, moved: false, to: null };
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!held) return;
+    const at = point(e);
+    if (!held.moved) {
+      if (Math.hypot(at.x - held.from.x, at.y - held.from.y) < DRAG_PX) return;
+      held.moved = dragging = true;
+      wrap.setPointerCapture(e.pointerId);
+      if (picked) pick(null);
+    }
+    const x = at.x - held.dx, y = at.y - held.dy;
+    held.to = nearestPlace(garden, { plantId: held.id, ...picture().unit(x, y) });
+    picture().lift(held.id, x, y, held.to);
+    still();
+  });
+  wrap.addEventListener('pointerup', () => {
+    const was = end();
+    if (!was) return;
+    const home = [...plot.plants, ...plot.seedlings].find(p => p.id === was.id)?.pos;
+    if (was.to && (!home || home.x !== was.to.x || home.y !== was.to.y)) place(was.id, was.to);
+    else { picture().lift(null); still(); refreshGardenPage(); }
+  });
+  wrap.addEventListener('pointercancel', () => { if (end()) { picture().lift(null); still(); refreshGardenPage(); } });
+  wrap.addEventListener('keydown', e => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const id = e.target.closest('.garden-plant')?.dataset.keep, p = [...plot.plants, ...plot.seedlings].find(q => q.id === id);
+    if (!step || !p) return;
+    e.preventDefault();
+    // Over whoever is in the way, to the next free place that way.
+    for (let k = 1; k * GRID.step < 2; k++) {
+      const to = placeOk(garden, { plantId: id, x: p.pos.x + step[0] * k * GRID.step, y: p.pos.y + step[1] * k * GRID.step });
+      if (to.ok) { place(id, to.pos); return; }
+    }
+  });
+  return { justDropped: () => { const was = dropped; dropped = false; return was; } };
 }
 
 // Opens a plant's story, or closes it (null).
@@ -392,7 +557,7 @@ function pick(id) {
   picked = id;
   showStory();
   // The keyboard goes back to the plant it came from.
-  if (was && !picked) host.querySelector(`.garden-plant[data-keep="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
+  if (was && !picked) host.querySelector(`[data-keep="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
 }
 
 // A butterfly or two, at one plot: the open one, or in the list one of those on

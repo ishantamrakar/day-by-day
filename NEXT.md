@@ -107,9 +107,10 @@
         a6. The sun and moon cross steadily everywhere, right to left south of the equator (`acrossSky`, 2026-12-26).
         b. Built 2026-12-26: a plant's story (`plant-story.js`; a sheet when stacked), the Collection tab
            (`#garden-collection`), a butterfly or two (`PLOT_VISITORS`; none by day in winter, moths from dusk).
-        c. Next: Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost
-           kind from the Collection. Points show only there. Replanted seedlings need rows in "Growing now".
-        d. Retire the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
+        c. Built 2026-12-26: Edit (drag or arrow keys, Trade, Clear this plot) and bringing back a lost kind from the
+           Collection. A plant finishing later the same day never undoes a choice (`newcomer`, core/garden.js).
+           To try on the real iPhone: dragging a plant with a finger.
+        d. Next: retire the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
      The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:

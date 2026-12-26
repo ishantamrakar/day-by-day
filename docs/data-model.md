@@ -127,11 +127,14 @@ front view.
 { v: 1, startedOn: 'YYYY-MM-DD', // the day the garden began; written once, the first time a version with a garden opens
   actions: [
   { type: 'convert', plantId, on: 'YYYY-MM-DD', at: ISO }, // → points; it leaves the plot, stays in the collection
-  { type: 'clear',   areaId, on, at },                     // converts every living plant in the plot then
+  { type: 'clear',   areaId, plants: [ids], on, at },      // converts the plants named: those that stood there then
   { type: 'replant', areaId, species, on, at },            // a seedling of a species lost before, for points
   { type: 'place',   plantId, x, y, on, at },              // snapped to the grid; refused outside or overlapping
 ] }
 ```
+A day's growth is replayed before its choices, but a plant may finish after a choice made that same day. Such a newcomer
+gives way (2026-12-26): it moves off a place chosen that day, and isn't traded by that day's clearing.
+
 Append-only: an action is never edited or removed, so its index is a stable id (the replanted seedling's). `on`
 decides when it applies, never earlier than the action before it; `at` is informational. The UI asks `canConvert` /
 `canReplant` / `placeOk` before appending, the same checks the replay uses, so the two can't disagree. `readChoices`

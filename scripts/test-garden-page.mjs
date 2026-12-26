@@ -213,6 +213,116 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   // Put back: the harness checks that every hour is on the record.
   await page.evaluate(() => { window.DayByDayApp.getGoals()[0].hours = 0; });
 
+  console.log('  — editing');
+  await page.evaluate(() => { location.hash = '#garden/career'; });
+  await at(page, '#garden/career', 'Career');
+  await page.waitForSelector('.garden-plant');
+  await page.click('.garden-edit');
+  await page.waitForSelector('.garden-open--editing .garden-plant');
+  const log = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('daybyday_garden')).actions);
+  const saved = async (p, n) => { await p.waitForFunction((k) => JSON.parse(localStorage.getItem('daybyday_garden')).actions.length === k, n); return (await log(p)).at(-1); };
+  const drawnAgain = (p) => p.waitForFunction(() => document.querySelector('.garden-bed canvas').dataset.plants);
+  // A plant's foot, on the page, and a place it can be taken hold of.
+  const grip = (p, i) => p.evaluate((n) => { const b = document.querySelectorAll('.garden-plant')[n], r = b.getBoundingClientRect(); return { id: b.dataset.keep, x: r.left + r.width / 2, y: r.bottom - 4 }; }, i);
+  check('Edit says what can be done, and shows the points', await page.evaluate(() => [document.querySelector('.garden-side-title').textContent, document.querySelector('.garden-points').textContent, document.querySelector('.garden-edit').textContent, document.querySelectorAll('.garden-grow').length]),
+    ['Editing', '0points', 'Done', 0]);
+  const one = await grip(page, 0), box = await page.locator('.garden-bed canvas').boundingBox();
+  await page.mouse.move(one.x, one.y);
+  await page.mouse.down();
+  await page.mouse.move(one.x + 20, one.y, { steps: 3 });
+  await page.mouse.move(box.x + box.width * .3, box.y + box.height * .62, { steps: 5 });
+  await page.mouse.up();
+  const put = await saved(page, 1);
+  await drawnAgain(page);
+  const now = await page.evaluate((id) => { const r = document.querySelector(`.garden-plant[data-keep="${CSS.escape(id)}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 4 }; }, put.plantId);
+  check('a plant is dragged to a new place, and stays there', [put.type, Math.abs(now.x - (box.x + box.width * .3)) < box.width * .12, Math.abs(now.x - one.x) + Math.abs(now.y - one.y) > 30], ['place', true, true]);
+  check('…without its trade being asked for', await page.locator('.garden-story').count(), 0);
+  const two = await grip(page, 1);
+  await page.mouse.move(two.x, two.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .5, box.y - 200, { steps: 6 });
+  await page.mouse.up();
+  check('let go of far outside, it goes back', [(await log(page)).length, await page.evaluate(() => document.querySelectorAll('.garden-open--editing').length)], [1, 1]);
+  await page.locator('.garden-plant').first().focus();
+  const focused = await page.evaluate(() => document.activeElement.dataset.keep);
+  await page.keyboard.press('ArrowLeft');
+  const stepped = await saved(page, 2);
+  await page.waitForFunction((id) => document.activeElement.dataset.keep === id, focused);
+  check('the arrow keys move one too, and keep hold of it', [stepped.type, stepped.plantId === focused], ['place', true]);
+
+  await page.keyboard.press('Enter');
+  check('a tap asks before trading, and says what for', await page.evaluate(() => [/^Trade it for \d+ points\?$/.test(document.querySelector('.garden-story p').textContent), [...document.querySelectorAll('.garden-story button')].map((b) => b.textContent)]), [true, ['Keep it', 'Trade it']]);
+  await page.click('.garden-story-actions .btn-ghost');
+  check('…"Keep it" keeps it', [(await log(page)).length, await page.locator('.garden-story').count()], [2, 0]);
+  const before = await page.locator('.garden-plant').count();
+  await page.keyboard.press('Enter');
+  await page.click('.garden-story-actions .btn-primary');
+  const sold = await saved(page, 3);
+  await drawnAgain(page);
+  await page.waitForFunction((n) => document.querySelectorAll('.garden-plant').length === n, before - 1);
+  check('…"Trade it" takes it off the plot, for points', [sold.type, sold.plantId === focused, await page.evaluate(() => [parseInt(document.querySelector('.garden-points').textContent, 10) > 0, /^Traded for \d+ points\.$/.test(document.querySelector('.garden-said').textContent)])], ['convert', true, [true, true]]);
+  await page.reload();
+  await booted(page);
+  await page.waitForSelector('.garden-plant');
+  check('a reload: the choices hold, and nothing is being edited', [await page.locator('.garden-plant').count(), await page.locator('.garden-open--editing').count()], [before - 1, 0]);
+  await page.click('.garden-edit');
+  await page.waitForSelector('.garden-open--editing .garden-plant');
+  await page.click('.garden-side > .garden-quiet');
+  const asked = await page.evaluate(() => document.querySelector('.garden-story').textContent);
+  await page.click('.garden-story-actions .btn-primary');
+  const wiped = await saved(page, 4);
+  await page.waitForFunction(() => document.querySelectorAll('.garden-plant').length === 0);
+  check('"Clear this plot" asks, then trades what stands there', [/^Clear this plotTrade all \d+ plants for \d+ points\?/.test(asked), wiped.type, wiped.plants.length === before - 1], [true, 'clear', true]);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.garden-open--editing') && document.querySelectorAll('.garden-grow').length === 3);
+  check('Escape is Done', true, true);
+
+  console.log('  — a lost kind, brought back');
+  const other = await newContext(page.context().browser(), { viewport: { width: 1400, height: 900 } });
+  const q = await other.newPage();
+  await markOnboarded(q);
+  await q.goto(page.url().split('#')[0]);
+  await booted(q);
+  await q.evaluate(() => {
+    const day = JSON.parse(localStorage.getItem('daybyday_data')).date;
+    const back = (n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    // Mornings in Chores, long ago: Dawnpanes, lost since. Then steady Career.
+    const history = Array.from({ length: 100 }, (_, k) => {
+      const date = back(100 - k), c = k < 20 ? 'chores' : 'career', start = new Date(`${date}T08:00:00`).getTime();
+      return { date, focusCategoryIds: [c], goals: [{ name: c, category: c, hours: 1, progress: 40 }], quickDone: [], distractions: [], successes: [], failures: [],
+        focusSessions: c === 'chores' ? [{ id: `s${k}`, startedAt: start, timestamp: start + 36e5, category: c, totalMins: 60, focusPct: 80 }] : [] };
+    });
+    localStorage.clear();
+    Object.entries({ daybyday_history: history, daybyday_garden: { v: 1, startedOn: back(101), actions: [] },
+      daybyday_data: { date: day, goals: [], distractions: [], quickDone: [], focusCategoryIds: ['career'] } }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
+  });
+  await q.goto(`${page.url().split('#')[0]}#garden-collection`);
+  await q.reload();
+  await booted(q);
+  const lostCard = '.garden-card--lost[data-species="dawnpane"]';
+  await q.waitForSelector(lostCard);
+  check('without the points, a lost kind says what it takes', await q.evaluate((s) => [document.querySelector(s).lastChild.textContent, document.querySelectorAll('.garden-card button').length], lostCard), ['10 points bring it back. You have 0', 0]);
+  await q.evaluate(() => { location.hash = '#garden/career'; });
+  await q.waitForSelector('.garden-plant');
+  await q.click('.garden-edit');
+  await q.waitForSelector('.garden-open--editing .garden-plant');
+  await q.locator('.garden-plant[aria-label*="tree"], .garden-plant[aria-label*="shrub"]').first().focus();
+  await q.keyboard.press('Enter');
+  await q.click('.garden-story-actions .btn-primary');
+  await saved(q, 1);
+  await q.evaluate(() => { location.hash = '#garden-collection'; });
+  await q.click(`${lostCard} .garden-quiet`);
+  const choices = await q.evaluate(() => [...document.querySelectorAll('.garden-story-choices button')].map((b) => b.textContent));
+  await q.click('.garden-story-choices button:has-text("Fitness")');
+  await q.waitForFunction(() => location.hash === '#garden/fitness' && document.querySelector('.garden-grow'));
+  const again = (await log(q)).at(-1);
+  check('with them: choose an area with room, and it starts there', [choices.includes('Fitness') && choices.includes('Career'), again.type, again.species, again.areaId, await q.evaluate(() => [document.querySelector('.garden-grow strong').textContent, document.querySelector('.garden-stage .history-subtitle').textContent, document.querySelectorAll('.garden-story-overlay').length])],
+    [true, 'replant', 'dawnpane', 'fitness', ['Dawnpane', 'A seedling, growing', 0]]);
+  await q.evaluate(() => { location.hash = '#garden-collection'; });
+  await q.waitForSelector(lostCard);
+  check('…and its card says where it is growing', await q.evaluate((s) => document.querySelector(s).lastChild.textContent, lostCard), 'Growing back in Fitness');
+  await other.close();
+
   console.log('  — a butterfly');
   // Midsummer noon where the browser says it is; the clock is ours, so nobody
   // waits. Which plot, and where it lands, is luck.
@@ -266,6 +376,16 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   await p.touchscreen.tap(195, 60);
   await p.waitForFunction(() => !document.querySelector('.garden-story-overlay') && !document.documentElement.classList.contains('modal-open'));
   check('…and a tap outside puts it away', await p.evaluate(() => document.querySelectorAll('.garden-plant[aria-expanded="true"]').length), 0);
+  await p.tap('.garden-edit');
+  await p.waitForSelector('.garden-open--editing .garden-plant');
+  await p.evaluate(() => window.scrollTo(0, 0));
+  const hand = await grip(p, 0), cdp = await ctx.newCDPSession(p);
+  const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await finger('touchStart', hand.x, hand.y);
+  for (let i = 1; i <= 8; i++) await finger('touchMove', hand.x - 7 * i, hand.y - 6 * i);
+  await finger('touchEnd');
+  const slid = await saved(p, 1);
+  check('a finger moves a plant, not the page, and opens no drawer', [slid.type, await p.evaluate(() => [scrollY, document.querySelector('#life-sidebar').getBoundingClientRect().right > 60])], ['place', [0, false]]);
   await p.goBack();
   await p.waitForFunction(() => location.hash === '#garden');
   await p.tap('#garden-tab-collection');

@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><title>bake preview</title>
+<body style="margin:0;background:#eef2ee;font:12px system-ui"><div id="o" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;padding:14px"></div>
+<script type="module">
+import { Baker, toCanvas, GREY } from './render.js'; import { grow, SPECIES } from './species.js';
+window.Baker = Baker; const q = new URLSearchParams(location.search), b = new Baker();
+const lin = h => [1, 3, 5].map(i => Math.pow(Math.max(.02, Math.min(.93, parseInt(h.substr(i, 2), 16) / 255)), 2.2));
+if (q.get('bg')) document.body.style.background = '#' + q.get('bg');
+const px = +(q.get('px') || 4), samples = +(q.get('n') || 96), col = q.get('col'), st = (q.get('st') || 'healthy').split(',');
+for (const s of st) for (const sp of (q.get('sp') || SPECIES.join()).split(',')) for (const z of (q.get('z') || '0,1,2').split(',').map(Number)) {
+  const t0 = performance.now(), P = grow(sp, z, s); b.load(P);
+  const im = b.shoot({ px, samples, tint: col ? lin('#' + col) : GREY, tint2: col && q.get('col2') ? lin('#' + q.get('col2')) : null, pass: +(q.get('pass') || 0), frost: s === 'withered' ? 1 : 0 });
+  const c = toCanvas(im); const g = b.shoot && c;
+  if (!q.get('pass')) { const s2 = toCanvas(b.shoot({ px, samples: samples / 2, pass: 1 })); c.getContext('2d').drawImage(s2, 0, 0); }
+  c.title = `${sp}-${z}`; document.getElementById('o').append(g);
+  console.log(`${sp}-${z} ${s} ${im.w}x${im.h} h=${b.box.y1.toFixed(0)} w=${(b.box.x1 - b.box.x0).toFixed(0)} tris=${b.tris} ${(performance.now() - t0).toFixed(0)}ms`);
+}
+window.ready = true;
+</script>

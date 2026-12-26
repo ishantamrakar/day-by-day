@@ -52,7 +52,7 @@ async function seed(page, day, { history = [], backlog = [] } = {}) {
     localStorage.setItem('daybyday_history', JSON.stringify(h));
     localStorage.setItem('daybyday_backlog', JSON.stringify(b));
     localStorage.setItem('daybyday_categories', JSON.stringify(cats));
-    // Keep the sidebar collapsed so growth toasts never sit over the page.
+    // Keep the sidebar collapsed so its toast never sits over the page.
     localStorage.setItem('daybyday_sidebar', 'collapsed');
   }, { d: day, h: history, b: backlog, cats: CATEGORIES });
   await page.reload({ waitUntil: 'networkidle' });

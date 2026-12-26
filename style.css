@@ -2475,9 +2475,9 @@ html.booting #main-content { transition: none !important; }
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-bottom: 5px;
   min-width: 0;
 }
+.sidebar-cat-top:not(:last-child) { margin-bottom: 5px; }
 
 .sidebar-cat-emoji {
   font-size: var(--fs-body);
@@ -2485,57 +2485,12 @@ html.booting #main-content { transition: none !important; }
   flex-shrink: 0;
 }
 
-/* Card body — content column plus the growth chamber on the right.
-   The chamber is the plant's dedicated home: a fixed narrow strip separated
-   by a hairline, so the marker reads as its own thing rather than another
-   item crowded into the title row. */
-.sidebar-cat-body {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.sidebar-cat-content {
-  flex: 1;
-  min-width: 0;
-}
-
-/* The content column carries the hairline that separates it from the chamber,
-   so the chamber's own box stays square (a border-left there would be
-   subtracted from its width under border-box). Scoped to focused cards: the
-   chamber only exists there, and unscoped this would draw a rule with nothing
-   on the other side of it on every remaining card. */
-.sidebar-cat-focused .sidebar-cat-content {
-  padding-right: 8px;
-  border-right: 1px solid rgba(var(--ink-rgb), 0.06);
-}
-
-/* A square chamber. The earlier bump to a 30px basis looked like nothing
-   changed because box-sizing is border-box globally: the 8px padding and the
-   1px rule were being subtracted from that 30px, leaving ~21px of actual room
-   — narrower than before. So the separator now lives on the BODY as a
-   border-right on the content column, and the chamber's own box is pure
-   content: 34px wide, with min-height matching so it reads square whatever
-   the plant and its ×N count come to.
-   The card body's budget follows --sidebar-panel-w (currently 320px, less 32
-   panel padding, 20 card padding and 2 border = 266px), so the chamber and
-   its 6px gap leave the bars ~217px. */
-.sidebar-cat-chamber {
-  flex: 0 0 34px;
-  min-height: 34px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 0;
-}
-
-/* Today's intention pipe — stacked directly above the growth bar so the two
-   read as one instrument: today on top, the long climb beneath. */
+/* Today's intention pipe: today's time, toward what was meant for it. */
 .sidebar-intention-container {
   height: 5px;
   background: rgba(var(--ink-rgb), 0.05);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
 /* Caption under a pipe — the numbers live with the bar they describe, which
@@ -2544,17 +2499,11 @@ html.booting #main-content { transition: none !important; }
   font-size: var(--fs-label);
   font-weight: 600;
   color: var(--text-muted);
-  margin: 3px 0 7px;
+  margin-top: 3px;
   line-height: 1.2;
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.sidebar-bar-label--muted {
-  opacity: 0.65;
-  font-weight: 500;
-  margin-bottom: 5px;
 }
 
 .sidebar-bar-tick {
@@ -2562,14 +2511,11 @@ html.booting #main-content { transition: none !important; }
   font-weight: 700;
 }
 
-/* The lower pipe (long-term stage climb) stays thinner and quieter so the two
-   read as separate instruments rather than one thick bar. */
-.sidebar-cat-focused .sidebar-cat-bar-container:not(.sidebar-intention-container) {
-  height: 2px;
-  opacity: 0.55;
-}
 
 .sidebar-intention-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
   transition: width 0.45s cubic-bezier(0.4,0,0.2,1);
 }
 
@@ -2578,99 +2524,40 @@ html.booting #main-content { transition: none !important; }
   box-shadow: 0 0 0 1px rgba(var(--primary-rgb), 0.28) inset;
 }
 
-/* Growth milestone toast — a quiet acknowledgement at the top of the sidebar
-   when an area crosses another 24h. Lives only while the panel is open; it is
-   never a modal or an interruption. */
-.sidebar-growth-toast {
+/* A quiet line at the top of the sidebar when a day's intentions are met.
+   Lives only while the panel is open; never a modal or an interruption. */
+.sidebar-toast {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   margin-bottom: 8px;
-  background: rgba(var(--primary-rgb), 0.07);
-  border: 1px solid rgba(var(--primary-rgb), 0.16);
+  background: rgba(var(--accent-rgb), 0.09);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
   border-radius: 10px;
 }
 
 /* Only on the toast's first paint — it is rebuilt on every re-render while
    live, and replaying the entrance each time would make it twitch. */
-.sidebar-growth-toast-enter {
-  animation: growth-toast-in 0.4s cubic-bezier(0.4,0,0.2,1);
-}
+.sidebar-toast-enter { animation: sidebar-toast-in 0.4s cubic-bezier(0.4,0,0.2,1); }
 
-/* Intentions-met variant. Same shape as the growth toast, warmer accent so
-   the two read as different events at a glance. The mark is drawn in the
-   accent rather than the plant's green: this is today's news, not the long
-   climb the growth toast reports. */
-.sidebar-intentions-toast {
-  background: rgba(var(--accent-rgb), 0.09);
-  border-color: rgba(var(--accent-rgb), 0.22);
-}
-
-.sidebar-intentions-toast .sidebar-growth-toast-art {
-  color: var(--accent);
-  font-weight: 800;
-}
-
-@keyframes growth-toast-in {
+@keyframes sidebar-toast-in {
   from { opacity: 0; transform: translateY(-4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.sidebar-growth-toast-art {
+.sidebar-toast-mark {
   font-size: var(--fs-body);
+  font-weight: 800;
   line-height: 1;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
-.sidebar-growth-toast-text {
+.sidebar-toast-text {
   font-size: var(--fs-label);
   line-height: 1.4;
   color: var(--text-muted);
-}
-
-.sidebar-growth-toast-text strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-/* Growth marker — the plant that advances one stage per 24h invested. Sits
-   between the name and the hours; quiet by default so it reads as a reward
-   noticed rather than a metric demanded. */
-.sidebar-cat-growth {
-  /* Nudged up with the chamber that holds it — a wider strip around a plant
-     the same size would read as padding, not as more room for the plant. */
-  font-size: var(--fs-title);
-  line-height: 1;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
-}
-
-/* Nothing earned yet: the seed recedes rather than reading as a zero
-   score. */
-.sidebar-cat-growth-empty { opacity: 0.55; }
-.sidebar-cat-growth-empty .area-icon { color: var(--text-muted); }
-
-.sidebar-cat-growth-mult {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Celebrates a freshly crossed stage the first time the sidebar shows it. */
-@keyframes growth-pop {
-  0%   { transform: scale(1); }
-  40%  { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-
-.sidebar-cat-growth-new {
-  animation: growth-pop 0.5s cubic-bezier(0.4,0,0.2,1);
 }
 
 .sidebar-cat-name {
@@ -2712,20 +2599,6 @@ html.booting #main-content { transition: none !important; }
 .sidebar-hours-total {
   color: var(--text-muted);
   font-weight: 600;
-}
-
-.sidebar-cat-bar-container {
-  height: 3px;
-  background: rgba(var(--ink-rgb), 0.06);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.sidebar-cat-bar {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
-  min-width: 2px;
 }
 
 .sidebar-cat-expanded {

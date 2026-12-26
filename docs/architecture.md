@@ -47,7 +47,6 @@ that section header and is headed for the named file.
 | Touch row menu (⋯ bottom sheet) | ✅ `js/ui/row-menu.js`; moves via `js/core/order.js`; wired in `js/ui/tasks.js` and `js/ui/backlog.js` |
 | One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |
-| Growth stages, milestones, baselining | ✅ `js/core/growth.js` |
 | The Garden's rules: parallel nursery (small, shrub, tree), plots, species and rarity, neglect, heritage, collection, points, choices replay (convert, clear, replant, place), layout grid | ✅ `js/core/garden.js` (`computeGarden(input, choices)`, `GARDEN_RULES`, `GRID`, `SPECIES`, `focusByDayFrom`, `decideSpecies`, `plantPoints`, `replantCost`, `canConvert`, `canReplant`, `placeOk`, `layoutPlot`, `readChoices`); growth derived from history (per-day hours via `dayRecord`), the user's choices from `daybyday_garden`; `archiveDay` (state.js) keeps `focusCategoryIds`. Tested in node by `scripts/test-garden-core.mjs`. No UI yet |
 | Daily intentions rules (reading, input parsing, selection filter) | ✅ `js/core/intentions.js` |
 | Intention fields under the focus pickers (`makeIntentionFields`) | ✅ `js/ui/intentions.js` |
@@ -65,7 +64,7 @@ that section header and is headed for the named file.
 | Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
 | The garden's clouds | ✅ `js/ui/garden/clouds.js` (painted by `scene.js`) |
 | The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (DOM sprites, ticked by today-garden.js's one loop) |
-| The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: NEXT.md § The garden |
+| The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: `scripts/art/README.md` |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
 | Time-add ring, chip dials, inline hours editor | ✅ `js/ui/time-ring.js` |
@@ -82,7 +81,7 @@ that section header and is headed for the named file.
 | History: needs a look, Correct hours (past days) | ✅ the window: `js/ui/history/correct.js` (`openCorrection`); the numbers: `js/core/history.js` (`dayAdjustments`, `correctionPlan`, `itemKey`, `sessionKey`); the writes: app.js `correctPastHours` (through `logHours`) and `recordReview`. data-model.md § Hours record |
 | The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
 | The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
-| Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |
+| Sidebar rail/panel, category cards, the intentions toast | ✅ `js/ui/sidebar.js` |
 | Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
@@ -107,12 +106,12 @@ that section header and is headed for the named file.
 | Backlog visibility (focus filter, General as inbox, visible slot → index) | ✅ `js/core/backlog.js` |
 | Empty cards folding to a slim row, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty)`, called by each card's renderer: tasks.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
 
-**Core modules take their data as arguments.** `pendingGrowthMilestones(cats)`,
+**Core modules take their data as arguments.** `getIntentionFor(state, catId)`,
 `intentionsAllMetToday(state, categories)` and friends never read module state,
 so they stay portable *and* directly unit-testable in Node with no browser:
 
 ```
-node --input-type=module -e "import {getGrowthStage} from './js/core/growth.js'; console.log(getGrowthStage(24))"
+node --input-type=module -e "import {parseIntentionInput} from './js/core/intentions.js'; console.log(parseIntentionInput('2.4'))"
 ```
 
 `app.js` keeps same-named thin wrappers that bind them to the live `state` /
@@ -136,7 +135,7 @@ too early (`ctx` is not set yet — and a `try/catch` there will hide it), while
 an `initX()` called from boot may be too late if anything renders before it.
 `js/ui/sidebar.js` reads its collapsed preference in `configure()` for exactly
 this reason: reading it in `initSidebar()` let the boot render see the sidebar
-as open and silently consume a pending growth milestone.
+as open and mark a toast seen that nobody saw.
 
 `npm run check:configure-tdz` guards a related hazard: a `configure({...})`
 object literal is evaluated where it appears, so passing a `const`/`let`
@@ -273,7 +272,7 @@ day-rollover detection in `loadState()`.
 [{ id, name, icon, emoji?, color, totalHours, vision?, seenStage? }]   // icon: data-model.md § Categories
 ```
 - 5 defaults: fitness, career, relationships, chores, general
-- `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.
+- `seenStage`: left on areas by the growth stages retired 2026-12-26. Nothing reads or writes it.
 - Custom ids start with `custom_`
 - `totalHours` is a **running total** — never recomputed from history; changed only through the hours door (`logHours()` in `app.js`), which records every change in `daybyday_ledger`. The total always equals the sum of its entries there (checked by `reconcileHours()`), so it is rebuildable. See [data-model.md](data-model.md) § Hours record.
 
@@ -284,9 +283,9 @@ IIFE in `'use strict'`. What it does, top to bottom:
 
 **Wiring.**
 - Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreLedger` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
-- Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array; `baselineGrowthStages()` runs once the categories are store-backed.
+- Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array.
 - Calls each UI module's `configure(ctx)` in turn (Sidebar, Modals, Carryover, FocusMode, DoneToday, Backlog, Journal, Summary, Tasks, Drag, Settings, DayTransition, Intentions, blob colour source). `state` / `backlog` / `categories` are always passed as getters (§ The injected-context pattern).
-- Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `pendingGrowthMilestones`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
+- Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
 - Persistence: `saveState()` (store sync + legacy `daybyday_data`), `saveBacklog()`, `saveCategories()` (legacy key + store).
 - Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General, taking their hours along via `moveHours`).
 - Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `setHours` (an edit, recorded as the difference), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.

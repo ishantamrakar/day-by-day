@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Creature bake</title><link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { CREATURES } from './creatures3d.js';
+const col = h => new THREE.Color(h), V = (x, y, z) => new THREE.Vector3(x, y, z);
+// The plants' studio (../flora/render.js), so creatures reflect the same room.
+function studio(dark) {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    uniforms: { top: { value: col(dark ? '#46546a' : '#f6f9fc') }, mid: { value: col(dark ? '#262e36' : '#a3aca8') }, bot: { value: col(dark ? '#0c0f10' : '#565c58') } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'uniform vec3 top, mid, bot; varying vec3 vP; void main(){ float y = vP.y; gl_FragColor = vec4(y > 0. ? mix(mid, top, smoothstep(0., .7, y)) : mix(mid, bot, smoothstep(0., .5, -y)), 1.); }' })));
+  const strip = (w, h, p, I) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(I, I, I), side: THREE.DoubleSide })); m.position.copy(p); m.lookAt(0, 1, 0); s.add(m); };
+  const k = dark ? .55 : 1; strip(5, 7, V(-6, 5, 9), 9 * k); strip(.8, 10, V(-10, 4, -2), 8 * k); strip(.8, 10, V(10, 4, -3), 6 * k); strip(12, 1, V(0, 12, 3), 6 * k);
+  return s;
+}
+const PX = 768, renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(PX, PX); renderer.setClearColor(0, 0); renderer.toneMapping = THREE.NeutralToneMapping; document.body.append(renderer.domElement);
+const pm = new THREE.PMREMGenerator(renderer), env = { light: pm.fromScene(studio(false), .03).texture, dark: pm.fromScene(studio(true), .03).texture };
+
+// Frosted glass over a matte core: soft diffuse body, colour deepening toward the
+// edge, then a bright line where light would run round the inside of the glass.
+function mat(o, dark, rim = 1, thru = 1) { // thru: light coming through, for thin wings
+  const m = new THREE.MeshPhysicalMaterial({ roughness: .5, clearcoat: .55, clearcoatRoughness: .28, sheen: .5, sheenRoughness: .5, sheenColor: col('#ffffff'), envMapIntensity: .85, ...o });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float nv = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0., 1.);
+      vec3 base = diffuseColor.rgb;
+      outgoingLight = mix(outgoingLight, outgoingLight * (base * .9 + .22), pow(1. - nv, 1.5) * .8);
+      outgoingLight += base * ${((dark ? .10 : .13) * thru).toFixed(3)};
+      outgoingLight += mix(base, vec3(1.), .6) * pow(1. - nv, 3.6) * ${(rim * (dark ? .62 : .5)).toFixed(3)};
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'c' + dark + rim + '/' + thru; return m;
+}
+function build(def, pose, theme) {
+  const dark = theme === 'dark', root = new THREE.Group(), add = (g, m) => { const q = new THREE.Mesh(g, m); root.add(q); return q; };
+  const ball = (p, r, m) => { const q = add(new THREE.SphereGeometry(r, 20, 14), m); q.position.copy(p); };
+  const K = {
+    body: g => add(g, mat({ vertexColors: true }, dark)),
+    wing: (g, op = .93) => add(g, mat({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: op, roughness: .22, clearcoat: 1, clearcoatRoughness: .08, iridescence: .45, iridescenceIOR: 1.25, envMapIntensity: 1.1 }, dark, .8, 3)),
+    blur: (g, op) => add(g, mat({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: op, depthWrite: false, roughness: .2 }, dark, .4)),
+    antler: g => add(g, mat({ color: dark ? '#e6cfa4' : '#c9a06a', roughness: .25, clearcoat: 1, clearcoatRoughness: .1 }, dark, 1)),
+    gold: g => add(g, mat({ color: '#f2b14a', metalness: .85, roughness: .24, envMapIntensity: 1.3 }, dark, .5)),
+    red: g => add(g, mat({ color: '#d9304a', roughness: .16, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.1 }, dark, 1)),
+    dark: g => add(g, mat({ color: dark ? '#8d8178' : '#5b4a42' }, dark, .3)),
+    eye: (p, r) => ball(p, r, new THREE.MeshPhysicalMaterial({ color: '#1c1512', roughness: .08, clearcoat: 1, envMapIntensity: 1.6 })),
+    amber: (p, r) => ball(p, r, new THREE.MeshPhysicalMaterial({ color: '#ffb52e', roughness: .15, clearcoat: 1, emissive: col('#ff9a1a'), emissiveIntensity: dark ? .75 : .25 })),
+    beak: (a, b, r) => { const L = b.clone().sub(a), g = new THREE.ConeGeometry(r, L.length(), 14); g.translate(0, L.length() / 2, 0); const m = add(g, mat({ color: '#e9a13b', roughness: .35 }, dark, .4)); m.position.copy(a); m.quaternion.setFromUnitVectors(V(0, 1, 0), L.normalize()); },
+  };
+  def.build(pose, K); root.rotation.y = def.yaw; return root;
+}
+const hemi = { light: new THREE.HemisphereLight('#f3f8ff', '#d9d3c8', .62), dark: new THREE.HemisphereLight('#a9b8d4', '#3a4440', 1.5) };
+const suns = { light: new THREE.DirectionalLight('#fff6e6', 2.05), dark: new THREE.DirectionalLight('#dfe7ff', 2.1) };
+function render(def, pose, theme, view) { // view: { u: px per unit, ox, oy: where (0,0) lands }
+  const scene = new THREE.Scene(); scene.environment = env[theme]; scene.environmentIntensity = theme === 'dark' ? .95 : .62; scene.add(hemi[theme], suns[theme], suns[theme].target); suns[theme].position.set(-3, 6, 5);
+  renderer.toneMappingExposure = theme === 'dark' ? 1 : 1;
+  const root = build(def, pose, theme); scene.add(root);
+  const cam = new THREE.OrthographicCamera(-view.ox / view.u, (PX - view.ox) / view.u, view.oy / view.u, -(PX - view.oy) / view.u, -20, 40), e = .13;
+  cam.position.set(0, 10 * Math.sin(e), 10 * Math.cos(e)); cam.lookAt(0, 0, 0);
+  renderer.render(scene, cam); root.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); });
+  const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(renderer.domElement, 0, 0); return c;
+}
+function bounds(c) { const d = c.getContext('2d').getImageData(0, 0, PX, PX).data; let x0 = PX, y0 = PX, x1 = 0, y1 = 0; for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) if (d[(y * PX + x) * 4 + 3] > 6) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }
+const DENS = 3, SS = 3; // stored at 3× display density, rendered 3× over that
+const frames = def => { const out = [], clips = {}; for (const [k, c] of Object.entries(def.clips)) { clips[k] = [out.length, c.n, c.fps]; for (let i = 0; i < c.n; i++) out.push(c.pose(i, c.n)); } return { out, clips }; };
+window.bake = (name) => {
+  const def = CREATURES[name], { out, clips } = frames(def), dens = DENS, u = def.px * dens * SS, view = { u, ox: PX * .5, oy: PX * .62 };
+  const L = out.map(p => render(def, p, 'light', view)); let B = [PX, PX, 0, 0]; for (const c of L) { const b = bounds(c); B = [Math.min(B[0], b[0]), Math.min(B[1], b[1]), Math.max(B[2], b[2]), Math.max(B[3], b[3])]; }
+  const pad = 1, x0 = Math.floor(B[0] / SS) - pad, y0 = Math.floor(B[1] / SS) - pad, fw = Math.ceil(B[2] / SS) + pad + 1 - x0, fh = Math.ceil(B[3] / SS) + pad + 1 - y0, cols = Math.ceil(Math.sqrt(out.length * fh / fw)), rows = Math.ceil(out.length / cols), src = {};
+  for (const theme of ['light', 'dark']) {
+    const A = document.createElement('canvas'); A.width = cols * fw; A.height = rows * fh; const g = A.getContext('2d'); g.imageSmoothingQuality = 'high';
+    out.forEach((p, i) => { const c = theme === 'light' ? L[i] : render(def, p, theme, view); g.drawImage(c, x0 * SS, y0 * SS, fw * SS, fh * SS, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh); });
+    src[theme] = A.toDataURL('image/webp', .88);
+  }
+  return { src, clipped: B[0] <= 1 || B[1] <= 1 || B[2] >= PX - 2 || B[3] >= PX - 2, meta: { fw, fh, cols, rows, frames: out.length, baseX: +(PX * .5 / SS - x0).toFixed(1), baseY: +(PX * .62 / SS - y0).toFixed(1), scale: +(1 / dens).toFixed(4), ...(def.strideU ? { stride: +(def.strideU * def.px * Math.cos(def.yaw)).toFixed(2) } : {}), clips } };
+};
+window.ready = true;
+</script></body></html>

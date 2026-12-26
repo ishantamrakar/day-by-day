@@ -1,27 +1,26 @@
-// UI: the life-areas sidebar — rail, panel, category cards, growth toasts.
+// UI: the life-areas sidebar — rail, panel, category cards, the toast for a
+// day's intentions met.
 //
 // DOM. Not portable.
 //
 // TOAST STATE LIVES HERE, and it is subtle. Logging hours triggers several
 // renderSidebar() passes in one tick (app.js logHours renders, then
-// the render() that follows). A toast acknowledged in the pass that built it
+// the render() that follows). A toast marked seen in the pass that built it
 // is therefore destroyed before it ever paints — that was a real bug. So a
-// live toast is held in _liveGrowthToast / _liveIntentionsToast and replayed
-// across re-renders until its timer retires it.
+// live toast is held in _liveToast and replayed across re-renders until its
+// timer retires it. Guarded by scripts/test-sidebar.mjs.
 //
-// The matching hazard is the opposite one: growth banked BETWEEN sessions must
-// be consumed silently, or the app congratulates you at boot for hours you
-// didn't just earn. That's what _sidebarBooted gates. Both behaviours are
-// covered by scripts/test-growth.mjs; read it before touching this.
+// No plant and no "24h to seedling" on the cards (maintainer, 2026-12-26):
+// the garden shows what an area's time has grown, and two kinds of growth
+// told two stories.
 
 import { formatHours, hexToRgb } from '../core/format.js';
-import { getGrowthStage, GROWTH_STAGES } from '../core/growth.js';
 import { SIDEBAR_KEY } from '../core/keys.js';
 import { backlogItemToGoal } from '../core/backlog.js';
 import { initSidebarSwipe } from './swipe.js';
 import { lockPageScroll, unlockPageScroll } from './scroll-lock.js';
 import { icon } from './icons.js';
-import { areaIcon, areaLabel, plantIcon } from './area-icon.js';
+import { areaIcon, areaLabel } from './area-icon.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -29,9 +28,8 @@ export function configure(c) {
   // Restore the collapsed preference HERE, not at module load and not in
   // initSidebar(). Module load is too early (ctx.storageGet doesn't exist
   // yet); initSidebar() is too late (it runs after the boot render, which
-  // would then see the sidebar as open and consume a pending growth
-  // milestone without showing it — scripts/test-growth.mjs covers exactly
-  // that). configure() is called before the first render, which is right.
+  // would then see the sidebar as open, and mark a toast seen that nobody
+  // saw — scripts/test-sidebar.mjs covers exactly that). configure() is called before the first render, which is right.
   sidebarCollapsed = loadCollapsedPreference();
 }
 const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
@@ -49,18 +47,10 @@ function loadCollapsedPreference() {
 let expandedCatId = null; // which sidebar card is currently expanded
 let archivedSectionOpen = false; // Archived areas list — collapsed by default
 
-// Growth toast, held across re-renders. Hours logged in one action trigger
-// several renderSidebar() passes; without this the toast would be built and
-// then immediately dropped by the next one. { items, until } while live.
-const GROWTH_TOAST_MS = 8000;
-let _liveGrowthToast = null;
-let _growthToastTimer = null;
-let _growthToastPainted = false; // entrance animation plays once per toast
-let _liveIntentionsToast = null; // { met, until } while the day's toast is up
-let _intentionsToastTimer = null;
-// Flipped once the sidebar's first render is done, so growth detected at
-// boot can't spring the panel open before the user has even looked.
-let _sidebarBooted = false;
+const TOAST_MS = 8000;
+let _liveToast = null;      // { met, until } while the toast is up
+let _toastTimer = null;
+let _toastPainted = false;  // its entrance plays once, not on every re-render
 
 // Below this width the sidebar is a drawer over the content, not a column
 // beside it. Must match the max-width in style.css's mobile block.
@@ -70,7 +60,7 @@ export function isMobileLayout() {
 }
 
 // Single path for every way the sidebar opens or closes, so the drawer's
-// scrim, the dock's Areas button (phones), and the growth toast can never
+// scrim, the dock's Areas button (phones), and the toast can never
 // drift apart.
 // `persist: false` for mobile drawer toggles — a drawer opened on a phone
 // shouldn't decide how the sidebar sits next time on a desktop.
@@ -84,7 +74,7 @@ export function setSidebarOpen(open, { persist = true } = {}) {
   if (open && isMobileLayout()) lockPageScroll('drawer'); else unlockPageScroll('drawer');
   if (ctx.dockAreasBtn) ctx.dockAreasBtn.setAttribute('aria-expanded', String(open));
   if (persist) ctx.storageSet(SIDEBAR_KEY, open ? 'open' : 'collapsed');
-  // Opening is what surfaces a pending growth toast; closing must clear it.
+  // Opening is what surfaces a waiting toast; closing must clear it.
   renderSidebar();
 }
 
@@ -93,7 +83,6 @@ export function initSidebar() {
   // restoring a saved "open" would bury the app behind a drawer on load.
   if (isMobileLayout()) sidebarCollapsed = true;
   setSidebarOpen(!sidebarCollapsed, { persist: false });
-  _sidebarBooted = true;
 
   if (ctx.sidebarExpandBtn) {
     ctx.sidebarExpandBtn.addEventListener('click', () => {
@@ -150,156 +139,50 @@ export function renderSidebar() {
   ctx.sidebarCategoriesEl.innerHTML = '';
   if (ctx.sidebarCatDots) ctx.sidebarCatDots.innerHTML = '';
 
-  // ── Growth milestone toast ──
-  // Only while the panel is actually open: collapsing the sidebar takes the
-  // toast with it, and the milestone waits (unacknowledged) for the next
-  // time the user looks.
+  // ── Intentions-met toast ──
+  // Only while the panel is open: collapsing it takes the toast along.
   //
-  // The toast is held in _liveGrowthToast rather than acknowledged on the
-  // spot. Logging hours calls renderSidebar() twice — once from
-  // app.js logHours, once from the render() that follows — so
-  // acknowledging in the same pass that built the toast meant the second
-  // pass found nothing pending and dropped it in the same tick. The
-  // milestone stays live across re-renders until a timer retires it, which
-  // is also what lets a plant that matured on a NON-focused area still be
-  // announced: the toast never depended on the focus split, only on
-  // surviving long enough to be seen.
-  // A milestone reached while the panel is closed used to be entirely
-  // silent: the rail stays visible when collapsed, so its emoji buttons are
-  // the normal way to log time to an area that ISN'T in today's focus — and
-  // that path could mature a plant with no acknowledgement anywhere on
-  // screen. The milestone was preserved (it fires whenever the panel next
-  // opens), but nothing marked the moment it happened.
-  //
-  // So: when growth lands while collapsed, open the panel and let the toast
-  // render normally. Deliberately not persisted (`persist: false`) — this is
-  // the app reacting to an event, and it shouldn't rewrite the user's
-  // remembered preference for how the sidebar sits.
-  // Gated on _sidebarBooted so this only reacts to growth that happens
-  // during the session. A milestone left unacknowledged from a previous
-  // visit would otherwise force the panel open at boot, overriding a user
-  // who deliberately keeps it closed — that one still waits quietly for the
-  // next manual open, which is the existing (correct) behaviour.
-  if (_sidebarBooted && sidebarCollapsed && !isMobileLayout() && ctx.pendingGrowthMilestones().length > 0) {
-    setSidebarOpen(true, { persist: false });
-    return; // setSidebarOpen re-enters renderSidebar with the panel open
-  }
-  let milestones = sidebarCollapsed ? [] : ctx.pendingGrowthMilestones();
-  // Growth already banked before this session is not news. The boot render
-  // still has to CONSUME such a milestone (so it can't surface later as if
-  // it just happened), but it must not celebrate it: hours that were simply
-  // sitting in storage were never earned in front of the user. Only growth
-  // that happens after the sidebar has booted gets a toast.
-  //
-  // This is what the "pre-existing hours are baselined, not celebrated"
-  // regression covers: baselineGrowthStages() only seeds seenStage when it
-  // is absent, so a category whose totalHours grew between sessions arrives
-  // here with a real pending milestone that must be swallowed quietly.
-  if (milestones.length > 0 && !_sidebarBooted) {
-    ctx.acknowledgeGrowthMilestones(milestones);
-    milestones = [];
-  }
-  if (milestones.length > 0) {
-    // Newly detected — take ownership and start the retire timer.
-    _liveGrowthToast = { items: milestones, until: Date.now() + GROWTH_TOAST_MS };
-    _growthToastPainted = false;
-    ctx.acknowledgeGrowthMilestones(milestones);
-    clearTimeout(_growthToastTimer);
-    _growthToastTimer = setTimeout(() => {
-      _liveGrowthToast = null;
-      renderSidebar();
-    }, GROWTH_TOAST_MS);
-  } else if (_liveGrowthToast && !sidebarCollapsed && Date.now() < _liveGrowthToast.until) {
-    // Already acknowledged, still within its window — keep showing it.
-    milestones = _liveGrowthToast.items;
-  } else if (sidebarCollapsed) {
-    // Collapsing takes either toast with it, as before.
-    _liveGrowthToast = null;
-    _liveIntentionsToast = null;
-    clearTimeout(_growthToastTimer);
-    clearTimeout(_intentionsToastTimer);
-  }
-  if (milestones.length > 0) {
-    const toast = document.createElement('div');
-    // The toast is rebuilt on every re-render while it's live, so the
-    // entrance animation is applied only on the first paint — otherwise it
-    // would replay each time hours are logged or a card is clicked.
-    toast.className = 'sidebar-growth-toast'
-      + (_growthToastPainted ? '' : ' sidebar-growth-toast-enter');
-    _growthToastPainted = true;
-    const first = milestones[0];
-    const art = document.createElement('span');
-    art.className = 'sidebar-growth-toast-art';
-    art.innerHTML = plantIcon(first.cat, first.stage, 16);
-    const text = document.createElement('div');
-    text.className = 'sidebar-growth-toast-text';
-    if (milestones.length === 1) {
-      const days = first.stage.daysDone;
-      text.innerHTML =
-        `<strong></strong> reached ${days} full ${days === 1 ? 'day' : 'days'} invested.`;
-      text.querySelector('strong').textContent = first.cat.name;
-    } else {
-      text.textContent = `${milestones.length} life areas grew a stage.`;
-    }
-    toast.append(art, text);
-    ctx.sidebarCategoriesEl.appendChild(toast);
-  } else if (!sidebarCollapsed) {
-    // ── Intentions-met toast ──
-    // Second in line behind a growth milestone: crossing a stage is the
-    // rarer event, and two toasts stacked would be a pile-up. This one is
-    // still there on the next render if growth took the slot this time.
-    //
-    // Marked seen on state (not on a category) so it rides the day's state
-    // and resets itself tomorrow — no cleanup, and a Tuesday's toast can
-    // never fire again on Wednesday.
-    //
-    // Same live-hold as the growth toast, and for the same reason: logging
-    // hours re-renders the sidebar more than once, so marking it seen in the
-    // pass that builds it would drop it in the same tick. Detect once, mark
-    // seen once, then replay from _liveIntentionsToast until the timer ends.
-    // Its own timer handle, so a growth milestone arriving mid-window can't
-    // clear this one's and strand it on screen.
-    let met = null;
-    if (!ctx.state._intentionsMetSeen) {
-      met = ctx.intentionsAllMetToday();
-      if (met) {
-        ctx.state._intentionsMetSeen = true;
-        ctx.saveState();
-        _liveIntentionsToast = { met, until: Date.now() + GROWTH_TOAST_MS };
-        _growthToastPainted = false;
-        clearTimeout(_intentionsToastTimer);
-        _intentionsToastTimer = setTimeout(() => {
-          _liveIntentionsToast = null;
-          renderSidebar();
-        }, GROWTH_TOAST_MS);
-      }
-    } else if (_liveIntentionsToast && Date.now() < _liveIntentionsToast.until) {
-      met = _liveIntentionsToast.met;
-    }
+  // Marked seen on state (not on a category) so it rides the day's state
+  // and resets itself tomorrow — no cleanup, and a Tuesday's toast can
+  // never fire again on Wednesday.
+  let met = null;
+  if (sidebarCollapsed) {
+    _liveToast = null;
+    clearTimeout(_toastTimer);
+  } else if (!ctx.state._intentionsMetSeen) {
+    met = ctx.intentionsAllMetToday();
     if (met) {
-      const toast = document.createElement('div');
-      toast.className = 'sidebar-growth-toast sidebar-intentions-toast'
-        + (_growthToastPainted ? '' : ' sidebar-growth-toast-enter');
-      _growthToastPainted = true;
-      const art = document.createElement('span');
-      art.className = 'sidebar-growth-toast-art';
-      art.textContent = '✓';
-      const text = document.createElement('div');
-      text.className = 'sidebar-growth-toast-text';
-      // Says what happened, and stops. No "keep it up", no streak to
-      // protect — the day's intentions were a gesture, not a quota, and
-      // the tone rule says meeting one earns a quiet acknowledgement.
-      text.textContent = met.count === 1
-        ? `You gave today's life area the time you meant to.`
-        : `All ${met.count} life areas got the time you meant to give them.`;
-      toast.append(art, text);
-      ctx.sidebarCategoriesEl.appendChild(toast);
+      ctx.state._intentionsMetSeen = true;
+      ctx.saveState();
+      _liveToast = { met, until: Date.now() + TOAST_MS };
+      _toastPainted = false;
+      clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(() => {
+        _liveToast = null;
+        renderSidebar();
+      }, TOAST_MS);
     }
+  } else if (_liveToast && Date.now() < _liveToast.until) {
+    met = _liveToast.met;
   }
-  // Plants that advanced get the pop for as long as the toast is up.
-  // Acknowledgement already happened when the milestone was first detected,
-  // so seenStage is persisted even if the tab closes before the toast fades.
-  const justGrew = new Set(milestones.map(m => m.cat.id));
+  if (met) {
+    const toast = document.createElement('div');
+    toast.className = 'sidebar-toast' + (_toastPainted ? '' : ' sidebar-toast-enter');
+    _toastPainted = true;
+    const mark = document.createElement('span');
+    mark.className = 'sidebar-toast-mark';
+    mark.textContent = '✓';
+    const text = document.createElement('div');
+    text.className = 'sidebar-toast-text';
+    // Says what happened, and stops. No "keep it up", no streak to
+    // protect — the day's intentions were a gesture, not a quota, and
+    // the tone rule says meeting one earns a quiet acknowledgement.
+    text.textContent = met.count === 1
+      ? `You gave today's life area the time you meant to.`
+      : `All ${met.count} life areas got the time you meant to give them.`;
+    toast.append(mark, text);
+    ctx.sidebarCategoriesEl.appendChild(toast);
+  }
 
   // Goals finished and hours given per area today
   const todayCompleted = {};
@@ -337,15 +220,6 @@ export function renderSidebar() {
     }
   });
 
-  // Small caption sitting under a progress pipe. `muted` dims it for the
-  // secondary (long-term stage) bar so the two captions don't compete.
-  function barContainerLabel(text, muted) {
-    const el = document.createElement('div');
-    el.className = 'sidebar-bar-label' + (muted ? ' sidebar-bar-label--muted' : '');
-    el.textContent = text;
-    return el;
-  }
-
   function buildCard(cat, isFocused) {
     const card = document.createElement('div');
     card.className = 'sidebar-cat-card' + (isFocused ? ' sidebar-cat-focused' : '');
@@ -375,37 +249,12 @@ export function renderSidebar() {
     nameEl.className = 'sidebar-cat-name';
     nameEl.textContent = cat.name;
 
-    // Growth marker: the plant, plus a ×N count once past the last stage
-    // so long-running areas keep visibly climbing.
-    const stage = getGrowthStage(cat.totalHours);
-    const growthEl = document.createElement('div');
-    growthEl.className = 'sidebar-cat-growth'
-      + (stage.daysDone === 0 ? ' sidebar-cat-growth-empty' : '');
-    growthEl.innerHTML = plantIcon(cat, stage, 20);
-    if (justGrew.has(cat.id)) growthEl.classList.add('sidebar-cat-growth-new');
-    growthEl.title = stage.daysDone === 0
-      ? `${formatHours(cat.totalHours || 0, '0m')} invested — 24h grows a seedling`
-      : `${stage.label} · ${stage.daysDone} full ${stage.daysDone === 1 ? 'day' : 'days'} invested`;
-    // Once the art tops out, the ×N count is the only thing still moving —
-    // show it from the final stage on, not just past it.
-    if (stage.isMaxArt) {
-      const mult = document.createElement('span');
-      mult.className = 'sidebar-cat-growth-mult';
-      mult.textContent = `×${stage.daysDone}`;
-      growthEl.appendChild(mult);
-    }
-
     const hoursEl = document.createElement('span');
     hoursEl.className = 'sidebar-cat-hours';
     const todayH = todayHours[cat.id] || 0;
     const totalH = cat.totalHours || 0;
-    // Focused cards previously blanked this row on the grounds that each bar
-    // carries its own caption — but those captions are today's figure and the
-    // climb to the next stage, so the all-time total appeared nowhere on the
-    // cards you look at most. The title row carries it here in exactly the
-    // format the other cards use, so the number reads the same everywhere.
-    // On a focused card today's hours are already under the intention pipe,
-    // so the row shows the total alone rather than repeating it.
+    // On a focused card today's hours are on the line below, so this row
+    // shows the all-time total alone rather than repeating them.
     if (isFocused) {
       // Wrapped in the same span the two-figure form uses, so the total
       // renders at an identical weight and colour on every card.
@@ -437,29 +286,11 @@ export function renderSidebar() {
     }
     top.appendChild(editBtn);
 
-    // The bar now tracks the climb to the next growth stage (0→24h) rather
-    // than this category's size against the others — absolute progress that
-    // can't shrink when a different area pulls ahead. Relative standing is
-    // carried by the stage art instead.
-    const growth = getGrowthStage(cat.totalHours);
-    const barContainer = document.createElement('div');
-    barContainer.className = 'sidebar-cat-bar-container';
-    barContainer.title = growth.isMaxArt
-      ? `${growth.daysDone} full days invested`
-      : `${formatHours(growth.intoStage, '0m')} into this stage — ${formatHours(growth.hoursToNext, '0m')} to ${GROWTH_STAGES[growth.daysDone + 1].label}`;
-    const bar = document.createElement('div');
-    bar.className = 'sidebar-cat-bar';
-    bar.style.background = `linear-gradient(90deg, ${cat.color}cc, ${cat.color}88)`;
-    bar.style.width = growth.pctToNext + '%';
-    barContainer.appendChild(bar);
-
-    // No "1 active · 1 backlog" line under the bars (maintainer, 2026-12-16):
+    // No "1 active · 1 backlog" line on the card (maintainer, 2026-12-16):
     // tapping the card lists them.
 
     // ── Today's intention pipe ──
-    // Sits directly above the growth bar so the card reads as two pipes in
-    // one body: today's time on top, the long climb beneath. Only on focused
-    // cards, and only when an intention was actually set.
+    // Only on focused cards, and only when an intention was actually set.
     //
     // It fills toward the intention and stops where it stops. No red state,
     // no "behind", no percent-of-target — a day that fell short looks exactly
@@ -469,10 +300,10 @@ export function renderSidebar() {
     if (intention) {
       const met = todayH >= intention;
       intentionBar = document.createElement('div');
-      intentionBar.className = 'sidebar-cat-bar-container sidebar-intention-container'
+      intentionBar.className = 'sidebar-intention-container'
         + (met ? ' sidebar-intention--met' : '');
       const fill = document.createElement('div');
-      fill.className = 'sidebar-cat-bar sidebar-intention-fill';
+      fill.className = 'sidebar-intention-fill';
       fill.style.width = Math.min(100, (todayH / intention) * 100) + '%';
       fill.style.background = `linear-gradient(90deg, ${cat.color}, ${cat.color}aa)`;
       intentionBar.appendChild(fill);
@@ -481,57 +312,29 @@ export function renderSidebar() {
         : `${formatHours(todayH, '0m')} of ${formatHours(intention, '0m')} on ${cat.name} today`;
     }
 
-    // The card is a two-column body: everything stacks in the content
-    // column, and the growth plant gets its own narrow chamber on the right.
-    const body = document.createElement('div');
-    body.className = 'sidebar-cat-body';
-
-    const content = document.createElement('div');
-    content.className = 'sidebar-cat-content';
-    content.appendChild(top);
-
-    // Each pipe gets its caption directly beneath it: today's time under the
-    // intention bar, the stage climb under the growth bar.
-    if (intentionBar) {
-      content.appendChild(intentionBar);
+    card.appendChild(top);
+    if (isFocused) {
+      // Today's time, under the bar it describes. No intention set: just the
+      // figure, no empty track. An unset intention shouldn't leave a hollow
+      // slot demanding to be filled.
       const todayLabel = document.createElement('div');
       todayLabel.className = 'sidebar-bar-label';
-      todayLabel.innerHTML =
-        `<span class="sidebar-hours-today">${formatHours(todayH, '0m')}</span>`
-        + `<span class="sidebar-hours-of"> of ${formatHours(intention, '0m')} today</span>`;
-      if (todayH >= intention) {
-        const tick = document.createElement('span');
-        tick.className = 'sidebar-bar-tick';
-        tick.textContent = '✓';
-        todayLabel.appendChild(tick);
+      if (intentionBar) {
+        card.appendChild(intentionBar);
+        todayLabel.innerHTML =
+          `<span class="sidebar-hours-today">${formatHours(todayH, '0m')}</span>`
+          + `<span class="sidebar-hours-of"> of ${formatHours(intention, '0m')} today</span>`;
+        if (todayH >= intention) {
+          const tick = document.createElement('span');
+          tick.className = 'sidebar-bar-tick';
+          tick.textContent = '✓';
+          todayLabel.appendChild(tick);
+        }
+      } else {
+        todayLabel.textContent = formatHours(todayH, '0h') + ' today';
       }
-      content.appendChild(todayLabel);
-    } else if (isFocused) {
-      // No intention set — just the plain today figure, no empty track. An
-      // unset intention shouldn't leave a hollow slot demanding to be filled.
-      content.appendChild(barContainerLabel(formatHours(todayH, '0h') + ' today'));
+      card.appendChild(todayLabel);
     }
-
-    content.appendChild(barContainer);
-    if (isFocused) {
-      content.appendChild(barContainerLabel(
-        growth.isMaxArt
-          ? `${growth.daysDone} days invested`
-          : `${formatHours(growth.hoursToNext, '0m')} to ${GROWTH_STAGES[growth.daysDone + 1].label.toLowerCase()}`,
-        true,
-      ));
-    }
-
-    // The growth chamber is a focused-card affordance only: on the other
-    // areas it would be five more things to scan for no decision it informs.
-    body.appendChild(content);
-    if (isFocused) {
-      const chamber = document.createElement('div');
-      chamber.className = 'sidebar-cat-chamber';
-      chamber.appendChild(growthEl);
-      body.appendChild(chamber);
-    }
-    card.appendChild(body);
 
     const isExpanded = expandedCatId === cat.id;
     if (isExpanded) {

@@ -110,8 +110,9 @@
         c. Built 2026-12-26: Edit (drag or arrow keys, Trade, Clear this plot) and bringing back a lost kind from the
            Collection. A plant finishing later the same day never undoes a choice (`newcomer`, core/garden.js).
            To try on the real iPhone: dragging a plant with a finger.
-        d. Next: retire the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
-     The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.
+        d. Built 2026-12-26: the sidebar cards' old growth stages are gone (plant, 24h bar, toast, `js/core/growth.js`), and
+           the art's sources are in `scripts/art/` (rebuilds byte for byte).
+     **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

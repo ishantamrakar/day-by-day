@@ -18,11 +18,6 @@ import { showTabElsewhere } from './js/ui/tab-elsewhere.js';
 import { lockPageScroll, unlockPageScroll } from './js/ui/scroll-lock.js';
 import { preventZoom } from './js/ui/no-zoom.js';
 import {
-  pendingGrowthMilestones as corePendingMilestones,
-  acknowledgeGrowthMilestones as coreAckMilestones,
-  baselineGrowthStages as coreBaselineStages,
-} from './js/core/growth.js';
-import {
   intentionsAllMetToday as coreIntentionsAllMet,
   getIntentionFor as coreGetIntentionFor,
 } from './js/core/intentions.js';
@@ -208,8 +203,6 @@ if (tab.active) (function () {
   const syncSessionsToStore = () => CoreStore.syncSessionsToStore(store, state);
   const saveStore = () => CoreStore.saveStore(store);
 
-  // HOURS_PER_STAGE / GROWTH_STAGES: js/core/growth.js
-
   // --- Categories ---
   // Composition root: core modules take storage as an injected dependency so
   // they never import js/platform (the boundary rule — see
@@ -242,10 +235,6 @@ if (tab.active) (function () {
   // Thin wrappers over js/core. They supply this module's live state so every
   // existing call site stays unchanged and the core stays free of globals —
   // the rationale for each rule lives with the rule, in js/core/.
-  function baselineGrowthStages() {
-    if (coreBaselineStages(categories)) saveCategories();
-  }
-
   function getCategoryById(id) {
     // Archived categories still resolve — past sessions/journal/pills keep
     // rendering their emoji, name, and color.
@@ -330,23 +319,13 @@ if (tab.active) (function () {
   }
 
   // =========================================================
-  // GROWTH + INTENTIONS — state-bound wrappers
+  // INTENTIONS — state-bound wrapper
   // =========================================================
-  // The rules themselves live in js/core/growth.js and js/core/intentions.js;
-  // these bind them to this module's live `state` / `categories` and persist
-  // the result. Read the core files for the reasoning behind each rule.
-  function pendingGrowthMilestones() {
-    return corePendingMilestones(activeCategories());
-  }
-
+  // The rule lives in js/core/intentions.js; this binds it to this module's
+  // live `state` / `categories`.
   function intentionsAllMetToday() {
     return coreIntentionsAllMet(state, categories);
   }
-
-  function acknowledgeGrowthMilestones(items) {
-    if (coreAckMilestones(items)) saveCategories();
-  }
-
 
   // =========================================================
   // DAILY INTENTIONS — wiring only
@@ -515,10 +494,10 @@ if (tab.active) (function () {
   // updates (via logHours, the hours door) stay reflected in the store.
   store.categories = categories;
 
-  // Now that categories are the live, store-backed array, baseline the growth
-  // stages: pre-existing hours must not fire a milestone toast the first time
-  // this feature runs.
-  baselineGrowthStages();
+  // Loading may have changed the areas: a default added, or an icon given to
+  // one from before icons (CoreState.loadCategories). Keep that, rather than
+  // leave it to whichever save comes next.
+  if (storageGet(CATEGORIES_KEY) !== JSON.stringify(categories)) saveCategories();
 
   // Make the view arrays live over the store for the active day. If the store
   // already has this day (normal same-day boot), the store wins; otherwise (e.g.
@@ -629,15 +608,15 @@ if (tab.active) (function () {
   // =========================================================
   // SIDEBAR — wiring only
   // =========================================================
-  // Rendering, rail/panel behaviour and the growth/intentions toasts live in
-  // js/ui/sidebar.js, along with the toast state they depend on.
+  // Rendering, rail/panel behaviour and the intentions toast live in
+  // js/ui/sidebar.js, along with the toast state it depends on.
   Sidebar.configure({
     get state() { return state; },
     get categories() { return categories; },
     get backlog() { return backlog; },
     saveState, saveBacklog, render, renderBacklog, applyBlobColors,
     getCategoryById, activeCategories, getIntentionFor,
-    pendingGrowthMilestones, acknowledgeGrowthMilestones, intentionsAllMetToday,
+    intentionsAllMetToday,
     archiveCategory, restoreCategory, deleteCategory,
     get openEditFocusModal() { return openEditFocusModal; },
     // Getters: these come from js/ui/modals.js, destructured further down.

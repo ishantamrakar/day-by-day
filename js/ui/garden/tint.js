@@ -55,7 +55,7 @@ export function companion(hex) {
 /* 256 greys -> rgb. In coloured glass a grey level g comes out, per channel c,
    very nearly as  exp(SHADE(g)) * c ^ DEPTH(g).  DEPTH is how much of g is
    glass (colour), SHADE how much is plain shadow. Both curves are measured, not
-   guessed: bake/fit.mjs renders plants in eight real colours and regresses
+   guessed: scripts/art/flora/fit.mjs renders plants in eight real colours and regresses
    them against the neutral bake. Knots every 16 greys, 48..240. */
 const DEPTH = [.60, .62, .63, .66, .64, .59, .56, .53, .49, .47, .42, .36, .23];
 const SHADE = [-2.65, -2.16, -1.71, -1.28, -.99, -.78, -.61, -.45, -.31, -.18, -.08, 0, .04];

@@ -18,7 +18,7 @@
   - **Progressive cards** (`js/ui/card-fold.js`): 5 to Avoid, Journal, Backlog and This week (a week with no hours or tasks done) fold to one slim row while empty: the card's icon, its title, a + (This week: a caret). The row is a `<button>` inside an `<h2>` (`.card-slim` in index.html), `aria-expanded="false"`. Each card's renderer reports whether it's empty (`syncFold(id, empty)`), so every path that fills or empties a card folds it. Clicking the row on a computer opens the card and focuses its add row (This week focuses "See the week"); on a phone (no add rows) it opens the + sheet's matching choice (`runChoice` in `js/ui/add-sheet.js`: Distraction, Win, Backlog), and the card opens once the item lands; This week just expands. A card opened by hand stays open until reload. Top 5, Done today and Progress never fold. Folded cards drag like any other (their handle sits left of the +).
   - **"+ Lesson"**: an empty Lessons block is a quiet "+ Lesson" button in the open Journal (computers only; phones use the + sheet), which opens the block at its field.
   - **Phones**: an empty Top 5 shows "Tap + to add what matters today" (`#goals-empty-hint`, toggled by `renderGoals`).
-  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, focus, delete) float over the row's top edge on hover or focus and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
+  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, focus, delete) float on the gap above the row on hover or focus, clear of both rows' controls whatever the names' length (2026-12-25), and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
 - **Undo** — Cmd/Ctrl+Z for goals, distractions, journal (wins/lessons and focus sessions), backlog, quick wins, and **demoting a goal** to the backlog (button or drag): the goal returns to its old Top 5 position and the backlog copy is removed. Skipped if that copy is gone or Top 5 is full
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
@@ -65,8 +65,13 @@
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
   - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path, east to west, but on a low arc
-    just over the hills, whole once they are 8° up (`lightAt`, scene.js), and like the stars never above `SKY_TOP` (24%),
+    just over the hills, whole once they are 8° up (`lightAt`, scene.js), then climbing fast at first, so a low
+    winter noon still stands high (2026-12-25). The sun stops at `SUN_TOP` (10%), the moon and stars at `SKY_TOP` (24%),
     and the clouds drift over the treetops (`CLOUD_TOP`, 2%; 2026-12-25). Nothing else but the tallest plants is up there.
+  - **Sunrise and sunset** (2026-12-25; `gold` in `skyLight`, scene.js): from about 12° up until the sun is well below the
+    horizon, the plants stand against the light (`backlight`: deep in their own colour, never black, their edges lit on the
+    sun's side), the sky goes gold, rose and cool blue in bands, the clouds are lit pink from below, and creatures dim too.
+    The sun or moon also glitters on the stream (`drawGlitter`), on the side it stands.
   - **Clouds** (`js/ui/garden/clouds.js`): up to four thin veils of haze, painted, not baked, drifting very slowly high over the trees. Light on purpose (maintainer, 2026-12-25: white ones couldn't be seen, solid ones were blobs). Each crossing has its own shape, size, height and pace; placed from the time, so a redraw never moves them.
   - **Opening the areas panel, a resize, a new theme** (2026-12-25): the garden slides over with the page frame by frame (`follow`, scene.js; `warp`, clearing.js), then melts into its fresh painting. Creatures stay and carry on; only switching between the computer and phone layouts sends them away.
   - **Creatures live here, they don't pass through** (2026-12-25): everyday ones stay from about one to five minutes, mostly at

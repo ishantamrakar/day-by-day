@@ -19,8 +19,9 @@ const PERIOD = 1500; // seconds from one cloud of a lane to its next
 const SHAPES = 6, WIDE = 230, TALL = 34, SHARP = 2; // a picture: WIDE × TALL css px, at SHARP times that
 const pictures = new Map();
 
-function picture(shape, dark) {
-  const key = `${shape} ${dark}`;
+// warm: lit from below by a sun at the horizon.
+function picture(shape, dark, warm = false) {
+  const key = `${shape} ${dark} ${warm}`;
   if (pictures.has(key)) return pictures.get(key);
   const c = document.createElement('canvas'), rnd = stream(shape * 101 + 5);
   c.width = WIDE * SHARP;
@@ -36,6 +37,15 @@ function picture(shape, dark) {
     [[0, .2], [.35, .13], [.7, .04], [1, 0]].forEach(([at, a]) => soft.addColorStop(at, css(color, a * (dark ? .8 : 1))));
     g.fillStyle = soft;
     g.fillRect(-1, -1, 2, 2);
+  }
+  if (warm) {
+    g.resetTransform();
+    const lit = g.createLinearGradient(0, c.height * .25, 0, c.height * .8);
+    lit.addColorStop(0, css(dark ? [150, 134, 180] : [156, 140, 190]));
+    lit.addColorStop(1, css(dark ? [240, 140, 128] : [240, 116, 112]));
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = lit;
+    g.fillRect(0, 0, c.width, c.height);
   }
   pictures.set(key, c);
   return c;
@@ -57,10 +67,12 @@ export function createClouds({ W, layout, night }) {
   }).filter(c => c.alpha > 0 && c.x < W);
 }
 
-export function drawClouds(g, clouds, dark) {
-  for (const c of clouds) {
-    g.globalAlpha = c.alpha;
-    g.drawImage(picture(c.shape, dark), c.x, c.y, c.w, c.h);
+// gold: how much of the light comes from a low sun, 0 to 1.
+export function drawClouds(g, clouds, dark, gold = 0) {
+  for (const c of clouds) for (const [warm, part] of [[false, 1 - gold], [true, gold]]) {
+    if (!part) continue;
+    g.globalAlpha = c.alpha * part;
+    g.drawImage(picture(c.shape, dark, warm), c.x, c.y, c.w, c.h);
   }
   g.globalAlpha = 1;
 }

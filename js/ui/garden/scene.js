@@ -37,6 +37,9 @@ export function skyLight(date, { lat, lon }) {
   const low = 1 - smooth(2, 22, sun.altitude);
   return {
     phase, night, low, dusk: 1 - smooth(-6, 9, sun.altitude),
+    // The golden time round sunrise and sunset, 0 to 1: plants against the
+    // light, a sky in bands, clouds lit from below (maintainer, 2026-12-25).
+    gold: night ? 0 : smooth(-7.5, -2.5, sun.altitude) * (1 - smooth(4, 12, sun.altitude)),
     body: night ? moonPosition(date, lat, lon) : sun,
     moon: moonPhase(date),
     light: night ? [196, 210, 255] : mix([255, 244, 214], phase === 'day' ? [255, 190, 120] : [255, 158, 134], low),
@@ -74,7 +77,7 @@ export function lightAt({ layout, W, sky, phone }) {
   const hill = layout.layers[0].ground(x), clear = Math.max(top, hill - r - 3);
   const climbed = 1 - (1 - Math.min(1, Math.max(0, (altitude - CLEAR) / (HIGH - CLEAR)))) ** 2.5;
   const y = altitude < CLEAR
-    ? hill + (clear - hill) * Math.max(0, altitude) / CLEAR
+    ? hill + (altitude < 0 ? Math.min(1.2, -altitude) * r : (clear - hill) * altitude / CLEAR)
     : clear + (top - clear) * climbed;
   return { x, y, r, on: altitude > -5, altitude };
 }
@@ -95,6 +98,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   const g = canvas.getContext('2d');
   const hazeColor = dark ? mix(bg, sky.light, .16) : mix(bg, mix([190, 214, 222], sky.light, .35), .6);
   const lamp = layout.arc ? lightAt({ layout, W, sky, phone }) : { x: W / 2, y: 0, on: false, altitude: sky.body.altitude };
+
+  const gold = layout.arc ? sky.gold ?? 0 : 0;
 
   const colors = areas.map((a, i) => harmonise(a.color, i, sky.light, dark));
   const plants = areas.flatMap((a, rank) => a.items.map((item, i) => {
@@ -144,6 +149,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       x.fillStyle = lit;
       x.fillRect(0, 0, picture.width, picture.height);
     }
+    if (gold) backlight(x, at, h, toLch(color)[2]);
     let glow = null; // a lantern's or a seed's own light
     const light = glowOf(item.key);
     if (light) {
@@ -162,6 +168,40 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       })),
       sturdy: !SLIGHT.has(item.species), sprout: item.sprout,
     };
+  }
+
+  // A plant with the low sun behind it: its glass goes deep, most at the foot
+  // and far from the sun, and its edges on the sun's side catch fire. Never
+  // black: its colour says which area it is.
+  function backlight(x, at, h, hue) {
+    const c = x.canvas, shape = canvasOf(c.width, c.height), edge = canvasOf(c.width, c.height);
+    shape.getContext('2d').drawImage(c, 0, 0);
+    const sx = lamp.x - at.x, sy = lamp.y - (at.y - h / 2), far = Math.hypot(sx, sy) || 1;
+    const near = Math.exp(-((sx / (W * .22)) ** 2)), much = gold * (1 - at.haze * .6);
+    const deep = mix(fromLch([dark ? .46 : .52, .15, hue]), [104, 84, 122], .12);
+    const shade = x.createLinearGradient(0, 0, 0, c.height);
+    shade.addColorStop(0, css(deep, much * (.55 - .4 * near)));
+    shade.addColorStop(1, css(deep, much * (.9 - .2 * near)));
+    x.globalCompositeOperation = 'multiply'; // keeps the glass's own veins and glints
+    x.fillStyle = shade;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(shape, 0, 0);
+    // What is left of the shape once a copy moved away from the sun is cut out.
+    const e = edge.getContext('2d'), step = (phone ? 1.1 : 1.6) * dpr;
+    // Several times over: clear glass has to count as solid here, or whole
+    // leaves turn grey instead of their edges lighting up.
+    const often = draw => { for (let i = 0; i < 5; i++) draw(); };
+    often(() => e.drawImage(shape, 0, 0));
+    e.globalCompositeOperation = 'destination-out';
+    often(() => e.drawImage(shape, -sx / far * step, -sy / far * step));
+    e.globalCompositeOperation = 'source-in';
+    e.fillStyle = css(mix(sky.light, [255, 236, 178], .7));
+    e.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'source-over';
+    x.globalAlpha = much * (.45 + .55 * near);
+    x.drawImage(edge, 0, 0);
+    x.globalAlpha = 1;
   }
 
   function shadowOf(picture, w, h) {
@@ -190,6 +230,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.scale(dpr, dpr);
     let body = dark ? mix([54, 84, 78], [70, 104, 98], 1 - layer.tone) : mix([176, 206, 190], [196, 216, 220], 1 - layer.tone);
     if (layout.hero) body = mix(body, hexRgb(areas[0].color), .3); // the session's own colour, in its own ground
+    body = mix(body, dark ? [30, 34, 48] : [138, 142, 150], gold * .4); // against the light, like the plants
     const lit = mix(body, sky.light, dark ? .3 : .55);
     for (let q = 0; q < W; q += 2) {
       const y = layer.ground(q), a = layout.solid(q) * (dark ? .62 : .8) * (.45 + .55 * layer.tone);
@@ -246,8 +287,8 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
 
   // Flat pools of light laid along the bend, widest and faintest first.
   function paintStream(x) {
-    const S = layout.stream, col = lamp.on ? sky.light : (dark ? [150, 180, 190] : WHITE);
-    const c = dark ? mix(col, [120, 170, 175], .35) : mix(WHITE, col, .22);
+    const S = layout.stream, col = lamp.on || gold ? mix(sky.light, [255, 206, 150], gold * .5) : (dark ? [150, 180, 190] : WHITE);
+    const c = dark ? mix(col, [120, 170, 175], .35 * (1 - gold)) : mix(WHITE, col, .22 + .4 * gold);
     for (const [size, alpha, soft] of [[2.3, .2, 5], [1.45, .34, 2.4], [.9, dark ? .42 : .9, .7]]) {
       const t = canvasOf(W * dpr, H * dpr), y = t.getContext('2d');
       y.scale(dpr, dpr);
@@ -315,7 +356,13 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       x.restore();
     };
     const R = W * (phone ? .55 : Math.min(.42, 560 / W)), strength = lamp.on ? 1 : .3;
-    blob(lamp.x, lamp.y, R, .55, mix(sky.light, sky.night ? [130, 140, 255] : [255, 200, 150], .25), (dark ? .16 : .5) * strength * (.6 + .4 * sky.low));
+    if (gold) { // cool overhead, rose below it, and gold along the hills
+      const a = gold * (dark ? .5 : 1);
+      blob(lamp.x, layout.skyTop, R * 1.8, .14, [138, 156, 214], .5 * a);
+      blob(lamp.x, (layout.skyTop + arc.hor) / 2, R * 1.45, .13, [240, 128, 158], .55 * a);
+      blob(lamp.x, arc.hor, R * 1.25, .1, [255, 186, 84], .8 * a);
+    }
+    blob(lamp.x, lamp.y, R, .55, mix(sky.light, sky.night ? [130, 140, 255] : [255, 200, 150], .25), (dark ? .16 : .5) * strength * (.6 + .4 * sky.low) * (1 - .55 * gold));
     if (sky.night) {
       if (!dark) blob(lamp.x, lamp.y, R * 1.3, .6, [168, 178, 226], .3);
       for (let i = phone ? 8 : 20; i > 0; i--) {
@@ -331,7 +378,15 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     if (lamp.on) {
       const { r } = lamp;
       blob(lamp.x, lamp.y, r * 4, 1, sky.light, dark ? .4 : .75);
+      // Setting, it goes down behind the hill, which is thin enough to see through.
+      x.save();
+      x.beginPath();
+      x.moveTo(0, 0);
+      for (let q = 0; q <= W; q += 4) x.lineTo(q, layout.layers[0].ground(q));
+      x.lineTo(W, 0);
+      x.clip();
       if (sky.night) paintMoon(x, r); else paintSun(x, r);
+      x.restore();
     }
     // The sky has no frame: it thins out at the sides, the top and into the ground.
     x.globalCompositeOperation = 'destination-in';
@@ -349,7 +404,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   function paintSun(x, r) {
     const gr = x.createRadialGradient(lamp.x - r * .3, lamp.y - r * .3, 0, lamp.x, lamp.y, r);
     gr.addColorStop(0, css([255, 255, 246], .98));
-    gr.addColorStop(1, css(mix(sky.light, [255, 214, 130], .4), .96));
+    gr.addColorStop(1, css(mix(mix(sky.light, [255, 214, 130], .4), [255, 190, 92], gold * .6), .96));
     x.fillStyle = gr;
     x.beginPath();
     x.arc(lamp.x, lamp.y, r, 0, TAU);
@@ -433,6 +488,24 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     }
   }
 
+  // The sun or moon lying on the water: short strokes that come and go, on the
+  // side of the stream towards the light and mostly where it is close.
+  function drawGlitter(t) {
+    if (!lamp.on) return;
+    const S = layout.stream, n = phone ? 14 : 22, power = sky.night ? .7 : .3 + .7 * gold;
+    const color = mix(sky.night ? WHITE : sky.light, [255, 206, 120], gold * .6);
+    for (let i = 0; i < n; i++) {
+      const v = (i + .5) / n, wide = S.wide(v), x = S.x(v);
+      const at = x + Math.max(-.6, Math.min(.6, (lamp.x - x) / (W * .1))) * wide;
+      const near = .3 + .7 * Math.exp(-(((x - lamp.x) / (W * .16)) ** 2));
+      const flick = .5 + .5 * Math.sin(t * (.7 + (i * .618) % 1 * .8) + i * 2.4);
+      g.fillStyle = css(color, power * near * flick * smooth(0, .12, v) * (1 - smooth(.8, 1, v)));
+      g.beginPath();
+      g.ellipse(at + Math.sin(t * .4 + i * 1.7) * wide * .12, S.Y(v), wide * (.22 + .2 * flick), .5 + .7 * v, 0, 0, TAU);
+      g.fill();
+    }
+  }
+
   // The page is changing width (the areas panel sliding): everything keeps its
   // place in the grove and moves over with it. Cheap enough for every frame;
   // pictures are stretched meanwhile, so a new scene follows once it settles.
@@ -480,7 +553,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     if (skyPicture) {
       drawWide(skyPicture);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawClouds(g, clouds(Date.now() / 1000), dark);
+      drawClouds(g, clouds(Date.now() / 1000), dark, gold);
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     for (const layer of layers) {
@@ -488,7 +561,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
       if (!layer.near) continue;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawBlades(layer.blades, t);
-      if (layout.stream) drawMotes(t);
+      if (layout.stream) { drawGlitter(t); drawMotes(t); }
       if (hero) drawHalo(hero, t);
       g.setTransform(1, 0, 0, 1, 0, 0);
       plants.forEach(p => drawPlant(p, t));
@@ -508,5 +581,5 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     flex: .13 * p.bend * (1 - p.haze * .4) * (q.h / p.h) ** .8,
   })));
 
-  return { frame, follow, perches, phase: sky.phase };
+  return { frame, follow, perches, phase: sky.phase, gold };
 }

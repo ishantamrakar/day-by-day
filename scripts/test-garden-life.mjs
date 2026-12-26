@@ -103,6 +103,40 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('a shadow falls in front of its plant, on the side away from the sun',
     [awayR > 12, awayR > 4 * Math.abs(towardL), awayL > 12, awayL > 4 * Math.abs(towardR)], [true, true, true, true]);
 
+  console.log('  — sunrise and sunset');
+  const low = await page.evaluate(async () => {
+    const { createScene, skyLight } = await import('/js/ui/garden/scene.js');
+    const { clearing } = await import('/js/ui/garden/clearing.js');
+    const { loadFlora } = await import('/js/ui/garden/tint.js');
+    await loadFlora(['evenleaf-2']);
+    const at = (time) => skyLight(new Date(time), { lat: 40.7, lon: -74 }).gold;
+    const W = 1100, H = 212, ground = 137, layout = clearing({ W, ground, phone: false, n: 1, clear: 222 });
+    const item = { key: 'evenleaf-2', species: 'evenleaf', z: 2, sprout: false }, spot = layout.place(0, 0, item);
+    const paint = (gold, azimuth, items, altitude = 3) => {
+      const canvas = document.createElement('canvas');
+      createScene({
+        canvas, W, H, phone: false, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [{ color: '#2D6A4F', items }],
+        sky: { phase: 'day', night: false, low: 1, dusk: .5, gold, light: [255, 200, 140], body: { azimuth, altitude }, moon: { illumination: 1, waxing: true } },
+      }).frame(0);
+      const k = canvas.width / W, g = canvas.getContext('2d');
+      return (x0, y0, x1, y1) => {
+        const d = g.getImageData(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k).data, sum = [0, 0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 4; j++) sum[j] += d[i + j] * (j < 3 ? d[i + 3] / 255 : 1);
+        return sum.map((v) => v / (d.length / 4));
+      };
+    };
+    const crown = [spot.x - 25, spot.y - 70, spot.x + 25, spot.y - 40];
+    const [day, dusk] = [0, 1].map((gold) => paint(gold, 280, [item])(...crown));
+    const top = paint(1, 180, [])(300, 0, 1000, 4)[3] / 255;
+    return {
+      when: { noon: at('2026-12-23T17:00:00Z'), sunset: at('2026-12-23T21:30:00Z') > .7, afterSunset: at('2026-12-23T21:50:00Z') > .3, night: at('2026-12-24T03:00:00Z'), sunrise: at('2026-12-23T12:25:00Z') > .7 },
+      darker: (day[0] + day[1] + day[2]) - (dusk[0] + dusk[1] + dusk[2]), green: dusk[1] - Math.max(dusk[0], dusk[2]), top,
+    };
+  });
+  check('the golden time comes with the real sunrise and sunset, and goes', low.when, { noon: 0, sunset: true, afterSunset: true, night: 0, sunrise: true });
+  check('…plants go dark against the light, but keep their area\'s colour', [low.darker > 15 || low.darker, low.green > 5 || low.green], [true, true]);
+  check('…and even then the sky fades out before the top of the page', low.top < .25 || low.top, true);
+
   console.log('  — the top of the scene stays blank');
   // The sun once climbed to 20px from the top of the window at noon. Painted
   // without plants (only they may stand there), at every height of the light,
@@ -175,11 +209,12 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   const hidden = [], late = [], noon = [];
   for (const phone of [false, true]) for (const W of phone ? [360, 430] : [700, 1030, 1350, 1950]) for (const night of [false, true]) {
     const layout = clearing({ W, ground: phone ? 84 : 137, phone, n: 3, clear: phone ? 0 : 222 });
-    for (let azimuth = 80; azimuth <= 280; azimuth += 20) for (const altitude of [0, 8, 15, 25, 48, 90]) {
+    for (let azimuth = 80; azimuth <= 280; azimuth += 20) for (const altitude of [-3, 0, 8, 15, 25, 48, 90]) {
       const { x, y, r } = lightAt({ layout, W, phone, sky: { night, low: altitude < 15 ? .8 : 0, body: { azimuth, altitude } } });
       const bottom = layout.layers[0].ground(x) - (y + r);
       if (altitude >= 8 && bottom < 0) hidden.push([W, azimuth, altitude, Math.round(bottom)]);
       if (altitude === 0 && Math.abs(bottom + r) > 1) late.push([W, azimuth]);
+      if (altitude < 0 && y - r < layout.layers[0].ground(x)) late.push([W, azimuth, altitude]);
     }
     // Noon at Christmas is only 28 degrees up, and looked like mid-morning.
     const at = (altitude) => lightAt({ layout, W, phone, sky: { night, low: 0, body: { azimuth: 180, altitude } } }).y;

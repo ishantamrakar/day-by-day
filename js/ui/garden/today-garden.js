@@ -159,6 +159,8 @@ async function build() {
   // The creatures keep clear of the clock: their stage starts beside it.
   const edge = phone ? 0 : CLOCK_ROOM;
   front.style.left = `${edge}px`;
+  // Whoever is here stands against the low sun too, like the plants.
+  front.style.filter = scene.gold ? `brightness(${1 - .32 * scene.gold}) sepia(${.22 * scene.gold})` : '';
   // A wider page, another theme, a plant that has grown: whoever is here stays
   // (opening the areas panel sent them all away: maintainer, 2026-12-25).
   if (stage === `${phone}`) life.move();

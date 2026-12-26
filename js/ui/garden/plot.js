@@ -49,7 +49,10 @@ export function headroom(items, R) {
 // items: [{ key, x, y, z (0 small … 2 tree), species, sprout, grow }],
 // back to front.
 // sky: skyLight(). wind(x, t): wind.js; offset: where this canvas starts in it.
-// → { frame(t) }, t in seconds. The sprites must be loaded (tint.js).
+// → { frame(t), t in seconds; choose(id): ring one plant, or none; at(x, y):
+//     the id of the plant there, or null; spots: where each is, for its button;
+//     perches(): for a butterfly (life.js); ground: the middle of the base }.
+// The sprites must be loaded (tint.js).
 export function createPlot({ canvas, R, head, color, items, dark, sky, wind, offset = 0 }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const ry = R * TILT, thick = Math.max(9, R * .07);
@@ -69,6 +72,7 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   const fromRight = side > 0;
   const fall = shadowFall({ x: -side, y: .45, altitude: sky.body.altitude });
 
+  let chosen = null;
   const plants = items.map(makePlant).filter(Boolean);
   const still = paintStill();
 
@@ -76,7 +80,7 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     const key = artFor(item), art = sprite(key);
     if (!art) return null;
     const k = art.scale * R / REFERENCE * (1 + .06 * item.y) * sproutScale(item); // nearer is a little larger
-    const w = art.w * k, h = art.h * k;
+    const w = art.w * k, h = art.h * k, id = item.sprout ? null : item.id;
     const flip = fromRight && !item.sprout; // the bake is lit from the left
     const draw = img => {
       const c = canvasOf(w * dpr, h * dpr), x = c.getContext('2d');
@@ -86,10 +90,12 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
       return c;
     };
     const light = glowOf(key);
+    const bx = (flip ? art.w - art.baseX : art.baseX) * k;
     return {
+      id, perches: item.sprout ? [] : art.perches.map(([px, py]) => ({ dx: (flip ? art.w - px : px) * k - bx, h: (art.baseY - py) * k })),
       picture: draw(tinted(key, color, dark ? 'dark' : 'light')), glow: light && draw(light),
       x: cx + item.x * R * STAND, y: cy + item.y * ry * STAND, w, h,
-      bx: (flip ? art.w - art.baseX : art.baseX) * k, by: art.baseY * k,
+      bx, by: art.baseY * k,
       bend: 1.15 - .28 * item.z, faded: item.key.endsWith('-withered'),
     };
   }
@@ -207,6 +213,7 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   function frame(t) {
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(still, 0, 0);
+    if (chosen) ring(chosen);
     for (const p of plants) {
       const lean = p.h * LEAN * wind(offset + p.x, t) * p.bend;
       const at = [(p.x - p.bx) * dpr, (p.y - p.by) * dpr, lean * dpr];
@@ -219,5 +226,37 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
     }
   }
 
-  return { frame };
+  function ring({ x, y, w }) {
+    const r = Math.min(R * .115, Math.max(R * .07, w * .42));
+    g.beginPath();
+    g.ellipse(x * dpr, y * dpr, r * dpr, r * TILT * dpr, 0, 0, TAU);
+    g.lineWidth = Math.max(1.6, R * .009) * dpr;
+    g.strokeStyle = css(dark ? WHITE : mix(rgb, [20, 50, 50], .25), .85);
+    g.stroke();
+  }
+
+  // Their pictures overlap a lot, and a box round one covers its neighbours:
+  // so by the glass itself, the nearest plant first, then a finger's width off.
+  function at(x, y) {
+    for (const reach of [1, 9]) {
+      for (const p of [...plants].reverse()) {
+        const px = x - p.x + p.bx, py = y - p.y + p.by;
+        if (!p.id || px < -reach || py < -reach || px > p.w + reach || py > p.h + reach) continue;
+        const side = Math.ceil(2 * reach * dpr);
+        const d = p.picture.getContext('2d').getImageData(Math.round((px - reach) * dpr), Math.round((py - reach) * dpr), side, side).data;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return p.id;
+      }
+    }
+    return null;
+  }
+
+  return {
+    frame, at, ground: cy,
+    choose(id) { chosen = (id && plants.find(p => p.id === id)) || null; },
+    spots: plants.filter(p => p.id).map(p => ({ id: p.id, x: p.x - p.bx, y: p.y - p.by, w: p.w, h: p.h })),
+    perches: () => plants.flatMap(p => p.perches.map((q, j) => ({
+      key: `${p.id}.${j}`, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: false,
+      flex: LEAN * p.bend * (q.h / p.h) ** .8,
+    }))),
+  };
 }

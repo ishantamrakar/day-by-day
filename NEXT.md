@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-26*
 
 ## Where things stand
 
@@ -105,9 +105,9 @@
         a5. A higher noon sun, and golden sunrises and sunsets: silhouettes, banded sky, light on the stream (2026-12-25).
             Offered next: morning mist, seasons on the ground.
         a6. The sun and moon cross steadily everywhere, right to left south of the equator (`acrossSky`, 2026-12-26).
-        b. Next: tap a plant for its story (a sheet on phones), the Collection tab, a butterfly or two (`createLife`
-           takes `visitors`).
-        c. Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost
+        b. Built 2026-12-26: a plant's story (`plant-story.js`; a sheet when stacked), the Collection tab
+           (`#garden-collection`), a butterfly or two (`PLOT_VISITORS`; none by day in winter, moths from dusk).
+        c. Next: Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost
            kind from the Collection. Points show only there. Replanted seedlings need rows in "Growing now".
         d. Retire the sidebar cards' old growth stages ("24h to seedling"), which now disagree with the garden.
      The art is baked by `garden5/flora/bake/` and `garden5/life/bake/` (git-ignored): move them into the repo before that folder is cleaned up.

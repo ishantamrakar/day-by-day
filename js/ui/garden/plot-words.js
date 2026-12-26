@@ -3,7 +3,7 @@
 // One calm line each. A neglected plot is told how it comes back, never how
 // long it was left (CLAUDE.md § Philosophy & Tone).
 
-import { SIZES, speciesInfo, freeSpot, layoutPlot } from '../../core/garden.js';
+import { SIZES, SPECIES, speciesInfo, freeSpot, layoutPlot } from '../../core/garden.js';
 import { formatHours } from '../../core/format.js';
 import { grownBy } from './showcase.js';
 
@@ -82,4 +82,74 @@ export function growthLine(before, after, areaName) {
   if (!was.days) return 'Your seed is a seedling now.';
   // One day says little about how you work: the lean waits for a second.
   return `Your seedling grew.${now.days > 1 && now.leaning ? ` It's leaning towards ${speciesInfo(now.leaning).name}.` : ''}`;
+}
+
+// '3 October', with the year only when it isn't this one's.
+export const dayWords = (date, today) => new Date(`${date}T12:00:00`).toLocaleDateString([],
+  { day: 'numeric', month: 'long', ...(today && today.slice(0, 4) !== date.slice(0, 4) ? { year: 'numeric' } : {}) });
+
+// What about the work made the species (the rule: decideSpecies, core/garden.js).
+const WHY = {
+  mendvine: ({ area }) => `You came back to ${area} after a while away.`,
+  braidstem: () => 'Most of that was shared with another area.',
+  hearthorb: () => 'Most of that was on weekends.',
+  spirereed: () => 'Most of that was in long sessions of an hour and a half or more.',
+  prismfern: () => 'Most of that was in short sessions, two or more a day.',
+  dawnpane: () => 'Most of that was in the morning.',
+  lanternbell: () => 'Most of that was in the evening or at night.',
+  clearbloom: ({ facts }) => `Your sessions were clear and focused, ${Math.round(facts.focusPct)}% on average.`,
+  evenleaf: () => 'You gave it time nearly every day.',
+  meadowglass: () => 'It was a mix of everything, with no one habit standing out.',
+};
+
+// A plant's story → { title, lines }. today: the open day.
+export function plantStory(plant, areaName, { today, tendedOn }) {
+  const { name } = speciesInfo(plant.species), title = nameOf(plant), on = d => dayWords(d, today);
+  const hours = count(Math.max(1, Math.round(plant.hours)), 'hour'), days = count(plant.days || 0, 'day');
+  const lines = [];
+  if (plant.heritage) {
+    lines.push(`Here from the start, for the ${hours} you gave ${areaName} before the garden began.`,
+      `${/^[AEIOU]/.test(name) ? 'An' : 'A'} ${name} isn't grown. It only comes with the hours you brought.`);
+  } else if (plant.replanted) {
+    lines.push(`Brought back on ${on(plant.grownFrom)}, and grown by ${on(plant.grownTo)} from ${hours} in ${areaName} over ${days}.`);
+  } else {
+    lines.push(`Grown ${on(plant.grownFrom)} to ${on(plant.grownTo)}, from ${hours} in ${areaName} over ${days}.`,
+      `${WHY[plant.species]({ area: areaName, facts: plant.facts })} That's what makes ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}.`);
+  }
+  // Neglect: how it comes back, never how long it was left.
+  if (plant.status === 'healthy') lines.push(tendedOn === today ? 'Tended today.' : 'Doing well.');
+  else lines.push(`${plant.status === 'withered' ? 'Withered' : 'Thirsty'}. Any time in ${areaName} brings it back.`);
+  return { title: title.charAt(0).toUpperCase() + title.slice(1), lines };
+}
+
+// The Collection, one card a species: what's alive (or traded away) first,
+// then the lost, then those still to find. A kind not found yet keeps its name
+// to itself and says how it's grown.
+// → { found, total, cards: [{ species, state: 'found' | 'lost' | 'unknown',
+//     size, areaId, name, line, note }] }
+export function collectionCards(collection, areaName, today) {
+  const cards = SPECIES.map(({ id, name, rarity, pattern }) => {
+    const sizes = collection.filter(c => c.species === id);
+    const all = sizes.flatMap(c => c.plants.map(p => ({ ...p, size: c.size })));
+    // Nobody can grow an Heirloom, so without one it isn't something to find.
+    if (!all.length) return id === 'heirloom' ? null : { species: id, state: 'unknown', size: 'tree', areaId: null, name: 'Not found yet', line: pattern, note: '' };
+    const kept = all.filter(p => !p.lostOn), living = kept.filter(p => !p.converted);
+    // The one shown is the finest: the biggest, then the first grown.
+    const best = [...(living.length ? living : kept.length ? kept : all)]
+      .sort((a, b) => Z[b.size] - Z[a.size] || (a.plantedOn < b.plantedOn ? -1 : 1))[0];
+    const where = areaName(best.areaId), day = d => dayWords(d, today);
+    const lost = !kept.length, last = all.map(p => p.lostOn).filter(Boolean).sort().pop();
+    let line = [where, day(best.plantedOn)].filter(Boolean).join(', ');
+    if (lost) line = `Lost on ${day(last)}`;
+    else if (id === 'heirloom') line = pattern;
+    return {
+      species: id, state: lost ? 'lost' : 'found', size: best.size, areaId: best.areaId, name, line,
+      note: id === 'heirloom' ? 'One for each older area' : `${rarity === 'rare' ? 'Rare, ' : ''}${all.length} grown`,
+    };
+  }).filter(Boolean);
+  const rank = { found: 0, lost: 1, unknown: 2 };
+  return {
+    found: cards.filter(c => c.state !== 'unknown').length, total: cards.length,
+    cards: cards.sort((a, b) => rank[a.state] - rank[b.state]), // stable: catalogue order within each
+  };
 }

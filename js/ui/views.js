@@ -4,7 +4,7 @@
 //
 // The view lives in the URL hash so Back works and a view can be linked:
 // `#history` is History, `#garden` the Garden (`#garden/<area>` one plot of
-// it, which garden-page.js reads itself), no hash is Today (maintainer,
+// it, `#garden-collection` its Collection, which garden-page.js reads itself), no hash is Today (maintainer,
 // 2026-12-10). Three views, so no router: the dock buttons (anything with `data-view-link`)
 // push a history entry, Back/Forward and a typed hash come in through
 // popstate/hashchange, and one render() applies the result.
@@ -18,7 +18,7 @@ export const VIEWS = ['today', 'history', 'garden'];
 const HASHES = { history: '#history', garden: '#garden' };
 
 export function viewFromHash(hash) {
-  if (hash === HASHES.garden || hash.startsWith(`${HASHES.garden}/`)) return 'garden';
+  if (hash === HASHES.garden || hash === `${HASHES.garden}-collection` || hash.startsWith(`${HASHES.garden}/`)) return 'garden';
   return hash === HASHES.history ? 'history' : 'today';
 }
 

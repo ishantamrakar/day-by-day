@@ -102,6 +102,17 @@
   - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
     Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
     stand still under reduced motion.
+  - **A plant's story** (2026-12-26): tap a plant, and beside the plot (a sheet from the bottom when nothing fits beside it)
+    it says when it grew, from how many hours and days, what about the work made it its kind, and how it is now
+    (`plantStory`, plot-words.js). A ring marks it. A tap goes to the plant whose glass is under it (`at`, plot.js), as
+    their boxes overlap; each also has a button over it for the keyboard and screen readers. A seedling has none: "Growing
+    now" is its story.
+  - **Collection** (a tab, `#garden-collection`, 2026-12-26): a card for every kind, showing the finest one grown, its area
+    and day. Found first, then lost (an empty outline, with the day), then "Not found yet" with how it's grown but not its
+    name. An Heirloom can't be grown, so it's counted only for those who have one. Points don't show here yet.
+  - **A butterfly or two** (`PLOT_VISITORS`, visitors.js; `bringLife`, garden-page.js): at the open plot, or at one of those
+    on screen. By day outside winter, and a moth at dusk and night, so in winter the day has none. They stay through a
+    redraw; the sun and moon don't show on this page.
 - **What an hour grows** (rules: `GARDEN_RULES`, `js/core/garden.js`): each area in today's focus grows a small, a shrub and a
   tree at once, and every hour feeds all three. They are separate plants, not ages: every species comes in all three
   sizes, and how the hours were worked picks the species. An area's first small is quick (5h over 5 days), the later

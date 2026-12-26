@@ -32,7 +32,7 @@ that section header and is headed for the named file.
 | Freezing the page behind a modal | ✅ `js/ui/scroll-lock.js`, called from the modal observer in `app.js` |
 | Keeping an overlay above the on-screen keyboard | ✅ `js/ui/keyboard-fit.js` (`fitToVisibleViewport`), used by focus mode |
 | Focus mode's running session on phones (the row, the sheets, swipe, idle, keyboard) | ✅ `js/ui/focus-phone.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
-| The Garden page: the plots, one plot opened, when it draws | ✅ `js/ui/garden/garden-page.js`; its words `plot-words.js` (no DOM), painting a plot `plot.js` (canvas), bending a plant `bend.js` (shared with `scene.js`) |
+| The Garden page: the plots, one plot opened, the Collection, when it draws | ✅ `js/ui/garden/garden-page.js`; its words `plot-words.js` (no DOM), painting a plot `plot.js` (canvas), a plant's story card and sheet `plant-story.js`, bending a plant `bend.js` (shared with `scene.js`) |
 | The garden at the foot of a focus session | ✅ `js/ui/garden/focus-garden.js` (its own layout, painted by `scene.js`) |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |

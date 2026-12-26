@@ -6,9 +6,14 @@
 //   first, and a neglected one is told how it comes back;
 // - #garden and #garden/<area> are real places: Back, a link and the dock work;
 // - it draws again when the day's hours change, and rests when unseen;
+// - a tap finds the plant whose glass is under it, though their boxes overlap,
+//   and the story says only what the record can (2026-12-26);
+// - the Collection tells found, lost and not found yet apart;
+// - a butterfly comes, and stays when the page is redrawn;
 // - on a phone, the dock's five fit and Settings can still be reached.
+import { SPECIES } from '../js/core/garden.js';
 import { runSuite, booted, newContext, markOnboarded } from './harness.mjs';
-import { plotLine, plotItems, growingRows } from '../js/ui/garden/plot-words.js';
+import { plotLine, plotItems, growingRows, plantStory, collectionCards } from '../js/ui/garden/plot-words.js';
 
 await runSuite('Garden page', 8351, async ({ page, check }) => {
   // ── The words, from made-up plots ──
@@ -29,6 +34,29 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   ], ['20h of 20h, 9 of 12 days', 'Nearly grown', 'It has its hours. It needs 1 more day to settle', 0]);
   const drawn = plotItems(plot([plant('a', 'withered', 0), { ...plant('b', 'healthy', 0), pos: null }], { nursery: none }));
   check('drawn: the plants with a place, as they fare, and one seed', drawn.map((i) => i.key).sort(), ['evenleaf-0-withered', 'seed']);
+
+  // ── A plant's story ──
+  const facts = { focusPct: 94 }, story = (extra, tendedOn = '2026-12-26') => plantStory({ species: 'spirereed', size: 'tree', status: 'healthy', grownFrom: '2026-10-03', grownTo: '2026-12-09', hours: 64.2, days: 41, facts, ...extra }, 'Reading', { today: '2026-12-26', tendedOn });
+  const said = story({});
+  check('a story: when, how much, and what about the work made it this kind', [said.title, /64 hours in Reading over 41 days/.test(said.lines[0]), said.lines[1], said.lines[2]],
+    ['Spirereed tree', true, 'Most of that was in long sessions of an hour and a half or more. That\'s what makes a Spirereed.', 'Tended today.']);
+  check('…for a small one, one from before the garden, one brought back', [
+    story({ species: 'evenleaf', size: 'small' }).title, / an Evenleaf\.$/.test(story({ species: 'evenleaf' }).lines[1]),
+    /before the garden began/.test(story({ heritage: true, species: 'heirloom', facts: null, days: null }).lines[0]), /^Brought back/.test(story({ replanted: true, facts: null }).lines[0]),
+  ], ['Small Evenleaf', true, true, true]);
+  check('…a neglected one says how it comes back, never how long it was left', [story({ status: 'wilting' }, '2026-12-01').lines.at(-1), story({}, '2026-12-24').lines.at(-1)],
+    ['Thirsty. Any time in Reading brings it back.', 'Doing well.']);
+  check('…last year\'s dates say their year', [/2025/.test(story({ grownFrom: '2025-12-20', grownTo: '2026-01-20' }).lines[0]), /2026/.test(said.lines[0])], [true, false]);
+  check('every kind has its reason', SPECIES.filter((s) => s.id !== 'heirloom').map((s) => story({ species: s.id }).lines.length), Array(10).fill(3));
+
+  // ── The Collection ──
+  const entry = (species, size, ...plants) => ({ species, size, plants: plants.map((p) => ({ areaId: 'a', plantedOn: '2026-10-01', lostOn: null, converted: false, ...p })) });
+  const cards = (list) => collectionCards(list, () => 'Reading', '2026-12-26');
+  const some = cards([entry('dawnpane', 'small', {}, {}), entry('dawnpane', 'tree', { lostOn: '2026-11-01' }), entry('mendvine', 'shrub', { lostOn: '2026-12-02' }), entry('spirereed', 'tree', { converted: true })]);
+  check('the Collection: found first, then lost, then not found yet; an Heirloom only if there is one',
+    [some.found, some.total, cards([entry('heirloom', 'tree', {})]).total, some.cards.slice(0, 4).map((c) => [c.species, c.state, c.size])],
+    [3, 10, 11, [['spirereed', 'found', 'tree'], ['dawnpane', 'found', 'small'], ['mendvine', 'lost', 'shrub'], ['braidstem', 'unknown', 'tree']]]);
+  check('…a kind not found yet keeps its name and says how it grows', [some.cards[3].name, some.cards[3].line, some.cards[1].note, some.cards[2].note], ['Not found yet', 'Tasks shared with another area', '3 grown', 'Rare, 1 grown']);
 
   // ── The page ──
   const seed = (p) => p.evaluate(() => {
@@ -98,12 +126,69 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   check('…and stand still under "reduce motion"', still, true);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
+  // Every plant: a tap where only its own glass is opens its own story, and the
+  // boxes over it belong to others as often as not.
+  const wrongOnes = await page.evaluate(async () => {
+    const buttons = [...document.querySelectorAll('.garden-plant')], canvas = document.querySelector('.garden-bed canvas'), box = canvas.getBoundingClientRect(), wrong = [];
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2;
+      let own = false;
+      for (let y = r.top + 2; y < r.bottom && !own; y += 3) {
+        const top = document.elementFromPoint(x, y);
+        if (!top || !box.width) continue;
+        top.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }));
+        own = document.querySelector('.garden-plant[aria-expanded="true"]') === b;
+        document.querySelector('.garden-story-close')?.click();
+      }
+      if (!own) wrong.push(b.getAttribute('aria-label'));
+    }
+    return { plants: buttons.length > 3, wrong };
+  });
+  check('a tap finds each plant by its glass', wrongOnes, { plants: true, wrong: [] });
+  // Two trees, one before the other: inside both boxes, each is found where it shows.
+  check('…even inside another\'s box', await page.evaluate(async () => {
+    const [{ createPlot }, { loadFlora }] = await Promise.all([import('/js/ui/garden/plot.js'), import('/js/ui/garden/tint.js')]);
+    await loadFlora(['evenleaf-2', 'dawnpane-2']);
+    const item = (id, species, x, y) => ({ id, key: `${species}-2`, species, x, y, z: 2, sprout: false });
+    const plot = createPlot({ canvas: document.createElement('canvas'), R: 300, head: 200, color: '#2D6A4F', dark: false, wind: () => 0,
+      items: [item('back', 'evenleaf', 0, -.1), item('front', 'dawnpane', .12, .2)], sky: { body: { altitude: 30 }, side: 0, light: [255, 244, 214], dusk: 0 } });
+    const [a, b] = plot.spots, seen = new Set();
+    for (let x = Math.max(a.x, b.x); x < Math.min(a.x + a.w, b.x + b.w); x += 4) for (let y = Math.max(a.y, b.y); y < Math.min(a.y + a.h, b.y + b.h); y += 4) seen.add(plot.at(x, y));
+    return [seen.has('back'), seen.has('front'), plot.at(5, 5)];
+  }), [true, true, null]);
+  await page.locator('.garden-plant').first().focus();
+  await page.keyboard.press('Enter');
+  const shownStory = await page.evaluate(() => [document.querySelector('.garden-side .garden-story-title').textContent, document.activeElement.getAttribute('aria-label')]);
+  check('from the keyboard: the story stands beside the plot, in place of what is growing', [shownStory[0] === shownStory[1], await page.locator('.garden-grow').count()], [true, 0]);
+  await page.keyboard.press('Escape');
+  check('…and Escape closes it, back on its plant', await page.evaluate(() => [document.querySelectorAll('.garden-story').length, document.querySelectorAll('.garden-grow').length, document.activeElement.className]), [0, 3, 'garden-plant']);
+
   await page.click('.garden-back');
   await at(page, '#garden', 'Garden');
   check('"Garden" goes back to them all, on the plot it came from', await page.evaluate(() => document.activeElement.dataset.area), 'career');
   await page.goBack();
   await page.waitForFunction(() => document.documentElement.dataset.view === 'today');
   check('…and Back is Today, not the plot again', await page.evaluate(() => location.hash), '');
+
+  await page.click('.dock-rail [data-view-link="garden"]');
+  await at(page, '#garden', 'Garden');
+  await page.click('#garden-tab-collection');
+  await page.waitForFunction(() => { const c = [...document.querySelectorAll('.garden-card canvas')]; return c.length && c.every((x) => x.style.width); });
+  const kinds = await page.evaluate(() => {
+    const ink = (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 20; return n > 200; };
+    const all = [...document.querySelectorAll('.garden-card')];
+    return [location.hash, all.length >= 10, all.every((c) => ink(c.querySelector('canvas'))), all.filter((c) => c.classList.contains('garden-card--found')).length > 0, new RegExp(`of ${all.length} kinds found`).test(document.querySelector('.history-subtitle').textContent), document.activeElement.id];
+  });
+  check('the Collection: every kind has its picture, found or not, and a count', kinds, ['#garden-collection', true, true, true, true, 'garden-tab-collection']);
+  await page.reload();
+  await booted(page);
+  check('…a reload stays on it', await page.waitForSelector('.garden-card').then(() => true), true);
+  await page.focus('#garden-tab-collection');
+  await page.keyboard.press('ArrowLeft');
+  await at(page, '#garden', 'Garden');
+  await page.goBack();
+  await page.waitForFunction(() => document.documentElement.dataset.view === 'today');
+  check('…and Back leaves the Garden, not the tab', await page.evaluate(() => location.hash), '');
 
   await page.goto(`${page.url().split('#')[0]}#garden/fitness`);
   await page.reload();
@@ -128,6 +213,28 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   // Put back: the harness checks that every hour is on the record.
   await page.evaluate(() => { window.DayByDayApp.getGoals()[0].hours = 0; });
 
+  console.log('  — a butterfly');
+  // Midsummer noon where the browser says it is; the clock is ours, so nobody
+  // waits. Which plot, and where it lands, is luck.
+  const south = await newContext(page.context().browser(), { viewport: { width: 1400, height: 900 }, timezoneId: 'Australia/Sydney' });
+  const b = await south.newPage();
+  await markOnboarded(b);
+  await b.clock.install({ time: new Date('2026-12-26T01:00:00Z') });
+  await b.goto(page.url().split('#')[0]);
+  const wake = async (what) => { for (let i = 0; i < 40; i++) { if (await b.evaluate(what)) return true; await b.clock.runFor(500); } return false; };
+  await wake(() => !!window.DayByDayApp);
+  await seed(b);
+  await b.evaluate(() => { location.hash = '#garden/career'; });
+  await b.reload();
+  check('on a summer day one comes to the open plot', await wake(() => [...document.querySelectorAll('.garden-flyers img')].some((i) => i.src.includes('butterfly') && +i.parentElement.style.opacity > .5)), true);
+  await b.evaluate(() => { window.__flyer = document.querySelector('.garden-flyers img'); window.__bed = document.querySelector('.garden-bed canvas'); document.documentElement.dataset.theme = 'dark'; });
+  await wake(() => window.__bed !== document.querySelector('.garden-bed canvas') && !!document.querySelector('.garden-bed canvas').dataset.plants);
+  check('…and stays when the page is drawn again', await b.evaluate(() => window.__bed !== document.querySelector('.garden-bed canvas') && window.__flyer.isConnected), true);
+  await b.evaluate(() => { location.hash = '#garden'; });
+  await wake(() => document.querySelectorAll('.garden-plot').length === 5);
+  check('…but not on to another page', await b.evaluate(() => window.__flyer.isConnected), false);
+  await south.close();
+
   console.log('  — phone');
   const ctx = await newContext(page.context().browser(), { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
@@ -146,6 +253,27 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
     const all = [...document.querySelectorAll('.dock-bar-btn')], add = document.querySelector('.dock-bar-add').getBoundingClientRect();
     return [all.map((b) => b.textContent.trim()), Math.abs(add.left + add.width / 2 - innerWidth / 2) < 2, document.querySelector('.dock-bar-btn[aria-current]').textContent.trim()];
   }), [['Today', 'History', 'Add', 'Garden', 'Areas'], true, 'Garden']);
+  await p.tap('.garden-plot[data-area="career"]');
+  await p.waitForSelector('.garden-plant');
+  const spot = await p.evaluate(() => { const c = document.querySelector('.garden-plant'); c.scrollIntoView({ block: 'center' }); return c.dataset.keep; });
+  await p.locator(`.garden-plant[data-keep="${spot}"]`).focus();
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.garden-story-sheet');
+  check('a story comes up from the bottom, over a page that holds still', await p.evaluate(() => {
+    const r = document.querySelector('.garden-story-sheet').getBoundingClientRect(), x = document.querySelector('.garden-story-close').getBoundingClientRect();
+    return [Math.round(r.bottom) >= innerHeight - 1 || 'rising', x.width >= 36 && x.height >= 36, document.documentElement.classList.contains('modal-open'), document.querySelectorAll('.garden-grow').length];
+  }), [true, true, true, 3]);
+  await p.touchscreen.tap(195, 60);
+  await p.waitForFunction(() => !document.querySelector('.garden-story-overlay') && !document.documentElement.classList.contains('modal-open'));
+  check('…and a tap outside puts it away', await p.evaluate(() => document.querySelectorAll('.garden-plant[aria-expanded="true"]').length), 0);
+  await p.goBack();
+  await p.waitForFunction(() => location.hash === '#garden');
+  await p.tap('#garden-tab-collection');
+  await p.waitForSelector('.garden-card');
+  check('the Collection: two a row, nothing wider than the screen', await p.evaluate(() => [
+    new Set([...document.querySelectorAll('.garden-card')].map((c) => Math.round(c.getBoundingClientRect().left))).size, document.documentElement.scrollWidth <= innerWidth,
+  ]), [2, true]);
+
   await p.tap('#dock-areas-btn');
   await p.waitForFunction(() => { const r = document.querySelector('#sidebar-settings-btn').getBoundingClientRect(); return r.width && r.left >= 0 && r.right <= innerWidth; });
   await p.tap('#sidebar-settings-btn');

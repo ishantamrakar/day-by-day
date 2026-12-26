@@ -28,6 +28,9 @@ export function gardenStartedOn() {
   return startedOn;
 }
 
+// The day the garden is as of.
+export const openDay = () => ctx.getState().date;
+
 // The garden as of the open day, or null before boot has wired it.
 export const currentGarden = () => (ctx ? gardenOf(ctx.getState()) : null);
 

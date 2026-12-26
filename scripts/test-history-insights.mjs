@@ -15,7 +15,7 @@
 // (until 2026-12-11 they were dropped at midnight).
 //
 // The rules are checked directly, then the page on Thursday 10 December 2026.
-import { runSuite, booted, addGoal, startFocusSession } from './harness.mjs';
+import { runSuite, booted, addGoal, startFocusSession, clickRowTool } from './harness.mjs';
 import { goodSpells, dayRhythm, bestHours, activeSpell, spellArea } from '../js/core/insights.js';
 import { dayIntentionsOutcome } from '../js/core/intentions.js';
 import { dayRecord, weekRecord, dayStartMs } from '../js/core/history.js';
@@ -189,7 +189,7 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   const glow = () => page.evaluate(() => [
     !!document.querySelector('.spell-glow.active'), document.querySelector('.spell-status')?.textContent || '',
   ]);
-  const begin = async () => { await page.click('#goals-list .task-focus-btn'); await startFocusSession(page); };
+  const begin = async () => { await clickRowTool(page, '.task-focus-btn'); await startFocusSession(page); };
   const finish = async (pct) => {
     await page.click('.focus-done-btn');
     await page.waitForSelector('.focus-pct-slider');
@@ -236,7 +236,7 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   await page.press('#goal-input', 'Enter');
   await page.click('.quick-add-modal .task-modal-cat-chip:has-text("Career")');
   await page.click('.quick-add-modal .cat-modal-actions .btn-primary');
-  await page.click('#goals-list .task-item:has-text("Plan the week") .task-focus-btn');
+  await clickRowTool(page, '.task-focus-btn', '#goals-list .task-item:has-text("Plan the week")');
   await startFocusSession(page);
   await page.clock.fastForward(20 * 60000);
   await finish(100);

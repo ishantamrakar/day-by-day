@@ -5,7 +5,7 @@
 // session, its wrap-up), must show exactly once, and must look like a tip, not
 // a second tour (no "Skip tour", no progress bar). Every other suite marks the
 // tips seen (harness.mjs markOnboarded); this one starts with none seen.
-import { runSuite, addGoal, booted, settled, startFocusSession } from './harness.mjs';
+import { runSuite, addGoal, booted, settled, startFocusSession, clickRowTool } from './harness.mjs';
 import { HINTS_SEEN_KEY } from '../js/core/onboarding.js';
 
 const seen = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), HINTS_SEEN_KEY);
@@ -29,7 +29,7 @@ await runSuite('Tips: once each, the first time', 8322, async ({ page, check }) 
   check('nothing on an ordinary page', await noTip(page), true);
 
   await addGoal(page, 'Write the essay');
-  await page.click('#goals-list .task-focus-btn');
+  await clickRowTool(page, '.task-focus-btn');
   await startFocusSession(page);
   await page.waitForSelector('.tour-card-title:text-is("Your focus session")');
   check('first session: a tip about the session', await cardTitle(page), 'Your focus session');
@@ -46,7 +46,7 @@ await runSuite('Tips: once each, the first time', 8322, async ({ page, check }) 
 
   await page.click('.focus-exit-actions .focus-entry-start');
   await page.waitForSelector('body > .focus-fullscreen-overlay', { state: 'detached' });
-  await page.click('#goals-list .task-focus-btn');
+  await clickRowTool(page, '.task-focus-btn');
   await startFocusSession(page);
   check('second session: no tip', await noTip(page), true);
   await page.click('.focus-done-btn');

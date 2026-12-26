@@ -1068,16 +1068,24 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
   #goals-list .progress-slider { width: 64px; }
 }
 .task-row-tools { display: contents; }
+/* The pill lies on the gap between two rows: the space from one row's controls
+   to the next row's is always the same (padding, gap, padding), however long
+   the names are. Taller or lower, it covered the slider and life area of a
+   one-line row (maintainer, 2026-12-25). Hidden, it lets the pointer through:
+   its upper part lies on the row above. */
 @media (min-width: 801px) and (hover: hover) {
   #goals-list .task-row-tools {
     position: absolute;
-    top: -12px;
+    top: -20px;
+    height: 28px;
+    box-sizing: border-box;
+    pointer-events: none;
     right: 14px;
     z-index: 2;
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 3px;
+    padding: 2px;
     border-radius: 20px;
     background: var(--surface-solid);
     border: 1px solid var(--border-subtle);
@@ -1087,7 +1095,8 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
   }
   /* The tour points at the focus button (js/ui/tour-steps.js): shown then too. */
   #goals-list .task-item:is(:hover, :focus-within) .task-row-tools,
-  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; }
+  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; pointer-events: auto; }
+  #goals-list .task-row-tools > * { height: 22px; min-width: 22px; padding-block: 0; }
   #goals-list .task-item:focus-within .in-row-menu { opacity: 1; }
 }
 

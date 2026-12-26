@@ -8,7 +8,7 @@
 // once an hour is confirmed, and a session left running (crash, overnight) is
 // counted up to its last checkpoint. The rules live in js/core and are checked
 // directly; the behaviour is driven through the real UI on a fake clock.
-import { runSuite, addGoal, getCategoryHours, booted, startFocusSession } from './harness.mjs';
+import { runSuite, addGoal, getCategoryHours, booted, startFocusSession, clickRowTool } from './harness.mjs';
 import {
   ASK_AFTER_MS, ULTRA_AFTER_MS, attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes,
 } from '../js/core/checkpoints.js';
@@ -71,7 +71,7 @@ await runSuite('Focus checkpoints', 8313, async ({ page, check }) => {
     await booted(page);
   };
   const enterFocus = async () => {
-    await page.click('#goals-list .task-focus-btn');
+    await clickRowTool(page, '.task-focus-btn');
     await startFocusSession(page);
     await pause();
   };

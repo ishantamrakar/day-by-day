@@ -198,7 +198,7 @@ maintainer, not a new raw size.
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
 
 **Phones are dense, desktop is spacious** (2026-12-08). On a computer (≥801px) a Top 5 task is **one line**: name, hours,
-slider, %, life area; the drag handle in the row's left padding, the hover buttons floating over the row's top edge
+slider, %, life area; the drag handle in the row's left padding, the hover buttons floating on the gap above the row
 (`.task-row-tools`, a solid pill) so they take no room. On ≤800px: cards are padded 22px (top, for the floating chip)
 × 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
 then hours chip + slider + % + life area on **one** line. There is no "Progress" word (the slider has an

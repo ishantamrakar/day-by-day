@@ -5,7 +5,7 @@
 //      (no category -> defaulted to General -> hidden by the focus filter).
 //   2. Demote/promote dropped hours and progress, silently resetting a
 //      part-done task that was shelved for later.
-import { runSuite, addGoal, addBacklogItem, openCard, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession, noonToday } from './harness.mjs';
+import { runSuite, addGoal, addBacklogItem, openCard, confirmTaskWindow, getGoals, getBacklog, booted, settled, startFocusSession, noonToday, clickRowTool } from './harness.mjs';
 import { describeBackup } from '../js/core/backup.js';
 
 await runSuite('Backlog integrity', 8301, async ({ page, check }) => {
@@ -350,7 +350,7 @@ await runSuite('Adding to the backlog', 8311, async ({ page, check }) => {
 
   // ── 4. From focus mode, without leaving the session ──
   await addGoal(page, 'Deep work');
-  await page.click('#goals-list .task-focus-btn');
+  await clickRowTool(page, '.task-focus-btn');
   await startFocusSession(page);
   check('a backlog card sits under Focus tools',
     await page.evaluate(() => !!document.querySelector('.focus-col-right .focus-park-card')), true);

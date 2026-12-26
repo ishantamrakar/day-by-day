@@ -18,7 +18,7 @@
 // Runs in an emulated iPhone. Taps, not clicks, and no full-page screenshots:
 // either makes Chromium's emulation report a mouse, which turns (hover: none)
 // off mid-test.
-import { runSuite, markOnboarded, swipe, newContext, booted, settled, noonToday } from './harness.mjs';
+import { runSuite, markOnboarded, swipe, newContext, booted, settled, noonToday, clickRowTool } from './harness.mjs';
 import { devices } from 'playwright';
 
 const today = () => {
@@ -615,7 +615,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   // A computer keeps Cmd+Z and gets no toast.
   await page.hover('#goals-list .task-item');
-  await page.click('#goals-list .task-item .task-delete'); // a toast would show in this handler
+  await clickRowTool(page, '.task-delete'); // a toast would show in this handler
   check('desktop: a delete shows no toast', !!(await page.$('.undo-toast')), false);
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
   check('desktop: Cmd/Ctrl+Z still undoes it', (await page.evaluate(() => window.DayByDayApp.getGoals().length)), 1);

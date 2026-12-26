@@ -280,6 +280,14 @@ export async function startFocusSession(page) {
   await page.waitForSelector('.focus-ambient-screen .focus-col-right');
 }
 
+// Clicks one of a Top 5 row's hover buttons the way a person does: onto the
+// row first. Until then the buttons are hidden and let the pointer through to
+// the row above (style.css § One line per Top 5 task), so a bare click times out.
+export async function clickRowTool(page, tool, row = '#goals-list .task-item') {
+  await page.hover(`${row} .task-name`);
+  await page.click(`${row} ${tool}`);
+}
+
 // Runs `action`, which makes the page reload or navigate (the tour's finish
 // and skip, Settings → Replay), and waits for the new page to boot.
 export async function reloadedBy(p, action) {

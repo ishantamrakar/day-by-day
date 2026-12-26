@@ -118,6 +118,25 @@ await runSuite('Quiet Today', 8347, async ({ page, check }) => {
       label: !!row.querySelector('.log-group label'),
     };
   }), { oneLine: true, inOrder: true, label: false });
+  // They covered the slider and life area of a short task, but not a long one's.
+  await addGoal(page, 'Draft the whole plan for the thesis committee talk next week, and send it round');
+  await addGoal(page, 'Run');
+  const covered = [];
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#goals-list .task-name').nth(i).hover();
+    await page.waitForFunction((n) => getComputedStyle(document.querySelectorAll('#goals-list .task-row-tools')[n]).opacity === '1', i);
+    covered.push(...await page.evaluate((n) => {
+      const pill = document.querySelectorAll('#goals-list .task-row-tools')[n].getBoundingClientRect();
+      return [...document.querySelectorAll('#goals-list :is(.task-name, .goal-hours-pill, .log-group, .cat-pill)')].filter((el) => {
+        const b = el.getBoundingClientRect();
+        return b.left < pill.right && b.right > pill.left && b.top < pill.bottom && b.bottom > pill.top;
+      }).map((el) => `${n}: ${el.className}`);
+    }, i));
+  }
+  check('…the hover buttons cover nothing in any row, for short names and long', covered, []);
+  await page.locator('#goals-list .task-focus-btn').nth(2).hover(); // from the row up onto its pill
+  check('…and can be reached from their row', await page.evaluate(() =>
+    [...document.querySelectorAll('#goals-list .task-item')].map((r) => r.matches(':hover'))), [false, false, true]);
   check('…the hover buttons take no room in it', await page.evaluate(() =>
     getComputedStyle(document.querySelector('#goals-list .task-row-tools')).position), 'absolute');
 

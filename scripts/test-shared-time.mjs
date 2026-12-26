@@ -5,7 +5,7 @@
 // task (and its own life area) is credited its share, and deleting the
 // session hands every share back. The arithmetic lives in js/core and is
 // checked directly; the flow is driven through the real UI.
-import { runSuite, addGoal, getCategoryHours, booted, startFocusSession } from './harness.mjs';
+import { runSuite, addGoal, getCategoryHours, booted, startFocusSession, clickRowTool } from './harness.mjs';
 import { splitHours, evenPercents, rebalancePercents } from '../js/core/shared-time.js';
 import { sessionReturns } from '../js/core/journal.js';
 
@@ -69,7 +69,7 @@ await runSuite('Shared session time', 8312, async ({ page, check }) => {
   const careerBefore = await getCategoryHours(page, 'career');
   const generalBefore = await getCategoryHours(page, 'general');
 
-  await page.click('#goals-list .task-focus-btn'); // the essay
+  await clickRowTool(page, '.task-focus-btn'); // the essay
   await startFocusSession(page);
 
   check('a "bring in a task" card sits under Focus tools', await page.evaluate(() =>

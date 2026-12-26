@@ -14,7 +14,7 @@ import { canAppear, createScheduler, dayNumber, inDates } from '../js/ui/garden/
 import { stream } from '../js/ui/garden/rng.js';
 import { VISITORS } from '../js/ui/garden/visitors.js';
 import { clearing } from '../js/ui/garden/clearing.js';
-import { lightAt } from '../js/ui/garden/scene.js';
+import { lightAt, skyLight } from '../js/ui/garden/scene.js';
 import { existsSync, readFileSync } from 'node:fs';
 
 const at = s => new Date(s);
@@ -82,7 +82,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
       const canvas = document.createElement('canvas');
       createScene({
         canvas, W, H, phone: false, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [{ color: '#2D6A4F', items }],
-        sky: { phase: 'day', night: false, low: .5, dusk: 0, light: [255, 230, 190], body: { azimuth, altitude: 12 }, moon: { illumination: 1, waxing: true } },
+        sky: { phase: 'day', night: false, low: .5, dusk: 0, light: [255, 230, 190], side: (azimuth - 180) / 100, body: { altitude: 12 }, moon: { illumination: 1, litRight: true } },
       }).frame(0);
       const k = canvas.width / W;
       return x => {
@@ -116,7 +116,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
       const canvas = document.createElement('canvas');
       createScene({
         canvas, W, H, phone: false, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [{ color: '#2D6A4F', items }],
-        sky: { phase: 'day', night: false, low: 1, dusk: .5, gold, light: [255, 200, 140], body: { azimuth, altitude }, moon: { illumination: 1, waxing: true } },
+        sky: { phase: 'day', night: false, low: 1, dusk: .5, gold, light: [255, 200, 140], side: (azimuth - 180) / 100, body: { altitude }, moon: { illumination: 1, litRight: true } },
       }).frame(0);
       const k = canvas.width / W, g = canvas.getContext('2d');
       return (x0, y0, x1, y1) => {
@@ -166,7 +166,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
         const canvas = document.createElement('canvas');
         createScene({
           canvas, W, H, phone, dark: false, bg: [240, 243, 238], layout, wind: () => 0, areas: [],
-          sky: { phase: night ? 'night' : 'day', night, low: 0, dusk: 0, light: [255, 230, 190], body: { azimuth: 180, altitude }, moon: { illumination: 1, waxing: true } },
+          sky: { phase: night ? 'night' : 'day', night, low: 0, dusk: 0, light: [255, 230, 190], side: 0, body: { altitude }, moon: { illumination: 1, litRight: true } },
         }).frame(0);
         const k = canvas.width / W, solid = (y0, y1, x0 = mid - reach, x1 = mid + reach) => {
           const d = canvas.getContext('2d').getImageData(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k).data;
@@ -205,19 +205,35 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
     });
     return { ...out, shapes: out.shapes.size };
   });
+  // A half moon, painted: which half is bright. In the south it's the other one.
+  const halves = await page.evaluate(async () => {
+    const [{ createScene, lightAt: lamp }, { clearing: lay }] = await Promise.all([import('/js/ui/garden/scene.js'), import('/js/ui/garden/clearing.js')]);
+    const W = 900, H = 200, layout = lay({ W, ground: 137, phone: false, n: 3, clear: 222 });
+    return [true, false].map(litRight => {
+      const canvas = document.createElement('canvas');
+      const sky = { phase: 'night', night: true, low: 0, dusk: 0, light: [196, 210, 255], side: .2, body: { altitude: 50 }, moon: { illumination: .5, litRight } };
+      createScene({ canvas, W, H, phone: false, dark: true, bg: [20, 28, 24], layout, wind: () => 0, areas: [], sky }).frame(0);
+      const { x, y, r } = lamp({ layout, W, sky, phone: false }), k = canvas.width / W;
+      const lit = dx => { const d = canvas.getContext('2d').getImageData(Math.round((x + dx) * k), Math.round(y * k), 1, 1).data; return (d[0] + d[1] + d[2]) * d[3] / 255; };
+      return lit(r / 2) > lit(-r / 2) + 100 ? 'right' : lit(-r / 2) > lit(r / 2) + 100 ? 'left' : 'neither';
+    });
+  });
+  const quarter = lat => skyLight(new Date('2024-04-15T19:13:00Z'), { lat, lon: 0 }).moon.litRight;
+  check('a first-quarter moon is bright on the right in the north, on the left in the south', [halves, quarter(51), quarter(-34)], [['right', 'left'], true, false]);
+
   // At 1pm on a winter day the hill cut the sun in half.
   const hidden = [], late = [], noon = [];
   for (const phone of [false, true]) for (const W of phone ? [360, 430] : [700, 1030, 1350, 1950]) for (const night of [false, true]) {
     const layout = clearing({ W, ground: phone ? 84 : 137, phone, n: 3, clear: phone ? 0 : 222 });
     for (let azimuth = 80; azimuth <= 280; azimuth += 20) for (const altitude of [-3, 0, 8, 15, 25, 48, 90]) {
-      const { x, y, r } = lightAt({ layout, W, phone, sky: { night, low: altitude < 15 ? .8 : 0, body: { azimuth, altitude } } });
+      const { x, y, r } = lightAt({ layout, W, phone, sky: { night, low: altitude < 15 ? .8 : 0, side: (azimuth - 180) / 100, body: { altitude } } });
       const bottom = layout.layers[0].ground(x) - (y + r);
       if (altitude >= 8 && bottom < 0) hidden.push([W, azimuth, altitude, Math.round(bottom)]);
       if (altitude === 0 && Math.abs(bottom + r) > 1) late.push([W, azimuth]);
       if (altitude < 0 && y - r < layout.layers[0].ground(x)) late.push([W, azimuth, altitude]);
     }
     // Noon at Christmas is only 28 degrees up, and looked like mid-morning.
-    const at = (altitude) => lightAt({ layout, W, phone, sky: { night, low: 0, body: { azimuth: 180, altitude } } }).y;
+    const at = (altitude) => lightAt({ layout, W, phone, sky: { night, low: 0, side: 0, body: { altitude } } }).y;
     noon.push((at(8) - at(28)) / (at(8) - at(90)) > .55 && at(50) > at(65));
   }
   check('the sun and moon stand whole above the hill once they\'re up, and set behind it', [hidden, late], [[], []]);

@@ -23,7 +23,7 @@
 // (read 2026-12-16; new 2024-04-08 18:20, first quarter 2024-04-15 19:13,
 // full 2024-04-23 23:48, full 2024-09-18 02:34, new 2025-01-29 12:35, full
 // 2025-03-14 06:54), checked to ±0.03 of a cycle (~21 hours).
-import { sunTimes, sunPosition, moonPhase, moonPosition, season, skyPhase } from '../js/core/sky.js';
+import { sunTimes, sunPosition, moonPhase, moonPosition, season, skyPhase, acrossSky } from '../js/core/sky.js';
 import { CITIES, TZ_FALLBACK, searchCities, resolvePlace, cityById } from '../js/core/places.js';
 
 const failures = [];
@@ -94,6 +94,32 @@ console.log('\nSky: where the sun is');
   const morning = sunPosition(at('2024-03-20T12:00:00Z'), 38.8951, -77.0364);
   check('a March morning: in the east (azimuth 90–135°), climbing',
     morning.azimuth > 90 && morning.azimuth < 135 && morning.altitude > 0, true);
+}
+
+// Placed by its azimuth, the sun stuck to one side and jumped at noon south of
+// the equator, and in the tropics whenever it passed nearly overhead.
+console.log('\nSky: the way across the view');
+{
+  const day = (d, lat, lon) => { // every 10 minutes the sun is up, from local midnight
+    const start = +at(`${d}T00:00:00Z`) - lon * 240000, way = [];
+    for (let m = 0; m < 1440; m += 10) {
+      const p = sunPosition(new Date(start + m * 60000), lat, lon);
+      if (p.altitude > 0) way.push({ side: acrossSky(p, lat), altitude: p.altitude });
+    }
+    return way;
+  };
+  const wrong = [];
+  for (const [name, lat, lon] of [['Washington', 38.9, -77], ['Kathmandu', 27.7, 85.3], ['Singapore', 1.35, 103.8], ['Lima', -12, -77], ['Sydney', -33.9, 151.2]]) {
+    for (const d of ['2026-03-20', '2026-06-21', '2026-09-23', '2026-12-21']) {
+      const way = day(d, lat, lon), dir = lat < 0 ? -1 : 1;
+      const steps = way.slice(1).map((p, i) => (p.side - way[i].side) * dir);
+      const top = way.reduce((a, b) => (b.altitude > a.altitude ? b : a));
+      if (!(way[0].side * dir < -.6 && way.at(-1).side * dir > .6)) wrong.push(`${name} ${d}: not from side to side`);
+      if (Math.max(...steps) > .04 || Math.min(...steps) < 0) wrong.push(`${name} ${d}: jumps or turns back`);
+      if (Math.abs(top.side) > .05) wrong.push(`${name} ${d}: highest off the middle`);
+    }
+  }
+  check('all year, north, south and between: steadily across, highest in the middle, right to left in the south', wrong, []);
 }
 
 console.log('\nSky: dawn, day, dusk, night (Washington, 2024-06-20, EDT)');

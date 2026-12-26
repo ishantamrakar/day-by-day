@@ -103,8 +103,8 @@
            minutes, no bird under the cards, clouds as light haze (not blobs), high and slow, a sun and moon clear of the hill, a grey-brown squirrel, the good-spell glow a neon of the area's own colour.
         a4. Top 5 hover buttons lie on the gap above the row, so they never cover a short task's slider (2026-12-25).
         a5. A higher noon sun, and golden sunrises and sunsets: silhouettes, banded sky, light on the stream (2026-12-25).
-            Known: south of the equator the sun sticks to one side and jumps at noon (`lightAt` assumes facing south).
             Offered next: morning mist, seasons on the ground.
+        a6. The sun and moon cross steadily everywhere, right to left south of the equator (`acrossSky`, 2026-12-26).
         b. Next: tap a plant for its story (a sheet on phones), the Collection tab, a butterfly or two (`createLife`
            takes `visitors`).
         c. Edit: dots, drag to move, "Trade" a plant for points (the word for convert), clear a plot; bring back a lost

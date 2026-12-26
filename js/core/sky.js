@@ -64,11 +64,12 @@ function sunParams(ms) {
 }
 
 // Altitude and azimuth (from north, clockwise) for a declination and a local
-// hour angle (degrees west of the meridian).
+// hour angle (degrees west of the meridian), which is returned too, −180..180:
+// below 0 while the body climbs, 0 at its highest.
 function horizontal(decl, hourAngle, lat) {
   const altitude = asin(sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(hourAngle));
   const azimuth = norm360(atan2(sin(hourAngle), cos(hourAngle) * sin(lat) - tan(decl) * cos(lat)) + 180);
-  return { altitude, azimuth };
+  return { altitude, azimuth, hourAngle: norm360(hourAngle + 180) - 180 };
 }
 
 function sunHourAngle(ms, lon, eqTime) {
@@ -77,7 +78,7 @@ function sunHourAngle(ms, lon, eqTime) {
   return trueSolarMinutes / 4 - 180;
 }
 
-// Geometric altitude (no refraction) and azimuth of the sun's centre.
+// Geometric altitude (no refraction), azimuth and hour angle of the sun's centre.
 export function sunPosition(date, lat, lon) {
   const ms = +date;
   const { decl, eqTime } = sunParams(ms);
@@ -196,7 +197,7 @@ export function moonPhase(date) {
   };
 }
 
-// Topocentric altitude (parallax corrected, no refraction) and azimuth.
+// Topocentric altitude (parallax corrected, no refraction), azimuth and hour angle.
 export function moonPosition(date, lat, lon) {
   const ms = +date;
   const m = moonEcliptic(ms);
@@ -209,7 +210,16 @@ export function moonPosition(date, lat, lon) {
   const pos = horizontal(decl, gmst + lon - ra, lat);
   // The moon is close enough that where on Earth you stand moves it ~1°.
   const parallax = asin(6378.14 / m.dist);
-  return { altitude: pos.altitude - parallax * cos(pos.altitude), azimuth: pos.azimuth };
+  return { ...pos, altitude: pos.altitude - parallax * cos(pos.altitude) };
+}
+
+// Where a body stands across the view, −1 (left) to 1 (right), 0 at its
+// highest. You face the equator, so south of it east is on the right and the
+// sun crosses right to left. By the hour angle, never the azimuth: that swings
+// from east to west within minutes when the body passes nearly overhead, and
+// through north in the south, so the sun stuck to one side and jumped at noon.
+export function acrossSky({ hourAngle }, lat) {
+  return Math.max(-1, Math.min(1, hourAngle / 100)) * (lat < 0 ? -1 : 1);
 }
 
 // ── Season and time of day ─────────────────────────────────────────────

@@ -64,10 +64,13 @@
     when the tab is hidden, it's scrolled away, on History and in a focus session. Reduced motion: one still picture.
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
-  - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path, east to west, but on a low arc
+  - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path but on a low arc
     just over the hills, whole once they are 8° up (`lightAt`, scene.js), then climbing fast at first, so a low
     winter noon still stands high (2026-12-25). The sun stops at `SUN_TOP` (10%), the moon and stars at `SKY_TOP` (24%),
     and the clouds drift over the treetops (`CLOUD_TOP`, 2%; 2026-12-25). Nothing else but the tallest plants is up there.
+    They cross by their hour angle (`acrossSky`, sky.js), so steadily anywhere on Earth. South of the equator you face
+    north: they go right to left, and the moon's lit side is the other one (2026-12-26). The plots on the Garden page
+    are lit from the same side.
   - **Sunrise and sunset** (2026-12-25; `gold` in `skyLight`, scene.js): from about 12° up until the sun is well below the
     horizon, the plants stand against the light (`backlight`: deep in their own colour, never black, their edges lit on the
     sun's side), the sky goes gold, rose and cool blue in bands, the clouds are lit pink from below, and creatures dim too.

@@ -57,7 +57,7 @@ that section header and is headed for the named file.
 | Consuming carryover: rescue to backlog, delete-scrub | ✅ `js/core/carryover.js` |
 | Store shape, entities, hydrate/sync adapter | ✅ `js/core/store.js` |
 | Which colours the blobs wear | ✅ `js/core/blob-colors.js` |
-| The Garden's sky: sun position, sunrise/sunset, moon phase and position, season, dawn/day/dusk/night | ✅ `js/core/sky.js` (pure; NOAA solar equations, Meeus ch. 47 truncated for the moon). Tested in `scripts/test-sky.mjs` |
+| The Garden's sky: sun position, sunrise/sunset, moon phase and position, season, dawn/day/dusk/night, where a body stands across the view (`acrossSky`) | ✅ `js/core/sky.js` (pure; NOAA solar equations, Meeus ch. 47 truncated for the moon). Tested in `scripts/test-sky.mjs` |
 | The city list, time-zone stand-ins, city search, which place the sky uses (`resolvePlace`) | ✅ `js/core/places.js` (pure data) |
 | The saved city and the device's time zone → the sky's place (`currentPlace`) | ✅ `js/ui/place.js`; the picker is `placePicker` in `js/ui/settings.js` § General |
 | The live garden from the app's data, and the day it began | ✅ `js/ui/garden/garden-data.js` (`currentGarden`; every screen reads this one) |

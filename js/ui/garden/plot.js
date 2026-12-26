@@ -65,7 +65,7 @@ export function createPlot({ canvas, R, head, color, items, dark, sky, wind, off
   // The real light: −1 from the left … 1 from the right, as on Today. With
   // neither body up there is only a faint sky.
   const up = sky.body.altitude > -5;
-  const side = up ? Math.min(1, Math.max(-1, (sky.body.azimuth - 180) / 100)) : -.5;
+  const side = up ? sky.side : -.5;
   const fromRight = side > 0;
   const fall = shadowFall({ x: -side, y: .45, altitude: sky.body.altitude });
 

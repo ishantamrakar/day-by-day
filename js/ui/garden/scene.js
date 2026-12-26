@@ -16,7 +16,7 @@ import { createClouds, drawClouds } from './clouds.js';
 import { drawBent } from './bend.js';
 import { sprite, tinted, glow as glowOf } from './tint.js';
 import { sproutScale } from './showcase.js';
-import { sunPosition, moonPosition, moonPhase, skyPhase } from '../../core/sky.js';
+import { sunPosition, moonPosition, moonPhase, skyPhase, acrossSky } from '../../core/sky.js';
 
 const WHITE = [255, 255, 255];
 const TAU = Math.PI * 2;
@@ -33,15 +33,16 @@ const MELT = .5; // seconds one scene takes to melt into the next
 // The light at a moment and a place: which body lights the scene, how warm.
 export function skyLight(date, { lat, lon }) {
   const sun = sunPosition(date, lat, lon), phase = skyPhase(date, lat, lon);
-  const night = phase === 'night';
+  const night = phase === 'night', body = night ? moonPosition(date, lat, lon) : sun, moon = moonPhase(date);
   const low = 1 - smooth(2, 22, sun.altitude);
   return {
     phase, night, low, dusk: 1 - smooth(-6, 9, sun.altitude),
     // The golden time round sunrise and sunset, 0 to 1: plants against the
     // light, a sky in bands, clouds lit from below (maintainer, 2026-12-25).
     gold: night ? 0 : smooth(-7.5, -2.5, sun.altitude) * (1 - smooth(4, 12, sun.altitude)),
-    body: night ? moonPosition(date, lat, lon) : sun,
-    moon: moonPhase(date),
+    body, side: acrossSky(body, lat),
+    // South of the equator the moon is seen the other way up.
+    moon: { ...moon, litRight: moon.waxing === (lat >= 0) },
     light: night ? [196, 210, 255] : mix([255, 244, 214], phase === 'day' ? [255, 190, 120] : [255, 158, 134], low),
   };
 }
@@ -70,9 +71,9 @@ export function shadowFall({ x, y, altitude }) {
 // stands high, and is at its top (arc.sunTop, arc.top for the moon) HIGH up.
 const CLEAR = 8, HIGH = 70;
 export function lightAt({ layout, W, sky, phone }) {
-  const { arc } = layout, { azimuth, altitude } = sky.body;
+  const { arc } = layout, { altitude } = sky.body;
   const r = (sky.night ? 9 : 11 + 5 * sky.low) * (phone ? .7 : 1);
-  const x = W * (arc.x0 + (arc.x1 - arc.x0) * Math.min(1, Math.max(0, (azimuth - 80) / 200)));
+  const x = W * (arc.x0 + (arc.x1 - arc.x0) * (sky.side + 1) / 2);
   const top = sky.night ? arc.top : arc.sunTop;
   const hill = layout.layers[0].ground(x), clear = Math.max(top, hill - r - 3);
   const climbed = 1 - (1 - Math.min(1, Math.max(0, (altitude - CLEAR) / (HIGH - CLEAR)))) ** 2.5;
@@ -418,10 +419,10 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     gr.addColorStop(1, css(dark ? [213, 220, 245] : [244, 245, 255]));
     x.fillStyle = gr;
     if (!dark) { x.shadowColor = css([90, 100, 170], .75); x.shadowBlur = 9 * dpr; }
-    const f = sky.moon.illumination, waxing = sky.moon.waxing;
+    const f = sky.moon.illumination, litRight = sky.moon.litRight;
     x.beginPath();
-    x.arc(lamp.x, lamp.y, r, -Math.PI / 2, Math.PI / 2, !waxing);
-    x.ellipse(lamp.x, lamp.y, Math.abs(1 - 2 * f) * r, r, 0, Math.PI / 2, -Math.PI / 2, (f < .5) === waxing);
+    x.arc(lamp.x, lamp.y, r, -Math.PI / 2, Math.PI / 2, !litRight);
+    x.ellipse(lamp.x, lamp.y, Math.abs(1 - 2 * f) * r, r, 0, Math.PI / 2, -Math.PI / 2, (f < .5) === litRight);
     x.fill();
     x.shadowBlur = 0;
   }

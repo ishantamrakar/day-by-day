@@ -58,7 +58,7 @@ for (const f of files) {
 if (bad.length) {
   console.error('Hours check FAILED: hours changed outside the hours door:\n');
   bad.forEach((b) => console.error('  ' + b));
-  console.error('\nChange hours through app.js logHours / addHours / setHours / moveHours, so the');
+  console.error('\nChange hours through app.js logHours / addHours / removeTime / moveHours, so the');
   console.error('change is recorded (js/core/ledger.js). If a line truly must assign, say why on it:');
   console.error('  // check-hours: allow — <reason>');
   process.exit(1);

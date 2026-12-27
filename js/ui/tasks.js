@@ -13,9 +13,8 @@
 // and an area nobody chose is time logged to the wrong place. The same goes
 // for 5 to Avoid. Both respect their limits (MAX_GOALS, MAX_DISTRACTIONS).
 
-import { formatHours } from '../core/format.js';
 import { pulseBlobEvent } from './blobs.js';
-import { makeInlineHoursEditor } from './time-ring.js';
+import { makeHoursButton, openAddTime } from './add-time.js';
 import { makeEditable, updateSliderFill } from './editable.js';
 import { goalToBacklogItem } from '../core/backlog.js';
 import { isDragging } from './drag.js';
@@ -140,7 +139,7 @@ function createGoalElement(goal, index, displayNumber) {
   focusBtn.className = 'task-focus-btn in-row-menu';
   focusBtn.title = 'Focus on this task';
   focusBtn.innerHTML = icon('radio-button', 13);
-  focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.openFocusModal(goal, index); });
+  focusBtn.addEventListener('click', e => { e.stopPropagation(); openAddTime('task', goal); });
 
   const trailing = [];
   if (goal.prevHours > 0) {
@@ -179,7 +178,7 @@ function createGoalElement(goal, index, displayNumber) {
     return [
       // Named for both jobs (2026-12): the window it opens is where time is
       // logged too, which "Focus" alone hid.
-      { label: 'Focus / Add time', onSelect: () => ctx.openFocusModal(goal, index) },
+      { label: 'Focus / Add time', onSelect: () => openAddTime('task', goal) },
       { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
       { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= count - 1 },
       { label: 'Move to backlog', onSelect: demote },
@@ -200,27 +199,8 @@ function createGoalElement(goal, index, displayNumber) {
   const logRow = document.createElement('div');
   logRow.className = 'task-logging-row';
 
-  // Hours pill — clickable to edit inline, matches done-card badge style
-  const hoursPill = document.createElement('span');
-  hoursPill.className = 'goal-hours-pill';
-  hoursPill.dataset.goalIndex = index;
-
-  function renderHoursPill() {
-    const h = ctx.state.goals[index].hours || 0;
-    hoursPill.textContent = formatHours(h);
-    hoursPill.classList.toggle('goal-hours-pill--empty', h === 0);
-  }
-  renderHoursPill();
-
-  makeInlineHoursEditor(hoursPill, {
-    getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v) => {
-      ctx.setHours(ctx.state.goals[index], 'task', v);
-      ctx.saveState();
-      ctx.renderSummary();
-    },
-    render: renderHoursPill,
-  });
+  // Its hours: a button that opens the Add time window.
+  const hoursPill = makeHoursButton('task', goal, 'goal-hours-pill', 'goal-hours-pill--empty');
 
   // No "Progress" word beside it (maintainer, 2026-12-16): the slider and its
   // % say it, and the aria-label names it.
@@ -244,7 +224,7 @@ function createGoalElement(goal, index, displayNumber) {
       // a drag or an open inline editor, which the rebuild would tear down
       // (losing the edit). Those finish first; then the row leaves Top 5.
       setTimeout(function settle() {
-        if (isDragging() || ctx.goalsListEl.querySelector('.inline-edit-input, .done-hours-input')) {
+        if (isDragging() || ctx.goalsListEl.querySelector('.inline-edit-input')) {
           setTimeout(settle, 200);
           return;
         }
@@ -336,20 +316,7 @@ function createDistractionElement(dist, index) {
 
   const logRow = document.createElement('div');
   logRow.className = 'task-logging-row';
-  const hg = document.createElement('div'); hg.className = 'log-group';
-  const hl = document.createElement('label'); hl.textContent = 'Hours spent';
-  const hi = document.createElement('input');
-  hi.type = 'number'; hi.className = 'hours-input'; hi.min = '0'; hi.max = '24'; hi.step = '0.25';
-  hi.value = dist.hours || 0;
-  hi.addEventListener('change', () => {
-    let v = Math.max(0, Math.min(24, parseFloat(hi.value) || 0));
-    hi.value = v;
-    // Typed by hand: recorded as 'hand' (the hours pills on tasks are 'edit').
-    ctx.setHours(ctx.state.distractions[index], 'distraction', v, 'hand');
-    ctx.saveState();
-    ctx.renderSummary();
-  });
-  hg.append(hl, hi);
+  const hoursPill = makeHoursButton('distraction', dist, 'goal-hours-pill', 'goal-hours-pill--empty');
 
   // Category pill for distractions
   const catPill = ctx.createCategoryPill(dist.category, newId => {
@@ -360,7 +327,7 @@ function createDistractionElement(dist, index) {
     ctx.renderSidebar();
   });
 
-  logRow.append(hg, catPill);
+  logRow.append(hoursPill, catPill);
 
   item.append(topRow, logRow);
   return item;

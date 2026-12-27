@@ -268,15 +268,32 @@ export async function booted(p) {
   await p.waitForFunction(() => !!window.DayByDayApp);
 }
 
-// From the focus modal (a task's Focus button, already clicked) into a
+// Picks `mins` in an open Add time or finished-task window (js/ui/time-picker.js):
+// a chip when there is one, else − and + from the nearest.
+export async function pickTime(page, mins) {
+  await page.evaluate((want) => {
+    const chips = [...document.querySelectorAll('.time-picker .time-chip')], of = (c) => (c.textContent.endsWith('h') ? 60 : 1) * parseInt(c.textContent, 10);
+    const near = chips.reduce((a, b) => (Math.abs(of(b) - want) < Math.abs(of(a) - want) ? b : a));
+    if (near.getAttribute('aria-pressed') !== 'true') near.click();
+    const [less, more] = document.querySelectorAll('.time-picker-step');
+    for (let at = of(near); at !== want; at += at < want ? 5 : -5) (at < want ? more : less).click();
+  }, mins);
+}
+
+// From the Add time window (a task's Focus button, already clicked) into a
 // running session, skipping the intention and the check-in. Each screen
 // stays clickable while the next one builds (transition() in
 // js/ui/focus-mode.js), and both have a .focus-skip-btn, so each is clicked by its
 // own text: Playwright waits for that screen's button and for it to be still.
 export async function startFocusSession(page) {
-  await page.click('.focus-enter-btn--secondary');
-  await page.click('.focus-skip-btn:text-is("Skip intention")');
-  await page.click('.focus-skip-btn:text-is("Skip")');
+  // Each screen slides in: clicked on the way, a press and its release can land
+  // either side of the button's edge, and nothing happens (seen once in a full
+  // run, 2026-12-26). So wait for it to be there and at rest.
+  for (const button of ['.add-time-focus', '.focus-skip-btn:text-is("Skip intention")', '.focus-skip-btn:text-is("Skip")']) {
+    await page.waitForSelector(button);
+    await settled(page);
+    await page.click(button);
+  }
   await page.waitForSelector('.focus-ambient-screen .focus-col-right');
 }
 

@@ -168,20 +168,19 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     moved: (await order()) !== orderBefore, menuOpen: !!(await p.$('.row-menu-sheet')), text: await cardText(),
   }, { moved: false, menuOpen: true, text: 'Tap Focus / Add time.' });
   await tap(action('Focus / Add time'));
-  await says('the time window opens: pick some time', 'Tap 15m, or turn the ring, for time you\'ve spent.');
+  await says('the time window opens: pick some time', 'Tap 15m, for time you\'ve spent.');
   // The window slides in: measure once it has, and the tour has caught up
   // (measured too early on a busy machine, this failed now and then).
   await settled(p);
   await tour.judged();
-  check('…the ring and every chip highlighted, Focus Mode outside it', await p.evaluate(() => {
+  check('…every chip highlighted, Start focus outside it', await p.evaluate(() => {
     const r = document.querySelector('.tour-ring').getBoundingClientRect();
-    const chips = document.querySelector('.focus-modal .time-ring-chips').getBoundingClientRect();
-    const ring = document.querySelector('.focus-modal .time-ring').getBoundingClientRect();
-    const focusMode = document.querySelector('.focus-modal .focus-enter-btn').getBoundingClientRect();
-    return [r.left <= chips.left && r.right >= chips.right && r.top <= ring.top && r.bottom >= chips.bottom,
+    const chips = document.querySelector('.focus-modal .time-picker-chips').getBoundingClientRect();
+    const focusMode = document.querySelector('.add-time-focus').getBoundingClientRect();
+    return [r.left <= chips.left && r.right >= chips.right && r.top <= chips.top && r.bottom >= chips.bottom,
       r.bottom <= focusMode.top];
   }), [true, true]);
-  await tap('.focus-modal .time-ring-chip[title="Add 15m"]');
+  await tap('.focus-modal .time-chip:text-is("15m")');
   await says('a chip moves the highlight to Add', 'Now add it to the task.');
   check('…on the Add button', await targetIs('.focus-add-time-btn'), true);
   await tap('.focus-modal .focus-add-time-btn');
@@ -322,13 +321,13 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     check('desktop: hovering the highlighted button is steady (no jitter)',
       under.every((c) => c === under[0]) && !/tour-blocker/.test(under[0]), true);
     await d.click('#goals-section .task-focus-btn');
-    await dtour.say('Click 15m, or turn the ring, for time you\'ve spent.');
+    await dtour.say('Click 15m, for time you\'ve spent.');
     check('desktop: the card stays clear of the time window', await d.evaluate(() => {
       const a = document.querySelector('.tour-card').getBoundingClientRect();
       const b = document.querySelector('.focus-modal').getBoundingClientRect();
       return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
     }), true);
-    await d.click('.focus-modal .time-ring-chip[title="Add 15m"]');
+    await d.click('.focus-modal .time-chip:text-is("15m")');
     await dtour.say('Now add it to the task.');
     await d.click('.focus-modal .focus-add-time-btn');
     check('desktop: then the life areas, the sidebar already open at a focus area', [

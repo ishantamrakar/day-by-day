@@ -1,0 +1,188 @@
+// When hand-added time happened (js/core/hand-times.js, js/ui/day-strip.js).
+//
+// Why this exists: the app places added time "just now" by itself, and that
+// guess must be saved as "about", never as what the user said, or someone who
+// logs a whole day at 9pm becomes an evening worker. And times must never
+// overlap, nor change how much was added.
+import { runSuite, booted, getGoals, newContext, markOnboarded, settled, pickTime } from './harness.mjs';
+import { MIN, latestSpan, nearestSpan, stepSpan, stretchSpan, handSpans, itemTimes } from '../js/core/hand-times.js';
+
+const at = (h, m = 0) => (h * 60 + m) * MIN;
+const span = (a, b) => ({ start: a, end: b });
+const show = (s) => s && [s.start / MIN, s.end / MIN].map((m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`).join('-');
+
+await runSuite('When hand-added time happened', 8352, async ({ page, check }) => {
+  // ── The rules ──
+  const day = { from: 0, to: at(12), busy: [span(at(9), at(10)), span(at(11), at(11, 45))] };
+  check('it goes to the latest room: now, or before what is there', [show(latestSpan(day, 15)), show(latestSpan(day, 30)), show(latestSpan(day, 90))], ['11:45-12:00', '10:30-11:00', '7:30-9:00']);
+  check('no room that long: nowhere', [latestSpan(day, 600), latestSpan(day, 0), nearestSpan(day, 600, 0)], [null, null, null]);
+  check('dropped on something, it takes the nearest room', [show(nearestSpan(day, 30, at(9, 10))), show(nearestSpan(day, 30, at(9, 50))), show(nearestSpan(day, 30, at(11, 50)))], ['8:30-9:00', '10:00-10:30', '10:30-11:00']);
+  check('a step goes over what is in the way, and stops at either end of the day', [
+    show(stepSpan(day, span(at(10), at(10, 30)), -1)), show(stepSpan(day, span(at(8, 30), at(9)), 1)), show(stepSpan(day, span(at(8), at(8, 30)), 1)),
+    show(stepSpan(day, span(0, at(1)), -1)), show(stepSpan(day, span(at(11, 45), at(12)), 1)),
+  ], ['8:30-9:00', '10:00-10:30', '8:05-8:35', '0:00-1:00', '11:45-12:00']);
+  check('an edge stops at what is beside it, at 5 minutes, and at the longest allowed', [
+    show(stretchSpan(day, span(at(10, 15), at(10, 30)), 'start', at(8), 720)), show(stretchSpan(day, span(at(10, 15), at(10, 30)), 'end', at(12), 720)),
+    show(stretchSpan(day, span(at(10), at(10, 30)), 'end', at(9), 720)), show(stretchSpan(day, span(at(7), at(8)), 'start', 0, 120)),
+  ], ['10:00-10:30', '10:15-11:00', '10:00-10:05', '6:00-8:00']);
+
+  let n = 0;
+  const e = (delta100, source, extra = {}) => ({ id: `e${n += 1}`, day: 'd', kind: 'task', entity: 'x', name: 'X', category: 'career', delta100, source, ...extra });
+  const placed = (d, a, b, extra) => e(d, 'hand', { startedAt: a, endedAt: b, ...extra });
+  const blocks = (...entries) => handSpans(entries, 'd').map(show);
+  const nine = placed(100, at(9), at(10)), two = placed(100, at(14), at(15), { about: true });
+  check('the record says what the day\'s times are; one with no time isn\'t among them', [blocks(nine, two, e(50, 'hand')), handSpans([nine, two], 'd').map((b) => b.about)], [['9:00-10:00', '14:00-15:00'], [false, true]]);
+  check('hours taken down come off the newest first', [blocks(nine, two, e(-50, 'edit')), blocks(nine, two, e(-150, 'edit'))], [['9:00-10:00', '14:00-14:30'], ['9:00-9:30']]);
+  check('deleted, they go; undone, they are back', [blocks(nine, two, e(-200, 'delete')), blocks(nine, two, e(-200, 'delete'), e(200, 'undo'))], [[], ['9:00-10:00', '14:00-15:00']]);
+  check('a focus session deleted takes its own time, not theirs', blocks(e(50, 'timer', { sessionId: 's' }), nine, e(-50, 'delete', { sessionId: 's' })), ['9:00-10:00']);
+  check('filed under another area, they go along', handSpans([nine, e(-100, 'move', { noItem: true }), e(100, 'move', { noItem: true, category: 'fitness' })], 'd').map((b) => [show(b), b.category]), [['9:00-10:00', 'fitness']]);
+
+  check('one entry taken back: that one goes, not the newest; undone, it returns', [
+    blocks(nine, two, e(-100, 'delete', { of: nine.id })), blocks(nine, two, e(-100, 'delete', { of: nine.id }), e(100, 'undo', { of: nine.id })),
+  ], [['14:00-15:00'], ['9:00-10:00', '14:00-15:00']]);
+  const sum = (...l) => itemTimes(l, 'x').reduce((t, x) => t + x.hours100, 0);
+  check('an item\'s times add up to its hours, whatever happened to them', [
+    sum(nine, two), sum(nine, two, e(-150, 'edit')), sum(nine, two, e(-100, 'delete', { of: two.id }), e(-30, 'edit')),
+    sum(nine, e(-40, 'correction', { noItem: true })), sum(nine, e(-100, 'delete', { of: nine.id }), two, e(-100, 'delete'), e(100, 'undo')),
+  ], [200, 50, 70, 100, 100]);
+
+  // ── In the app, at 3pm, with a session from 1 to 2 ──
+  const setUp = async (p) => {
+    await p.clock.setFixedTime(new Date(new Date().setHours(15, 0, 0, 0))); // held: "now" is in every check
+    await p.reload();
+    await booted(p);
+    await p.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('daybyday_data')), h = (x) => new Date(new Date().setHours(x, 0, 0, 0)).getTime();
+      d.goals = [{ name: 'Write the report', category: 'career', hours: 0, progress: 20 }];
+      d.focusSessions = [{ id: 's1', goalName: 'Call', category: 'fitness', startedAt: h(13), timestamp: h(14), totalMins: 60, focusPct: 80 }];
+      localStorage.removeItem('daybyday_store');
+      localStorage.setItem('daybyday_data', JSON.stringify(d));
+    });
+    await p.reload();
+    await booted(p);
+  };
+  // Open means at rest: the window grows as it opens, and a spot on the strip
+  // measured during that is somewhere else a moment later.
+  const open = async (p) => {
+    await p.evaluate(() => document.querySelector('#goals-list .task-focus-btn').click());
+    await settled(p);
+  };
+  const words = (p) => p.evaluate(() => document.querySelector('.day-strip-words').textContent.replace(/\s/g, ' '));
+  const amount = (p) => p.evaluate(() => document.querySelector('.time-picker-amount').textContent);
+  const last = (p) => p.evaluate(() => { const x = JSON.parse(localStorage.getItem('daybyday_ledger')).at(-1), c = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }; return [x.source, x.delta100, x.startedAt ? `${c(x.startedAt)}-${c(x.endedAt)}` : null, !!x.about]; });
+  // A time on the strip, in page pixels.
+  const spot = (p, h) => p.evaluate((hour) => {
+    const t = document.querySelector('.day-strip-track').getBoundingClientRect(), b = document.querySelector('.day-strip-busy').getBoundingClientRect();
+    return { x: b.left + (hour - 13) * b.width, y: t.top + t.height / 2 }; // the session is 1 to 2
+  }, h);
+
+  await setUp(page);
+  await open(page);
+  const strip = () => page.locator('.day-strip').isVisible(), focus = () => page.locator('.add-time-focus').isVisible();
+  const top = () => page.evaluate(() => document.querySelector('.focus-modal').getBoundingClientRect().top);
+  const before = [await strip(), await focus(), await top()];
+  await pickTime(page, 30);
+  check('one question at a time: Start focus, then the strip once there is time, and nothing moves', [before, [await strip(), await focus(), await top()]], [[false, true, before[2]], [true, false, before[2]]]);
+  check('30m: "about", ending now', await words(page), 'About 2:30 PM – 3:00 PM');
+  await pickTime(page, 120);
+  check('longer than the room since the session: before it', await words(page), 'About 11:00 AM – 1:00 PM');
+  await page.click('.focus-modal-close');
+  await open(page);
+  await pickTime(page, 30);
+  await page.click('.focus-add-time-btn');
+  check('left alone, it saves as "about"', await last(page), ['hand', 50, '14:30-15:00', true]);
+
+  await open(page);
+  await pickTime(page, 30);
+  check('the next goes before it: they never overlap', [await words(page), await page.locator('.day-strip-busy').count()], ['About 2:00 PM – 2:30 PM', 2]);
+  const from = await spot(page, 14.25), to = await spot(page, 10.25);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  check('dragged to 10: exact', await words(page), '10:00 AM – 10:30 AM');
+  const edge = await spot(page, 10.5);
+  await page.mouse.move(edge.x + 16, edge.y); // beside the end: a short block's edges reach out
+  await page.mouse.down();
+  await page.mouse.move((await spot(page, 11.5)).x + 16, edge.y, { steps: 6 });
+  await page.mouse.up();
+  check('its edge changes how long, and the amount follows', [await words(page), await amount(page)], ['10:00 AM – 11:30 AM', '1h 30m']);
+  await page.click('.time-chip:text-is("2h")');
+  check('a chip sets the length, from where it starts', [await words(page), await amount(page)], ['10:00 AM – 12:00 PM', '2h']);
+  await page.locator('.day-strip-block').focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  check('the keyboard does both too', [await words(page), await amount(page)], ['9:55 AM – 11:50 AM', '1h 55m']);
+  await page.click('.focus-add-time-btn');
+  check('…and it saves as said, with exactly the amount shown', await last(page), ['hand', 192, '9:55-11:50', false]);
+
+  await open(page);
+  await pickTime(page, 15);
+  await page.click('.day-strip-btn');
+  check('"That\'s right" makes it exact, "Not sure when" takes that back', [await words(page), (await page.click('.day-strip-btn'), await words(page))], ['2:15 PM – 2:30 PM', 'About 2:15 PM – 2:30 PM']);
+  await page.click('.focus-modal-close');
+
+  // ── The same window from anywhere, and taking time back ──
+  await page.click('#goals-list .goal-hours-pill');
+  check('the hours on a row open the same window', await page.locator('.focus-modal .time-picker').isVisible(), true);
+  await page.click('.add-time-link');
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('.add-time-list li')].map((l) => [...l.querySelectorAll('span')].map((x) => x.textContent.replace(/\s/g, ' ')).join(', ')));
+  check('Change lists what it was given', await rows(), ['9:55 AM – 11:50 AM, 1h 55m', 'About 2:30 PM – 3:00 PM, 30m']);
+  const hours = () => getGoals(page).then((g) => g[0].hours);
+  await page.click('.add-time-list li:has-text("About") .add-time-remove');
+  check('one is removed, and says so', [await hours(), (await rows())[1]], [1.92, 'Removed, 30m']);
+  await page.click('.add-time-list .add-time-link');
+  check('…undone in place', [await hours(), (await rows())[1], await last(page)], [2.42, 'About 2:30 PM – 3:00 PM, 30m', ['undo', 50, null, false]]);
+  await page.click('.time-picker-step >> nth=1');
+  check('+ is 5 minutes, and never past the day\'s 24 hours', [await amount(page), await page.locator('.time-picker-step').nth(0).isEnabled()], ['5m', true]);
+  await page.click('.focus-modal-close');
+
+  // A finished task.
+  await page.click('#add-quick-btn');
+  await page.fill('.quick-add-input', 'Tidied up');
+  await page.click('.quick-add-actions .btn-primary');
+  check('a finished task needs no time', await page.evaluate(() => window.DayByDayApp.getState().quickDone.map((q) => q.hours)), [0]);
+  await page.click('#add-quick-btn');
+  await page.fill('.quick-add-input', 'Watered the plants');
+  await pickTime(page, 15);
+  check('…and with some, has the same strip', await words(page), 'About 2:15 PM – 2:30 PM');
+  await page.locator('.day-strip-block').focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  check('…whose length is the amount', [await amount(page), await words(page)], ['10m', '2:15 PM – 2:25 PM']);
+  await page.click('.quick-add-actions .btn-primary');
+  check('…and saves with it', await last(page), ['hand', 17, '14:15-14:25', false]);
+  await page.reload();
+  await booted(page);
+  await open(page);
+  check('a reload keeps the hours, and the strip shows every time placed', [await hours(), (await pickTime(page, 10), await page.locator('.day-strip-busy').count())], [2.42, 4]);
+  await page.click('.focus-modal-close');
+
+  // The day turned over behind an open window: nothing lands on yesterday's task.
+  await open(page);
+  await pickTime(page, 30);
+  const size = await page.evaluate(() => window.DayByDayApp.getLedger().length);
+  await page.evaluate(() => { const s = window.DayByDayApp.getState(); s.goals.splice(0, 1); });
+  await page.click('.focus-add-time-btn');
+  check('the task is gone: the window closes and adds nothing', [await page.locator('.focus-modal').count(), await page.evaluate(() => window.DayByDayApp.getLedger().length) - size], [0, 0]);
+
+  // ── A phone ──
+  const ctx = await newContext(page.context().browser(), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await markOnboarded(p);
+  await p.goto(page.url());
+  await booted(p);
+  await setUp(p);
+  await open(p);
+  await pickTime(p, 30);
+  const cdp = await ctx.newCDPSession(p), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const a = await spot(p, 14.75), b = await spot(p, 11.25);
+  await finger('touchStart', a.x, a.y);
+  for (let i = 1; i <= 8; i += 1) await finger('touchMove', a.x + ((b.x - a.x) * i) / 8, a.y);
+  await finger('touchEnd');
+  check('a finger moves it', await words(p), '11:00 AM – 11:30 AM');
+  const c = await spot(p, 9.25);
+  await p.touchscreen.tap(c.x, c.y);
+  check('a tap elsewhere on the strip puts it there', await words(p), '9:00 AM – 9:30 AM');
+  check('the window fits the screen', await p.evaluate(() => { const r = document.querySelector('.focus-modal').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth, r.top >= 0 && r.bottom <= innerHeight]; }), [true, true, true]);
+  await ctx.close();
+});

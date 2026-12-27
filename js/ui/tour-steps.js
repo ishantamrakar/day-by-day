@@ -105,22 +105,18 @@ function steps(ctx) {
     },
     {
       // Phone: ⋯ → Focus / Add time. Desktop: the row's round button. Then,
-      // in the window, a chip (or the ring), then Add. The highlight moves to
-      // Add only once there's time to add: the chips and Add as one target
-      // would put Focus Mode, between them, in the tap hole.
+      // in the window, a chip, then Add. The highlight moves to Add only once
+      // there's time to add: with both lit, Start focus would be in the hole.
       title: 'Log your time',
       target: () => {
-        // The section and its chip row as a group: on a phone the row is
-        // wider than the section, and a group's outline is drawn rounded
-        // around both (the square section's own outline looked clipped).
         if (timeWindow()) {
-          return addTimeBtn() || [$('.focus-modal .focus-modal-chips-section'), $('.focus-modal .time-ring-chips')].filter(Boolean);
+          return addTimeBtn() || $('.focus-modal .time-picker-chips');
         }
         if (touchUI()) return sheetAction('Focus / Add time') || inTop5('.row-menu-btn');
         return inTop5('.task-focus-btn');
       },
       text: () => {
-        if (timeWindow()) return addTimeBtn() ? 'Now add it to the task.' : 'Tap 15m, or turn the ring, for time you\'ve spent.';
+        if (timeWindow()) return addTimeBtn() ? 'Now add it to the task.' : 'Tap 15m, for time you\'ve spent.';
         if ($('.row-menu-sheet')) return 'Tap Focus / Add time.';
         return touchUI() ? 'Time is what grows your life areas. Tap ⋯ on a task.' : 'Time is what grows your life areas. Click this circle.';
       },

@@ -15,7 +15,7 @@
 // (until 2026-12-11 they were dropped at midnight).
 //
 // The rules are checked directly, then the page on Thursday 10 December 2026.
-import { runSuite, booted, addGoal, startFocusSession, clickRowTool } from './harness.mjs';
+import { runSuite, booted, addGoal, startFocusSession, clickRowTool, pickTime } from './harness.mjs';
 import { goodSpells, dayRhythm, bestHours, activeSpell, spellArea } from '../js/core/insights.js';
 import { dayIntentionsOutcome } from '../js/core/intentions.js';
 import { dayRecord, weekRecord, dayStartMs } from '../js/core/history.js';
@@ -272,8 +272,8 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   // Hours logged by hand today: a tick on today's timeline.
   await page.fill('#quick-input', 'Tidied the desk');
   await page.press('#quick-input', 'Enter');
-  await page.waitForSelector('.quick-add-hours-input');
-  await page.fill('.quick-add-hours-input', '1');
+  await page.waitForSelector('.time-picker');
+  await pickTime(page, 60);
   await page.click('.quick-add-modal .btn-primary');
   await page.click('.dock-rail [data-view-link="history"]');
   await page.click('#history-tab-day');

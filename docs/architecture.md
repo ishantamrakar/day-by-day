@@ -67,10 +67,10 @@ that section header and is headed for the named file.
 | The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: `scripts/art/README.md` |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
-| Time-add ring, chip dials, inline hours editor | ✅ `js/ui/time-ring.js` |
+| Adding time by hand: the window and the hours on rows; the picker (amount, chips, strip) | ✅ `js/ui/add-time.js`; `js/ui/time-picker.js` |
 | Day transition (morning review) modal | ✅ `js/ui/day-transition.js` |
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
-| Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
+| Focus mode screens | ✅ `js/ui/focus-mode.js` |
 | Today / History / Garden: which view shows, the `#history` and `#garden` hashes, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
 | The History page: title, Day / Week / Month tabs | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`: built on first visit, redraws the open tab on each). Each tab's content is its own module in `js/ui/history/`, plugged in through `TABS[].render` |
 | History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`) |
@@ -103,6 +103,7 @@ that section header and is headed for the named file.
 | Click-to-edit text (`makeEditable`), progress slider fill (`updateSliderFill`) | ✅ `js/ui/editable.js` |
 | Progress card (figures, four rings) | ✅ `js/ui/summary.js` |
 | Summary maths (hour totals, average progress, ring fractions and caps) | ✅ `js/core/summary.js` |
+| When hand-added time happened: finding room, moving, the day's blocks from the hours record | ✅ `js/core/hand-times.js`; the strip: `js/ui/day-strip.js` |
 | Backlog visibility (focus filter, General as inbox, visible slot → index) | ✅ `js/core/backlog.js` |
 | Empty cards folding to a slim row, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty)`, called by each card's renderer: tasks.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
 
@@ -288,7 +289,7 @@ IIFE in `'use strict'`. What it does, top to bottom:
 - Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
 - Persistence: `saveState()` (store sync + legacy `daybyday_data`), `saveBacklog()`, `saveCategories()` (legacy key + store).
 - Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General, taking their hours along via `moveHours`).
-- Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `setHours` (an edit, recorded as the difference), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.
+- Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `addTime` / `removeTime` (the Add time window; a removal names its entry), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.
 - `render()` is the orchestrator: it calls each card module's render function in turn. `getActiveGoals()` → `progress < 100`, `getCompletedGoals()` → `progress >= 100`; completed goals render in Done Today, not the goals list, which matters for drag index math (see [drag-drop.md](drag-drop.md)). `updateAddButtonVisibility()` hides the add rows at `MAX_GOALS` / `MAX_DISTRACTIONS`.
 - `permanentlyDeleteGoal(index)` takes today's hours back out of the area total, pushes to the undo stack, then scrubs the goal from `state.goals`, `_carryover` and `_prevDayForModal`. The two copies are matched by name and only **one** entry is removed from each (`withoutOneGoalNamed` in `js/core/carryover.js`), so a same-named second task survives.
 - The "Reset day" button, kept here because it reassigns `state` (`npm run check:state-sync`).
@@ -320,11 +321,10 @@ Notes on code that used to live in `app.js`, kept here because they explain *why
 - `loadCategories()` (`js/core/state.js`) — merges saved + defaults at boot; saved values win.
 - `createCategoryPill()` (`js/ui/modals.js`) — tracks `currentCatId` in closure so the picker always shows the current value.
 - `openTaskContextPicker(anchor, catId, repeatable, onConfirm, { showRepeatable })` (`js/ui/modals.js`) — the **single** category/context modal for every task-like row. `showRepeatable: false` gives a category-only picker (used by backlog + distractions); default shows the repeatable toggle (Top 5 goals). There is no separate popover picker.
-- `makeTimeAddRing({ presets, onChange })` (`js/ui/time-ring.js`) → `{ el, getHours, setHours, reset }` — the reusable staged time picker (ring + preset dial chips). The caller owns the commit, so it drops into anywhere time gets logged. Constants: `TIME_RING_MAX` (12h ceiling per pass), `TIME_RING_STEP` (1-minute drag and arrow-key snap). `makeChipDial(hours)` builds a preset's mini dial. Replaced `makeTimeAddPills`, which applied time live on every tap.
+- `makeTimePicker({ day, color, maxMins, empty, onChange })` (`js/ui/time-picker.js`) → `{ el, getMins, getHours, getSpan, refresh }` — the one staged time picker (amount, chips, day strip). The caller commits. `openAddTime(kind, item)` and `makeHoursButton(kind, item, …)` (`js/ui/add-time.js`) are the window around it and the hours on every row.
 
 **Shared UI helpers** (added to kill duplication — reuse these, don't reimplement):
 - `formatHours(h, emptyLabel='+ hrs')` (`js/core/format.js`) — the one h/m pill formatter. For minutes pass `formatHours(mins / 60, '0m')`.
-- `makeInlineHoursEditor(pillEl, { getValue, onCommit, render })` (`js/ui/time-ring.js`) — click-to-edit hours widget (0–24, 0.25 step; blur/Enter commit, Escape cancel). Used by the goal card, focus modal, and done badge.
 - `makeEditable(spanEl, onSave)` (`js/ui/editable.js`) — click-to-edit text (Enter/blur commit, Escape cancel, empty keeps the old text). The Top 5, distraction, backlog, journal and Done Today rows all use it.
 - `updateSliderFill(slider)` (`js/ui/editable.js`) — paints a range input's track up to the thumb.
 

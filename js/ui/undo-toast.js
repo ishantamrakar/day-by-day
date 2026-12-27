@@ -12,6 +12,7 @@ const SHOW_MS = 6000;
 
 const LABELS = {
   goal: 'Task deleted',
+  time: 'Time removed',
   demote: 'Moved to backlog',
   backlog: 'Removed from backlog',
   quickDone: 'Quick win deleted',

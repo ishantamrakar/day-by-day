@@ -366,7 +366,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
   await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /start focus/i.test(x.textContent))?.click());
   await p.waitForSelector('.focus-skip-btn:text-is("Skip intention")');
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
   check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
@@ -418,7 +418,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // session starts, so its idle interval and Date.now() are both faked.
   await p.clock.install({ time: noonToday() });
   await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /start focus/i.test(x.textContent))?.click());
   await p.clock.runFor(700);
   await p.fill('.focus-intention-input', 'Draft the intro');
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /next|continue/i.test(x.textContent))?.click());

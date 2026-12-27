@@ -2,14 +2,9 @@
 //
 // DOM. Not portable; a native build rebuilds these screens.
 //
-// Two modals, easily confused:
-//   openFocusModal      — the small per-goal sheet (hours pill, staged time
-//                         ring, "Focus Mode" / "Add"). Staged time is committed
-//                         before entering focus mode so taps are never lost.
-//   openFullFocusMode   — the fullscreen session: intention -> mind check-in ->
-//                         ambient screen -> exit reflection, where a focus-%
-//                         slider splits wall-clock time into goal hours and
-//                         distraction hours.
+// startFocus → openFullFocusMode: intention -> mind check-in -> ambient screen
+// -> exit reflection, where a focus-% slider splits wall-clock time into goal
+// hours and distraction hours. Time added by hand: js/ui/add-time.js.
 //
 // A session that has started is never thrown away silently (maintainer,
 // 2026-12-22): the wrap-up is the one way out of it, and only its "Discard
@@ -37,7 +32,7 @@ import { dayRecord } from '../core/history.js';
 import { goodSpells } from '../core/insights.js';
 import { showNoteToast } from './undo-toast.js';
 import { icon } from './icons.js';
-import { areaIcon, areaLabel } from './area-icon.js';
+import { areaIcon } from './area-icon.js';
 
 let _ctx = null;
 const shortTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -120,164 +115,12 @@ const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', m
 const weekdayName = date => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'long' });
 
 
-export function openFocusModal(goal, index) {
-  if (activeFocusOverlay) activeFocusOverlay.remove();
-
+// Into a session on a Top 5 task, straight to its first question.
+export function startFocus(goal) {
+  const index = ctx.state.goals.indexOf(goal);
+  if (index === -1) return;
   const cat = ctx.getCategoryById(goal.category || 'general');
-  const catColor = cat ? cat.color : DEFAULT_AREA_COLOR;
-
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay focus-modal-overlay';
-  activeFocusOverlay = overlay;
-
-  const modal = document.createElement('div');
-  modal.className = 'focus-modal';
-  modal.style.setProperty('--focus-cat-color-rgb', hexToRgb(catColor));
-
-  // Header
-  const header = document.createElement('div');
-  header.className = 'focus-modal-header';
-
-  const catTag = document.createElement('span');
-  catTag.className = 'focus-modal-cat-tag';
-  catTag.style.setProperty('--cat-color', catColor);
-  catTag.append(areaLabel(cat || ctx.getCategoryById('general'), cat ? cat.name : 'General', 14));
-
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'focus-modal-close';
-  closeBtn.innerHTML = icon('x', 14);
-  closeBtn.addEventListener('click', () => { overlay.remove(); activeFocusOverlay = null; });
-  header.append(catTag, closeBtn);
-
-  // Task name
-  const taskName = document.createElement('h2');
-  taskName.className = 'focus-modal-task-name';
-  taskName.textContent = goal.name;
-
-  // Hours pill — same pattern as goal card, clickable to edit
-  const hoursDisplay = document.createElement('span');
-  hoursDisplay.className = 'goal-hours-pill focus-modal-hours-pill';
-
-  const updateHoursDisplay = () => {
-    const h = ctx.state.goals[index] ? (ctx.state.goals[index].hours || 0) : (goal.hours || 0);
-    if (hoursDisplay.querySelector('input')) return;
-    // Reads as the existing total, distinct from the ring below it (which
-    // is only what's about to be added).
-    hoursDisplay.textContent = h === 0 ? 'Nothing logged yet' : `${formatHours(h)} logged today`;
-    hoursDisplay.classList.toggle('goal-hours-pill--empty', h === 0);
-  };
-  updateHoursDisplay();
-
-  ctx.makeInlineHoursEditor(hoursDisplay, {
-    getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v) => {
-      ctx.setHours(ctx.state.goals[index], 'task', v);
-      ctx.saveState();
-      ctx.renderSummary();
-      // Sync card pill too
-      const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
-      if (cardPill && !cardPill.querySelector('input')) {
-        cardPill.textContent = formatHours(v);
-        cardPill.classList.toggle('goal-hours-pill--empty', v === 0);
-      }
-    },
-    render: updateHoursDisplay,
-  });
-
-  // ── Time to add ──
-  // Staged, not live: the ring counts only what this visit is about to log
-  // and starts at zero. Nothing reaches the task until "Add" is pressed, so
-  // dismissing the modal adds nothing.
-  const chipsSection = document.createElement('div');
-  chipsSection.className = 'focus-modal-chips-section';
-
-  const chipsLabel = document.createElement('p');
-  chipsLabel.className = 'focus-modal-chips-label';
-  chipsLabel.textContent = 'Log time on this task';
-
-  // Declared before the ring: constructing it paints once, which fires
-  // onChange before this button would otherwise exist.
-  let addBtn = null;
-  const ring = ctx.makeTimeAddRing({
-    onChange: pending => {
-      if (!addBtn) return;
-      addBtn.disabled = pending <= 0;
-      addBtn.textContent = pending > 0 ? `Add ${formatHours(pending, '0m')}` : 'Add time';
-    },
-  });
-
-  chipsSection.append(chipsLabel, ring.el);
-
-  // Divider
-  const divider = document.createElement('div');
-  divider.className = 'focus-modal-divider';
-
-  // Commits the staged time onto the task. Shared by the Add button and by
-  // entering focus mode, so staged time is never silently dropped.
-  function commitPendingTime() {
-    const pending = ring.getHours();
-    if (pending <= 0) return 0;
-    const delta = ctx.addHours(ctx.state.goals[index], 'task', pending, 'hand');
-    ctx.saveState();
-    ctx.renderSummary();
-    updateHoursDisplay();
-    const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
-    if (cardPill && !cardPill.querySelector('input')) {
-      const h = ctx.state.goals[index].hours || 0;
-      cardPill.textContent = formatHours(h);
-      cardPill.classList.toggle('goal-hours-pill--empty', h === 0);
-    }
-    ring.reset();
-    return delta;
-  }
-
-  const actions = document.createElement('div');
-  actions.className = 'focus-modal-actions';
-
-  const focusModeBtn = document.createElement('button');
-  focusModeBtn.className = 'focus-enter-btn focus-enter-btn--secondary';
-  focusModeBtn.innerHTML = icon('radio-button', 15) + ' Focus Mode';
-  focusModeBtn.addEventListener('click', () => {
-    // Don't discard staged time just because they chose to focus instead.
-    commitPendingTime();
-    overlay.remove();
-    activeFocusOverlay = null;
-    openFullFocusMode(goal, index, catColor, cat);
-  });
-
-  addBtn = document.createElement('button');
-  addBtn.className = 'btn btn-primary focus-add-time-btn';
-  addBtn.textContent = 'Add time';
-  addBtn.disabled = true;
-  addBtn.addEventListener('click', () => {
-    commitPendingTime();
-    overlay.remove();
-    activeFocusOverlay = null;
-  });
-
-  actions.append(focusModeBtn, addBtn);
-
-  modal.append(header, taskName, hoursDisplay, chipsSection, divider, actions);
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-
-  overlay.addEventListener('pointerdown', e => {
-    if (e.target === overlay) { overlay.remove(); activeFocusOverlay = null; }
-  });
-
-  // Escape closes it like the ✕, as it does every other modal (it once didn't:
-  // roadmap.md, 2026-12-09). Not from a text field: Escape in the time ring's
-  // custom-time box cancels that edit (js/ui/time-ring.js), and a second press
-  // then closes. Self-removing: every other way out removes the overlay.
-  const onKey = e => {
-    if (!overlay.isConnected) { document.removeEventListener('keydown', onKey); return; }
-    if (e.key !== 'Escape' || (e.target && e.target.matches && e.target.matches('input, textarea'))) return;
-    e.preventDefault();
-    overlay.remove();
-    activeFocusOverlay = null;
-    document.removeEventListener('keydown', onKey);
-  };
-  document.addEventListener('keydown', onKey);
+  openFullFocusMode(goal, index, cat ? cat.color : DEFAULT_AREA_COLOR, cat);
 }
 
 // `resume` (optional): a crash-recovery snapshot from FOCUS_SNAPSHOT_KEY —

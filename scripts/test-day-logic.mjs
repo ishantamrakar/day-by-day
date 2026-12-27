@@ -18,7 +18,7 @@
 // The day modal, its buttons, the time ring, Enter, delete, promote and
 // demote all finish inside their handlers; a fastForward fires the minute
 // check synchronously. So no step waits for time: only reloads wait for boot.
-import { runSuite, booted } from './harness.mjs';
+import { runSuite, booted, pickTime } from './harness.mjs';
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -126,18 +126,14 @@ async function clickModalButton(page, label) {
   }, label);
 }
 
-// Log time on a Top 5 goal through the staged time ring, the way a user does.
-async function logHours(page, goalName, chips) {
+// Log time on a Top 5 goal through the Add time window, the way a user does.
+async function logHours(page, goalName, mins) {
   await page.evaluate((n) => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes(n));
     row.querySelector('.task-focus-btn').click();
   }, goalName);
-  for (const label of chips) {
-    await page.evaluate((l) => {
-      [...document.querySelectorAll('.time-ring-chip')].find((c) => c.textContent.trim() === l).click();
-    }, label);
-  }
+  await pickTime(page, mins);
   await page.click('.focus-add-time-btn');
 }
 
@@ -231,7 +227,7 @@ await runSuite('Day boundary: carryover, intentions, multi-day gaps', 8305, asyn
   check('accepting carryover does not touch category totals', await categoryTotals(page), ORIGINAL_TOTALS);
 
   // Carried hours live in prevHours; only new time reaches totalHours.
-  await logHours(page, 'Write the report', ['1h']);
+  await logHours(page, 'Write the report', 60);
   check('new time on a carried goal counts once in totalHours', await categoryTotals(page),
     Object.assign({}, ORIGINAL_TOTALS, { career: 11 }));
   check('carried goal: new hours separate from prevHours',

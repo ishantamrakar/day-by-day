@@ -143,7 +143,7 @@ turns anything unreadable into an empty log; a log with a newer `v` is not appli
 
 ## Hours record (`daybyday_ledger`)
 
-The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `setHours` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.
+The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `removeTime` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.
 
 An append-only array of entries, under its own key (not inside the store: it only grows, and an absent key is how boot knows to write the opening balance):
 
@@ -160,12 +160,21 @@ An append-only array of entries, under its own key (not inside the store: it onl
   source,           // see below
   sessionId?,       // the focus session it came from (Session.id)
   note?,
+  startedAt?, endedAt?, // ms: when hand-added time happened (2026-12-26; only on 'hand' entries)
+  about?,           // true: nobody confirmed that; the app placed it at the latest free moment
+  of?,              // on a 'delete' and its 'undo': the one added entry it takes away / puts back
   noArea?,          // true: changes the item only (an item's opening balance)
   noItem?,          // true: changes the area only (an area's opening balance; hours following an item to another area)
 }
 ```
 
-`source`: `timer` (focus-session wrap-up, incl. shared-time shares and the distraction share), `hand` (time ring / Add time, the log-completed modal's hours, typed distraction hours), `edit` (an hours pill set to a new value), `auto-closed` (a session retired on its own day, `js/core/sessions.js`), `delete` (task / quick win / distraction / focus session deleted), `undo`, `move` (an item filed under another area), `opening` (first run with the record), `example` (the tour's example tasks; sandbox only), `correction` (a past day's hours corrected in History, with the user's reason in `note`), `review` (an auto-closed session looked at and kept: `delta100: 0`, `sessionId`).
+`source`: `timer` (focus-session wrap-up, incl. shared-time shares and the distraction share), `hand` (added in the Add time or finished-task window), `edit` (an hours pill typed over, until 2026-12-26), `auto-closed` (a session retired on its own day, `js/core/sessions.js`), `delete` (task / quick win / distraction / focus session deleted), `undo`, `move` (an item filed under another area), `opening` (first run with the record), `example` (the tour's example tasks; sandbox only), `correction` (a past day's hours corrected in History, with the user's reason in `note`), `review` (an auto-closed session looked at and kept: `delta100: 0`, `sessionId`).
+
+**When hand-added time happened** (`js/core/hand-times.js`, 2026-12-26). `delta100` stays the only amount: the times never
+feed a total. `handSpans(ledger, date)` replays a day's entries into its blocks, `itemTimes(ledger, entity)` one item's into
+what its hours are made of (they add up to them): a removal with `of` takes that entry, any other comes off the newest
+first, a delete takes an item's blocks and its undo brings them back, a change of area takes them along. Entries from
+before, and hours typed on a pill, have no times. The fields are optional, so older versions read the record unchanged.
 
 **Past days change only here** (maintainer, 2026-12-10, H4b). The archive (`daybyday_history`) is never edited. A correction (`correctPastHours` in app.js, from History → Day's "Correct hours" window or a session's "Correct it") is an entry on that `day`, flagged `noItem`: it changes the area total, never the frozen archived item or a live item that shares its `ledgerId`. `entity` is the item's `ledgerId`, or null for items archived before the record (then `kind` + `name` name it). A session's correction also carries its `sessionId` (the session's `id`, or `t<timestamp>` for records without one). History reads them back (`dayAdjustments` in `js/core/history.js`) and shows only the corrected numbers; the original and the reason stay here. A correction keeps an item within 0–24h and an area at or above zero (`correctionPlan`). Today is never corrected: it's edited directly.
 

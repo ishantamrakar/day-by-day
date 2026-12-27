@@ -37,7 +37,9 @@ import {
   applyBlobColors, DayByDayBlobs, setBlobsOn, blobsOn,
   configureColorSource as configureBlobColorSource,
 } from './js/ui/blobs.js';
-import { makeTimeAddRing, makeInlineHoursEditor } from './js/ui/time-ring.js';
+import * as AddTime from './js/ui/add-time.js';
+import { handSpans } from './js/core/hand-times.js';
+import { dayRecord, dayStartMs } from './js/core/history.js';
 import * as CoreBackup from './js/core/backup.js';
 import * as DayTransition from './js/ui/day-transition.js';
 import * as Drag from './js/ui/drag.js';
@@ -346,7 +348,7 @@ if (tab.active) (function () {
     return IntentionsUI.makeIntentionFields(getSelected, initial);
   }
 
-  // Time-add ring, chip dials, inline hours editor: js/ui/time-ring.js
+  // Adding time by hand: js/ui/add-time.js, js/ui/time-picker.js
 
   // =========================================================
   // HOURS — the one door every change to tracked hours goes through
@@ -369,7 +371,7 @@ if (tab.active) (function () {
   //   day       the day the hours belong to (default: the open day)
   //   category  the area (default: the item's own)
   // Returns the hours actually applied.
-  function logHours({ item = null, kind, delta, delta100, source, day, category, sessionId, note, noArea, noItem }) {
+  function logHours({ item = null, kind, delta, delta100, source, day, category, sessionId, note, noArea, noItem, span, of }) {
     const d = delta100 != null ? delta100 : CoreLedger.toHundredths(delta);
     if (!d) return 0;
     // getCategoryById falls back to General for an unknown id, so the entry
@@ -378,7 +380,7 @@ if (tab.active) (function () {
     const entity = item ? (noItem ? (item.ledgerId || null) : CoreLedger.ensureLedgerId(item)) : null;
     const entry = CoreLedger.makeEntry({
       day: day || state.date, kind, entity, name: item ? item.name : '',
-      category: cat ? cat.id : 'general', delta100: d, source, sessionId, note, noArea, noItem,
+      category: cat ? cat.id : 'general', delta100: d, source, sessionId, note, noArea, noItem, span, of,
     });
     CoreLedger.applyEntry(entry, { item, category: noArea ? null : cat });
     ledger.push(entry);
@@ -391,13 +393,51 @@ if (tab.active) (function () {
   // Returns the gain after the cap.
   function addHours(item, kind, hours, source, opts = {}) {
     if (!item || !(hours > 0)) return 0;
-    return logHours({ ...opts, item, kind, delta100: CoreLedger.cappedGain100(item.hours, hours), source });
+    const delta100 = CoreLedger.cappedGain100(item.hours, hours);
+    // Cut short by the cap: when it happened is that much shorter too.
+    const span = opts.span && delta100 < CoreLedger.toHundredths(hours)
+      ? { ...opts.span, start: opts.span.end - delta100 * 36000 } : opts.span;
+    return logHours({ ...opts, span, item, kind, delta100, source });
   }
 
-  // An hours pill set to a new value: recorded as the difference.
-  function setHours(item, kind, value, source = 'edit') {
-    if (!item) return 0;
-    return logHours({ item, kind, delta100: CoreLedger.toHundredths(value) - CoreLedger.toHundredths(item.hours), source });
+  // Today so far, for saying when hand-added time happened (js/ui/day-strip.js):
+  // its focus sessions and the time already placed by hand.
+  function dayTimes() {
+    const from = dayStartMs(state.date), rec = dayRecord(state.date, { today: state });
+    const taken = (start, end, category, name) => ({ start, end, name, color: getCategoryById(category).color });
+    return {
+      from,
+      now: Math.max(from, Date.now()),
+      busy: [
+        ...rec.sessions.map(s => taken(s.start, s.end, s.session.category || 'general', s.session.goalName || 'Focus')),
+        ...handSpans(ledger, state.date).map(s => taken(s.start, s.end, s.category, s.name)),
+      ],
+    };
+  }
+
+  // The Add time window (js/ui/add-time.js).
+  function addTime(kind, item, hours, span) {
+    addHours(item, kind, hours, 'hand', { span });
+    saveState(); render();
+  }
+  // One added time taken back (`time`: from itemTimes). Returns what puts it
+  // back, which Cmd+Z and the toast do too.
+  function removeTime(kind, item, time) {
+    const hoursTaken = -logHours({ item, kind, delta100: -time.hours100, source: 'delete', of: time.id });
+    const entry = { type: 'time', item, kind, hoursTaken, of: time.id };
+    undoStack.push(entry);
+    saveState(); render();
+    return () => {
+      const i = undoStack.indexOf(entry);
+      if (i === -1) return;
+      undoStack.splice(i, 1);
+      dismissUndoToast();
+      undoTime(entry);
+    };
+  }
+  function undoTime({ item, kind, hoursTaken, of }) {
+    logHours({ item, kind, delta: hoursTaken, source: 'undo', of });
+    saveState(); render();
   }
 
   // An item filed under another life area takes its hours with it: out of the
@@ -420,6 +460,8 @@ if (tab.active) (function () {
       ...backlog.map(item => ({ item, kind: 'task' })),
     ];
   }
+
+  const isLiveItem = item => liveHoursItems().some(x => x.item === item);
 
   function reconcileHours() {
     return CoreLedger.reconcile(ledger, { categories, items: liveHoursItems() });
@@ -650,6 +692,7 @@ if (tab.active) (function () {
     getCategoryById, activeCategories, getActiveGoals, MAX_GOALS,
     get addQuickDone() { return addQuickDone; },
     get quickInputEl() { return quickInputEl; },
+    dayTimes,
   });
   const {
     openCatInlineEdit, openQuickAddModal, closeModal,
@@ -786,13 +829,18 @@ if (tab.active) (function () {
   FocusMode.configure({
     get state() { return state; },
     saveState, render, renderSummary, renderJournal, renderSidebar,
-    goalsListEl, getCategoryById, logHours, addHours, setHours, creditAutoClosed,
-    makeTimeAddRing, makeInlineHoursEditor, MAX_DISTRACTIONS,
+    goalsListEl, getCategoryById, logHours, addHours, creditAutoClosed,
+    MAX_DISTRACTIONS,
     markActivity,
     loadHistory, getTodayString, storageGet, storageSet, storageRemove,
     openAddToBacklogModal,
   });
-  const { openFocusModal, checkForCrashedFocusSession } = FocusMode;
+  const { startFocus, checkForCrashedFocusSession } = FocusMode;
+
+  AddTime.configure({
+    get ledger() { return ledger; },
+    getCategoryById, dayTimes, addTime, removeTime, startFocus, isLiveItem,
+  });
 
   // The day is rolling over with a focus-session snapshot but no session on
   // screen (checkForNewDay waits while one is). File it on the day it was
@@ -823,7 +871,7 @@ if (tab.active) (function () {
     doneListEl, quickInputEl, addQuickBtn, undoStack,
     saveState, render, renderSummary, renderSidebar,
     getCompletedGoals, getCategoryById, permanentlyDeleteGoal,
-    createCategoryPill, openLogDoneModal, logHours, addHours, setHours, moveHours, makeEditable,
+    createCategoryPill, openLogDoneModal, logHours, addHours, moveHours, makeEditable,
   });
   const { renderDone, addQuickDone } = DoneToday;
 
@@ -911,8 +959,8 @@ if (tab.active) (function () {
     goalInputEl, addGoalBtn, distractionInputEl, addDistractionBtn,
     goalsListEl, distractionsListEl, undoStack,
     saveState, saveBacklog, render, renderSidebar, renderSummary,
-    getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal, openFocusModal,
-    logHours, setHours, moveHours, createCategoryPill,
+    getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal,
+    logHours, moveHours, createCategoryPill,
     MAX_GOALS, MAX_DISTRACTIONS,
     // Getter: destructured from js/ui/drag.js further down (TDZ).
     get setupTaskDrag() { return setupTaskDrag; },
@@ -1175,6 +1223,7 @@ if (tab.active) (function () {
     const { type, item, index, kind, hoursTaken, backlogItem, returns, distractionReturns, carryoverTaken, prevDayTaken } = entry;
     // Deletes that took hours away recorded what they took: exactly that goes
     // back, on the item and its area, recorded as an 'undo'.
+    if (type === 'time') { undoTime(entry); return; }
     if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
     if (type === 'goal') {
       state.goals.splice(Math.min(index, state.goals.length), 0, item);

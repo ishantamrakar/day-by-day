@@ -13,7 +13,7 @@
 // remember to clean up after itself.
 
 import { formatHours, hexToRgb } from '../core/format.js';
-import { makeTimeAddRing } from './time-ring.js';
+import { makeTimePicker } from './time-picker.js';
 import { COLOR_SWATCHES, NEW_AREA_COLOR } from '../core/palette.js';
 import { AREA_ICONS, areaIconName, colorForIcon } from '../core/area-icons.js';
 import { areaIcon } from './area-icon.js';
@@ -1002,19 +1002,8 @@ export function openLogDoneModal() {
     catRow.appendChild(chip);
   });
 
-  // Hours row — label + number input side by side
-  const hoursRow = document.createElement('div');
-  hoursRow.className = 'quick-add-repeat-row';
-  hoursRow.style.marginBottom = '18px';
-  const hoursLabel = document.createElement('label');
-  hoursLabel.className = 'quick-add-repeat-label';
-  hoursLabel.textContent = 'Hours invested';
-  const hoursInput = document.createElement('input');
-  hoursInput.type = 'number';
-  hoursInput.className = 'quick-add-hours-input';
-  hoursInput.min = '0'; hoursInput.max = '24'; hoursInput.step = '0.5';
-  hoursInput.placeholder = '0';
-  hoursRow.append(hoursLabel, hoursInput);
+  // How long it took, and when. Optional: a win without time is still a win.
+  const picker = makeTimePicker({ day: ctx.dayTimes, maxMins: () => 24 * 60 });
 
   // Actions
   const actions = document.createElement('div');
@@ -1030,9 +1019,8 @@ export function openLogDoneModal() {
   function confirmLog() {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
-    const hours = Math.max(0, parseFloat(hoursInput.value) || 0);
     // Records the hours too (js/ui/done-today.js addQuickDone).
-    ctx.addQuickDone(name, hours, selectedCatId !== 'general' ? selectedCatId : null);
+    ctx.addQuickDone(name, picker.getHours(), selectedCatId !== 'general' ? selectedCatId : null, picker.getSpan());
     closeQuickAdd();
   }
 
@@ -1040,7 +1028,7 @@ export function openLogDoneModal() {
   taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmLog(); } if (e.key === 'Escape') closeQuickAdd(); });
   actions.append(cancelBtn, addBtn);
 
-  modal.append(header, inputRow, catRow, hoursRow, actions);
+  modal.append(header, inputRow, catRow, picker.el, actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });

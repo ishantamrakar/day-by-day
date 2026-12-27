@@ -114,8 +114,13 @@
            the art's sources are in `scripts/art/` (rebuilds byte for byte).
         e. "Growing now" says the kind once, and none before 3 days and 3 sessions, or 5 days by hand (2026-12-26): the
            maintainer read Evenleaf on all three rows as a mistake. The kind is how you work, the size how much time.
-     Under discussion: start and end times for hand-added time (not agreed yet), as its own branch after the garden.
      **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
+     **Then `feature/drag-time`** (on top of the garden; merge after the garden and after 2027-01-01, as it adds optional
+     fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then
+     the day strip). 2, next: Focus you can see: an always-visible play button on Top 5 rows straight into a session
+     (strongest on the first), "Start focus" in the phone's + sheet and ⋯, the tour's step pointed at the hours. 3: blocks
+     on History → Day (faint for "about"), today only: drag an empty stretch to add, drag an "about" block to correct it (a
+     0h `placed` entry); exact blocks count in the garden's kinds, never in focus %, good spells, best hours.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

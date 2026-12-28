@@ -49,7 +49,7 @@ function build(def, pose, theme) {
     amber: (p, r) => ball(p, r, new THREE.MeshPhysicalMaterial({ color: '#ffb52e', roughness: .15, clearcoat: 1, emissive: col('#ff9a1a'), emissiveIntensity: dark ? .75 : .25 })),
     beak: (a, b, r) => { const L = b.clone().sub(a), g = new THREE.ConeGeometry(r, L.length(), 14); g.translate(0, L.length() / 2, 0); const m = add(g, mat({ color: '#e9a13b', roughness: .35 }, dark, .4)); m.position.copy(a); m.quaternion.setFromUnitVectors(V(0, 1, 0), L.normalize()); },
   };
-  def.build(pose, K); root.rotation.y = def.yaw; return root;
+  def.build(pose, K); root.rotation.y = def.yaw + (-Math.PI / 2 - def.yaw) * (pose.round || 0); return root; // round: 1 looks straight at us
 }
 const hemi = { light: new THREE.HemisphereLight('#f3f8ff', '#d9d3c8', .62), dark: new THREE.HemisphereLight('#a9b8d4', '#3a4440', 1.5) };
 const suns = { light: new THREE.DirectionalLight('#fff6e6', 2.05), dark: new THREE.DirectionalLight('#dfe7ff', 2.1) };

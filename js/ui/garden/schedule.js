@@ -5,6 +5,11 @@
 // ever "due" and looking often doesn't cheat. The one exception is greet():
 // chance alone meant minutes of an empty garden, and the maintainer took it
 // for broken (2026-12-23). So somebody comes soon after you arrive.
+//
+// Visits last five to ten minutes (2026-12-28). At the old rates that kept two
+// on the stage for good; at rates low enough for one long stay, that one had
+// it to itself. So the rates are low, and one that has been alone a while gets
+// company: LONELY.
 
 import { split } from './rng.js';
 
@@ -36,7 +41,8 @@ export function canAppear(v, now) {
 }
 
 export const MAX_AT_ONCE = 2;
-const RARE_WAITS = 600; // seconds a rare visitor waits for a free place
+const RARE_WAITS = 1200; // seconds a rare visitor waits for a free place: longer than anybody stays
+const EMPTY = [15, 60], LONELY = [110, 340]; // seconds until somebody comes, with nobody or one here
 
 // memory: { id: { day, n } }, how often each came on its last day; onChange
 // is told when a rare one came, so its limit can outlive the page.
@@ -46,6 +52,8 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
   let greeting = 0;   // seconds until somebody surely does; 0 = nobody's expected
   const before = {};  // what memory held before each one's latest visit
   let waiting = null; // a rare visitor that came while the stage was full
+  let last = '';      // who came last: somebody else is likelier next
+  let patience = null, had = -1; // seconds left of EMPTY or LONELY, and for how many here
 
   const allowed = (v, date) => {
     const m = memory[v.id];
@@ -60,13 +68,15 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
     memory[v.id] = { day, n: m && m.day === day ? m.n + 1 : 1 };
     quiet = 10 + 25 * r();
     greeting = 0;
+    last = v.id;
     if (v.rare) onChange(memory);
     return v;
   };
   // One of them, the common ones more often.
   const pickByRate = list => {
-    let left = r() * list.reduce((sum, v) => sum + v.perHour, 0);
-    return list.find(v => (left -= v.perHour) < 0) || list[list.length - 1];
+    const weight = v => v.perHour * (v.id === last ? .15 : 1);
+    let left = r() * list.reduce((sum, v) => sum + weight(v), 0);
+    return list.find(v => (left -= weight(v)) < 0) || list[list.length - 1];
   };
 
   return {
@@ -90,6 +100,12 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
       const rare = hits.find(v => v.rare);
       if (rare && !waiting) waiting = { v: rare, left: RARE_WAITS };
       if (waiting && ((waiting.left -= dt) < 0 || !free(waiting.v))) waiting = null;
+      if (active.length !== had) {
+        had = active.length;
+        const [a, b] = had ? LONELY : EMPTY;
+        patience = a + (b - a) * r();
+      }
+      patience -= dt;
       if (active.length >= MAX_AT_ONCE || quiet > 0) return null;
       if (waiting) {
         const { v } = waiting;
@@ -98,7 +114,8 @@ export function createScheduler({ visitors, rng, memory = {}, onChange = () => {
       }
       const common = hits.filter(v => !v.rare);
       if (common.length) return take(pickByRate(common), now.date);
-      if (greeting > 0 && (greeting -= dt) <= 0) {
+      if ((greeting > 0 && (greeting -= dt) <= 0) || (greeting <= 0 && patience <= 0)) {
+        patience = LONELY[0]; // nobody able? ask again in a while
         const able = visitors.filter(v => !v.rare && free(v));
         if (able.length) return take(pickByRate(able), now.date);
       }

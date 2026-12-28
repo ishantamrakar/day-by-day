@@ -580,7 +580,6 @@ function bringLife(at, page) {
     const zoom = () => f.picture.R / f.R, along = x => f.picture.offset + x * zoom();
     f.life = createLife({
       front, visitors: PLOT_VISITORS, ground: picture.plot.ground, top: 0, size: Math.min(1.25, Math.max(.72, picture.R / BUTTERFLY_R)),
-      stream: () => ({ left: -1e4, right: -1e4 }), // no water here
       perches: () => f.picture.plot.perches().map(p => ({ ...p, x: p.x / zoom(), y: p.y / zoom(), h: p.h / zoom(), root: p.root / zoom() })),
       wind: (x, t) => wind.wind(along(x), t), nudge: (x, t, k, reach) => wind.nudge(along(x), t, k, reach * zoom()),
       now: () => ({ phase: sky.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),

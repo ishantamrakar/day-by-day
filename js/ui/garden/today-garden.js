@@ -169,9 +169,10 @@ async function build() {
     if (life) life.clear();
     life = createLife({
       front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
-      ground, // along the near edge, in front of every plant
-      top: layout.top,
-      stream: y => { const b = layout.banks(y); return { left: b.left - edge, right: b.right - edge }; },
+      ground, top: layout.top,
+      // They walk among the plants, so on the plants' own ground.
+      land: () => landFrom(layout, edge),
+      scene: () => standsFrom(scene, edge),
       knots: () => {
         // Never two at one place, though the grove may begin right at the edge.
         const [, a, b, end] = layout.knots, inset = (b - a) * .1;
@@ -188,6 +189,22 @@ async function build() {
   canvas.dataset.plants = String(areas.reduce((n, a) => n + a.items.length, 0)); // for the tests: what's drawn
   play();
 }
+
+// The layout's ground and the scene's plants, in the creatures' own px. Asked
+// many times a frame, so each is made once for each layout and scene.
+const memo = make => {
+  let was, made;
+  return (of, edge) => (of === was ? made : (was = of, made = make(of, edge)));
+};
+const landFrom = memo(({ land }, edge) => ({
+  ...land, at: (v, x) => land.at(v, x + edge), crest: x => land.crest(x + edge),
+  banks: v => { const b = land.banks(v); return { left: b.left - edge, right: b.right - edge }; },
+}));
+const standsFrom = memo((of, edge) => ({
+  stands: () => of.stands().map(p => ({ ...p, x: p.x - edge })),
+  cover: (g, r, near) => { g.translate(-edge, 0); of.cover(g, { ...r, x: r.x + edge }, near); },
+  air: of.air, get painted() { return of.painted; },
+}));
 
 function copyOf(from) {
   const c = document.createElement('canvas');

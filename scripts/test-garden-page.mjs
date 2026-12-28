@@ -85,7 +85,7 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
     }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
     localStorage.setItem('daybyday_sidebar', 'collapsed');
   });
-  const drawnAll = (p) => p.waitForFunction(() => { const c = [...document.querySelectorAll('#garden-view .garden-bed canvas')]; return c.length && c.every((x) => x.dataset.plants); });
+  const drawnAll = (p) => p.waitForFunction(() => { const c = [...document.querySelectorAll('#garden-view .garden-bed canvas:not([data-creature])')]; return c.length && c.every((x) => x.dataset.plants); });
   const plots = (p) => p.evaluate(() => [...document.querySelectorAll('.garden-plot')].map((b) => [b.querySelector('.garden-plot-name').textContent, b.querySelector('.garden-plot-line').textContent]));
   const title = (p) => p.evaluate(() => document.querySelector('.garden-title')?.textContent);
   const at = (p, hash, name) => p.waitForFunction(([h, n]) => location.hash === h && document.querySelector('.garden-title')?.textContent === n, [hash, name]);
@@ -105,7 +105,7 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
     ['#header', '.garden-scene', '#today-view', '#history-view', '#garden-view'].map((s) => !!document.querySelector(s).getClientRects().length)), [false, false, false, false, true]);
   // Painted, not blank: the middle of each base has colour, and none is cut
   // off by its canvas or by its column.
-  const painted = () => page.evaluate(() => [...document.querySelectorAll('.garden-bed canvas')].map((c) => {
+  const painted = () => page.evaluate(() => [...document.querySelectorAll('.garden-bed canvas:not([data-creature])')].map((c) => {
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, a = (x, y) => d[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3];
     let edge = 0;
     for (let y = 0; y < c.height; y++) edge = Math.max(edge, a(0, y), a(c.width - 1, y));
@@ -355,8 +355,8 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   await seed(b);
   await b.evaluate(() => { location.hash = '#garden/career'; });
   await b.reload();
-  check('on a summer day one comes to the open plot', await wake(() => [...document.querySelectorAll('.garden-flyers img')].some((i) => i.src.includes('butterfly') && +i.parentElement.style.opacity > .5)), true);
-  await b.evaluate(() => { window.__flyer = document.querySelector('.garden-flyers img'); window.__bed = document.querySelector('.garden-bed canvas'); document.documentElement.dataset.theme = 'dark'; });
+  check('on a summer day one comes to the open plot', await wake(() => [...document.querySelectorAll('.garden-flyers [data-creature^=butterfly]')].some((c) => +c.style.opacity > .5)), true);
+  await b.evaluate(() => { window.__flyer = document.querySelector('.garden-flyers [data-creature]'); window.__bed = document.querySelector('.garden-bed canvas'); document.documentElement.dataset.theme = 'dark'; });
   await wake(() => window.__bed !== document.querySelector('.garden-bed canvas') && !!document.querySelector('.garden-bed canvas').dataset.plants);
   check('…and stays when the page is drawn again', await b.evaluate(() => window.__bed !== document.querySelector('.garden-bed canvas') && window.__flyer.isConnected), true);
   await b.evaluate(() => { location.hash = '#garden'; });

@@ -59,6 +59,7 @@ const EMPTY_TOP = .4, SKY_TOP = .24, CLOUD_TOP = .02;
 // The sun's own line: under SKY_TOP a winter noon looked like mid-morning
 // (maintainer, 2026-12-25). The strip above it stays blank.
 const SUN_TOP = .1;
+const OVER = -.25; // the depth of the hill's crest
 
 // W: the scene's width. ground: the y of its nearest ground. n: areas in
 // focus. clear: how far in from the left the clock needs. gapX: the middle of
@@ -76,6 +77,8 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
   const dip = x => (phone ? 0 : 17 * (1 - smooth(clear * .7, clear * 1.75, x)));
   const Y = (v, x = 1e4) => back + (ground - back) * Math.pow(Math.max(0, v), 1.1) + dip(x) * Math.max(0, 1 - v);
   const K = v => (phone ? .56 : .52) + (phone ? .48 : .71) * v;
+
+  const haze = v => .5 * Math.max(0, 1 - v) ** 1.4;
 
   const gx = gapX ?? X(.44);
   const stream = curve(tight
@@ -96,7 +99,7 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
     let x = X(p[0]);
     const c = stream(v), w = wide(v) + (item.z === 2 ? 14 : 8) * s;
     if (Math.abs(x - c) < w) x = c + (x < c ? -w : w); // the light stays clear
-    return { x, y: Y(v, x), k: K(v) * (item.z || item.sprout ? 1 : 1.2), haze: .5 * (1 - v) ** 1.4 };
+    return { x, v, y: Y(v, x), k: K(v) * (item.z || item.sprout ? 1 : 1.2), haze: haze(v) };
   }
 
   const hill = x => back + dip(x) - 2 * s - 11 * s * Math.exp(-(((x - X(.73)) / (.3 * U)) ** 2))
@@ -117,10 +120,19 @@ export function clearing({ W, ground, phone, n, clear = 0, gapX = null }) {
       { ground: hill, fade: 46 * s, tone: .28, grass: 0 },
       { ground: lea, fade: phone ? 56 : 92, tone: .62, grass: phone ? 1.6 : 1.5, spread: (v, x) => ({ y: Y(v, x), k: K(v) }) },
     ],
-    // The water's banks at a depth, for whoever comes to drink.
-    banks(y) {
-      const v = Math.pow(Math.max(0, (y - back) / (ground - back)), 1 / 1.1);
-      return { left: stream(v) - wide(v), right: stream(v) + wide(v) };
+    // The ground the creatures walk (life.js), in the plants' own perspective.
+    // v: how near, as in WIDE. Above 0 it is meadow; from 0 back to OVER, the
+    // hill's far slope; further still they are going down behind it.
+    land: {
+      far: .1, near: 1, over: OVER, // no nearer than the ground line: the cards below would cut off its feet
+      at(v, x) {
+        // Level as it passes the crest, or whoever goes over would bounce on it.
+        const past = OVER - v, y = v >= 0 ? Y(v, x) : past <= 0 ? Y(0, x) + (hill(x) - Y(0, x)) * smooth(0, OVER, v) : hill(x) + 60 * s * past * past / (past + .1);
+        return { y, k: K(v) / K(1), haze: haze(v) };
+      },
+      crest: hill,
+      // The water's banks at a depth, for whoever comes to drink or cross.
+      banks: v => ({ left: stream(v) - wide(v), right: stream(v) + wide(v) }),
     },
     stream: { x: stream, Y, wide, end: phone ? 1.22 : 1.5 },
     // How solid the ground is across the page: thinner under the clock.

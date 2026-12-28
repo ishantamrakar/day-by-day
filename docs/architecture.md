@@ -63,7 +63,7 @@ that section header and is headed for the named file.
 | The garden across the top of Today: when it draws and when it moves | ✅ `js/ui/garden/today-garden.js` |
 | Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
 | The garden's clouds | ✅ `js/ui/garden/clouds.js` (painted by `scene.js`) |
-| The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (DOM sprites, ticked by today-garden.js's one loop) |
+| The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (the stage they are given: ground, water, perches, ways to a place; ticked by today-garden.js's one loop, garden-page.js on the Garden page), `actor.js` (one creature: a small canvas that melts from pose to pose, behind the plants nearer than it), `path.js` (ways and speeds, no DOM). How far off a place is comes from `clearing.js` `land` (`at(v, x)` → y, size, haze): give another scene its own `land`, or none for one flat line |
 | The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: `scripts/art/README.md` |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |

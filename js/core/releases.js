@@ -35,7 +35,7 @@ export const RELEASES = [
       { kind: 'better', text: 'Add time one way: tap the hours, then move the time bar or pull its ends. In History, add forgotten work to any past day, and tap it to change or delete it.' },
       { kind: 'better', text: 'Focus on anything: play on any Top 5 task, or + then Start focus for any life area. Your plants grow along the bottom, and the ending shows what grew.' },
       { kind: 'better', text: 'A tidier Today: fold any card, Top 5 too, with its small arrow. Life areas lose their old 24-hour plants. Phones: Garden is in the bottom bar.' },
-      { kind: 'fixed', text: 'The good-spell glow at the top now matches your life area. Grey areas used to glow blue.' },
+      { kind: 'fixed', text: 'A long task can be dragged to the top of Top 5 again. The good-spell glow matches your life area: grey ones used to glow blue.' },
     ],
   },
   {

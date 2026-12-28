@@ -30,6 +30,15 @@ const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 
 let activeDrag = null; // { ghost, source, list, type, startX, startY, origRect }
 
+// Which slot of a list the pointer is at: after every row whose middle is above
+// it. Always from the rows' own places, never one row's height times a number:
+// rows are one to three lines tall, and a three-line task could never reach
+// the top of Top 5 (2026-12-28).
+function slotAt(rows, y) {
+  return rows.filter(row => { const r = row.getBoundingClientRect(); return r.top + r.height / 2 < y; }).length;
+}
+const goalRows = () => Array.from(ctx.goalsListEl.querySelectorAll('.task-item:not(.sidebar-placeholder):not(.task-reentry-placeholder):not(.task-completing)'));
+
 export function setupCardDrag(card) {
   const handle = card.querySelector('.card-drag-handle');
   if (!handle) return;
@@ -191,7 +200,10 @@ function startTaskDrag(e, item, list, type) {
   // The card that owns this list — used to detect when drag exits card bounds
   const parentCard = list.closest('.card');
 
-  activeDrag = { item, list, type, siblings, step, displayIndex, stateIndex,
+  // Each sibling's middle as it lies now: they shift while you drag.
+  const middles = siblings.map(s => { const r = s.getBoundingClientRect(); return r.top + r.height / 2 - listRect.top; });
+
+  activeDrag = { item, list, type, siblings, middles, itemH, step, displayIndex, stateIndex,
                  draggingIndex: displayIndex, currentSlot: displayIndex,
                  pointerOffsetY, naturalTop, listTop: listRect.top, minTop, maxTop,
                  dragType: 'task', parentCard };
@@ -222,9 +234,7 @@ function onTaskDragMove(e) {
         activeDrag.overBacklog = true;
         goalsCard && goalsCard.classList.remove('goals-drop-target');
         backlogCard.classList.add('goals-drop-target');
-        const step = crossDropStep(ctx.backlogListEl, '.backlog-item');
-        const listRect = ctx.backlogListEl.getBoundingClientRect();
-        const slot = Math.max(0, Math.round((e.clientY - listRect.top) / step));
+        const slot = slotAt(Array.from(ctx.backlogListEl.querySelectorAll('.backlog-item:not(.backlog-placeholder)')), e.clientY);
         insertCrossPlaceholder(slot, ctx.backlogListEl, '.backlog-item', 'backlog-item backlog-placeholder', goalData.name);
 
       } else if (insideGoals) {
@@ -234,13 +244,7 @@ function onTaskDragMove(e) {
         activeDrag.overBacklog = false;
         backlogCard && backlogCard.classList.remove('goals-drop-target');
         goalsCard.classList.add('goals-drop-target');
-        // Compute step from a real task row (original item already removed from DOM)
-        const refRow = ctx.goalsListEl.querySelector('.task-item:not(.task-reentry-placeholder)');
-        const stepH = refRow
-          ? refRow.getBoundingClientRect().height + (parseFloat(getComputedStyle(ctx.goalsListEl).gap) || 10)
-          : 52;
-        const listRect = ctx.goalsListEl.getBoundingClientRect();
-        const slot = Math.max(0, Math.round((e.clientY - listRect.top) / stepH));
+        const slot = slotAt(goalRows(), e.clientY);
         insertGoalsReentryPlaceholder(slot, goalData.name);
 
       } else {
@@ -258,7 +262,7 @@ function onTaskDragMove(e) {
 
   // ── Normal within-list reorder mode ───────────────────────
   if (activeDrag.dragType !== 'task') return;
-  const { item, list, siblings, step, draggingIndex, pointerOffsetY, naturalTop, minTop, maxTop, parentCard } = activeDrag;
+  const { item, list, siblings, middles, itemH, step, draggingIndex, pointerOffsetY, naturalTop, minTop, maxTop, parentCard } = activeDrag;
 
   // Check if pointer has left the parent card — if so, switch to cross-card mode
   if (parentCard && activeDrag.type === 'goal') {
@@ -344,8 +348,10 @@ function onTaskDragMove(e) {
   const desiredTop = Math.max(minTop - naturalTop, Math.min(maxTop - naturalTop, rawTop));
   item.style.transform = `translateY(${desiredTop}px)`;
 
-  const slotsMoved = Math.round(desiredTop / step);
-  const newSlot = Math.max(0, Math.min(draggingIndex + slotsMoved, siblings.length));
+  // It passes a row once its leading edge passes that row's middle, so any
+  // height reaches either end.
+  const top = naturalTop + desiredTop;
+  const newSlot = middles.filter((mid, i) => (i < draggingIndex ? mid <= top : mid < top + itemH)).length;
 
   if (newSlot !== activeDrag.currentSlot) {
     activeDrag.currentSlot = newSlot;
@@ -361,12 +367,6 @@ function onTaskDragMove(e) {
       }
     });
   }
-}
-
-function crossDropStep(listEl, selector) {
-  const rows = Array.from(listEl.querySelectorAll(selector + ':not(.backlog-placeholder):not(.sidebar-placeholder)'));
-  if (!rows.length) return 48;
-  return rows[0].getBoundingClientRect().height + (parseFloat(getComputedStyle(listEl).gap) || 8);
 }
 
 function insertCrossPlaceholder(slot, listEl, selector, className, label) {
@@ -549,14 +549,6 @@ export function setupSidebarBacklogDrag(dragEl, backlogItem) {
     let placeholder = null;   // the fake task-item row inserted into goalsListEl
     let currentSlot = -1;     // which index slot the placeholder is sitting at (-1 = not in list)
 
-    function getStep() {
-      const items = Array.from(ctx.goalsListEl.querySelectorAll('.task-item:not(.sidebar-placeholder):not(.task-completing)'));
-      if (!items.length) return 52; // fallback height
-      const r = items[0].getBoundingClientRect();
-      const gap = parseFloat(getComputedStyle(ctx.goalsListEl).gap) || 10;
-      return r.height + gap;
-    }
-
     function insertPlaceholder(slot) {
       if (!placeholder) {
         placeholder = document.createElement('div');
@@ -596,12 +588,7 @@ export function setupSidebarBacklogDrag(dragEl, backlogItem) {
           removePlaceholder();
         } else {
           goalsCard.classList.add('goals-drop-target');
-          // Compute slot from pointer Y relative to the list
-          const listRect = ctx.goalsListEl.getBoundingClientRect();
-          const step = getStep();
-          const relY = ev.clientY - listRect.top;
-          const slot = Math.max(0, Math.round(relY / step));
-          insertPlaceholder(slot);
+          insertPlaceholder(slotAt(goalRows(), ev.clientY));
         }
       } else {
         goalsCard.classList.remove('goals-drop-target');
@@ -679,13 +666,6 @@ export function setupBacklogItemDrag(dragEl, item, index) {
     let placeholder = null;
     let currentSlot = -1;
 
-    function getStep() {
-      const items = Array.from(ctx.goalsListEl.querySelectorAll('.task-item:not(.sidebar-placeholder):not(.task-completing)'));
-      if (!items.length) return 52;
-      const r = items[0].getBoundingClientRect();
-      return r.height + (parseFloat(getComputedStyle(ctx.goalsListEl).gap) || 10);
-    }
-
     function insertPlaceholder(slot) {
       if (!placeholder) {
         placeholder = document.createElement('div');
@@ -713,9 +693,7 @@ export function setupBacklogItemDrag(dragEl, item, index) {
       if (inside) {
         goalsCard.classList.add('goals-drop-target');
         if (ctx.getActiveGoals().length < ctx.MAX_GOALS) {
-          const listRect = ctx.goalsListEl.getBoundingClientRect();
-          const slot = Math.max(0, Math.round((ev.clientY - listRect.top) / getStep()));
-          insertPlaceholder(slot);
+          insertPlaceholder(slotAt(goalRows(), ev.clientY));
         } else {
           removePlaceholder();
         }

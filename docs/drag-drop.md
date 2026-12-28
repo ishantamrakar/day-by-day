@@ -28,6 +28,8 @@ Reorders rows within Top 5 or Distractions list. Item stays in DOM (`position: r
 
 **On drop:** Reorder operates on `getActiveGoals()` only, then rebuilds: `state.goals = [...activeGoals, ...completedGoals]`. The moved goal is found **by identity** (`state.goals[stateIndex]`), never by `displayIndex`; the target slot is a display position. The Top 5 re-entry drop does the same with `goalData`.
 
+**Rows differ in height** (one to three lines), so a slot is found from each row's own middle (`middles`, `slotAt`), never from one row's height times a number. Before 2026-12-28 a three-line task could not reach the top.
+
 **The completion window.** When a slider hits 100 the row plays `.task-completing` for ~350 ms before Top 5 re-renders. During that window the row is done (not in `getActiveGoals()`) but still drawn. So: it can't be grabbed, every Top 5 row query in `js/ui/drag.js` skips `.task-completing`, and the delayed re-render waits while a drag (`isDragging()`) or an inline editor is open. Before 2026-11, dragging the row *below* a completing one moved the wrong goal.
 
 **Cross-card transition:** If pointer leaves the parent card while `dragType: 'task'`, transitions to `dragType: 'cross'` (see below).

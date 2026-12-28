@@ -249,6 +249,38 @@ await runSuite('Top 5: the moment a goal completes', 8309, async ({ page, check 
     [...document.querySelectorAll('#goals-list .task-name')].map((e) => e.textContent).includes('Goal A')), false);
 });
 
+// Why this exists: every row was taken to be as tall as the one you hold, so a
+// three-line task ran out of list before it reached the top (2026-12-28).
+await runSuite('Dragging tasks of different heights', 8396, async ({ page, check }) => {
+  const long = 'Write the whole second chapter of the long report, then read it through once more';
+  for (const n of ['One', 'Two', long, 'Four']) await addGoal(page, n);
+  await settled(page);
+  const order = async () => (await getGoals(page)).map((g) => (long.startsWith(g.name) ? 'LONG' : g.name)).join(' ');
+  const row = (name) => page.locator('#goals-list .task-item', { hasText: name.slice(0, 30) });
+  const tall = (await row(long).boundingBox()).height / (await row('One').boundingBox()).height;
+  check('the long task is much taller than the others', tall > 1.6, true);
+  // Held at the handle, until it lies against that end of the list.
+  const dragTo = async (name, end) => {
+    await row(name).locator('.task-drag-handle').hover();
+    await settled(page);
+    const h = await row(name).locator('.task-drag-handle').boundingBox(), r = await row(name).boundingBox(), list = await page.locator('#goals-list').boundingBox();
+    const x = h.x + h.width / 2, y = h.y + h.height / 2, to = y + (end === 'top' ? list.y - r.y : list.y + list.height - r.y - r.height);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, to, { steps: 12 });
+    await page.mouse.up();
+    await settled(page);
+  };
+  await dragTo(long, 'top');
+  check('it goes to the top', await order(), 'LONG One Two Four');
+  await dragTo(long, 'bottom');
+  check('…and to the bottom', await order(), 'One Two Four LONG');
+  await dragTo('Four', 'bottom');
+  check('a short one goes below it', await order(), 'One Two LONG Four');
+  await dragTo('Four', 'top');
+  check('…and above everything', await order(), 'Four One Two LONG');
+});
+
 await runSuite('Small UI rules', 8310, async ({ page, check }) => {
   // ── Counts read right ──
   check('the backup summary says "1 task", not "1 tasks"', describeBackup({ keys: {

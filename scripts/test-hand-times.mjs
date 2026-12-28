@@ -144,6 +144,37 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   await page.mouse.move((await spot(page, 11.5)).x + 16, edge.y, { steps: 6 });
   await page.mouse.up();
   check('its edge changes how long, and the amount follows', [await words(page), await amount(page)], ['10:00 AM – 11:30 AM', '1h 30m']);
+  // Why: until 2026-12-28 nothing showed that the ends could be pulled, and on
+  // a short block there was hardly an end to find.
+  const grips = (p) => p.evaluate(() => {
+    const [a, m, b] = ['.day-strip-grip', '.day-strip-block', '.day-strip-grip--end'].map((s) => document.querySelector(s)), r = [a, b].map((x) => x.getBoundingClientRect());
+    const y = r[0].top + r[0].height / 2, mid = (m.getBoundingClientRect().left + m.getBoundingClientRect().right) / 2, on = (x) => document.elementFromPoint(x, y);
+    return { y, mid, start: r[0].right - 7, end: r[1].left + 7,
+      reach: r.every((x) => x.width >= 40 && x.height >= 40), own: [on(r[0].left + 1) === a, on(r[0].right - 1) === a, on(mid - 12) === m, on(mid + 12) === m, on(r[1].left + 1) === b, on(r[1].right - 1) === b],
+      cursors: [a, m, b].map((x) => getComputedStyle(x).cursor) };
+  });
+  const usable = { reach: true, own: [true, true, true, true, true, true], cursors: ['ew-resize', 'grab', 'ew-resize'] };
+  const how = ({ reach, own, cursors }) => ({ reach, own, cursors });
+  const pullTo = async (x, hour) => {
+    const { y } = await grips(page), shift = (await spot(page, hour)).x - (await spot(page, 0)).x;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + shift, y, { steps: 6 });
+  };
+  check('a grip at each end, 40px to take hold of, the middle its own', how(await grips(page)), usable);
+  await pullTo((await grips(page)).start, -1);
+  check('the left grip pulls the start earlier; while it does, the times are above it', [await words(page), await amount(page), await page.evaluate(() => { const t = document.querySelector('.day-strip-times'); return [t.getClientRects().length, t.textContent.replace(/\s/g, ' ')]; })], ['9:00 AM – 11:30 AM', '2h 30m', [1, '9:00 AM – 11:30 AM']]);
+  await page.mouse.up();
+  check('…and gone when it is let go', await page.locator('.day-strip-times').isVisible(), false);
+  await page.locator('.day-strip-grip').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('.day-strip-grip--end').focus();
+  await page.keyboard.press('ArrowRight');
+  check('each grip is a slider of its own, and keeps the focus', [await words(page), await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), document.activeElement.getAttribute('aria-valuetext').replace(/\s/g, ' ')])], ['9:05 AM – 11:35 AM', ['End', '11:35 AM, 2h 30m long']]);
+  await page.locator('.day-strip-grip--end').press('ArrowLeft');
+  await pullTo((await grips(page)).start, 11 / 12);
+  await page.mouse.up();
+  check('pulled in, it gets shorter', await words(page), '10:00 AM – 11:30 AM');
   await page.click('.time-chip:text-is("2h")');
   check('a chip sets the length, from where it starts', [await words(page), await amount(page)], ['10:00 AM – 12:00 PM', '2h']);
   await page.locator('.day-strip-block').focus();
@@ -152,6 +183,27 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   check('the keyboard does both too', [await words(page), await amount(page)], ['9:55 AM – 11:50 AM', '1h 55m']);
   await page.click('.focus-add-time-btn');
   check('…and it saves as said, with exactly the amount shown', await last(page), ['hand', 192, '9:55-11:50', false]);
+
+  // Ending now, at 3:07: nothing to the right to pull into.
+  await page.clock.setFixedTime(new Date(new Date().setHours(15, 7, 0, 0)));
+  await open(page);
+  await pickTime(page, 5);
+  check('5 minutes ending now: both grips and the middle can still be taken', [await words(page), how(await grips(page))], ['About 3:02 PM – 3:07 PM', usable]);
+  await page.click('.focus-modal-close');
+  await page.clock.setFixedTime(new Date(new Date().setHours(17, 7, 0, 0)));
+  await open(page);
+  await pickTime(page, 60);
+  await pullTo((await grips(page)).end, 1);
+  check('it can\'t go past now', await words(page), '4:07 PM – 5:07 PM');
+  await page.mouse.move((await grips(page)).end - 200, (await grips(page)).y);
+  check('…and its right grip shortens it, to 5 minutes at least', [await words(page), await amount(page)], ['4:07 PM – 4:12 PM', '5m']);
+  await page.mouse.up();
+  await page.click('.time-chip:text-is("1h")');
+  await pullTo((await grips(page)).start, -0.52);
+  await page.mouse.up();
+  check('the length goes in 5s, whatever the minute', (parseInt((await amount(page)).split(' ')[1], 10) || 0) % 5, 0);
+  await page.click('.focus-modal-close');
+  await page.clock.setFixedTime(new Date(new Date().setHours(15, 0, 0, 0)));
 
   await open(page);
   await pickTime(page, 15);
@@ -249,6 +301,13 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   const c = await spot(p, 9.25);
   await p.touchscreen.tap(c.x, c.y);
   check('a tap elsewhere on the strip puts it there', await words(p), '9:00 AM – 9:30 AM');
+  await pickTime(p, 10);
+  check('10 minutes on a phone: both grips and the middle can be taken', how(await grips(p)), usable);
+  const g = await grips(p), hourPx = (await spot(p, 14)).x - (await spot(p, 13)).x;
+  await finger('touchStart', g.start - 20, g.y);
+  for (let i = 1; i <= 8; i += 1) await finger('touchMove', g.start - 20 - (hourPx * i) / 8, g.y);
+  await finger('touchEnd');
+  check('…and a finger beside the left one makes it longer, not moves it', [await words(p), await amount(p)], ['8:00 AM – 9:10 AM', '1h 10m']);
   check('the window fits the screen', await p.evaluate(() => { const r = document.querySelector('.focus-modal').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth, r.top >= 0 && r.bottom <= innerHeight]; }), [true, true, true]);
   await ctx.close();
 });

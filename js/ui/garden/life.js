@@ -27,8 +27,8 @@ const f2 = n => n.toFixed(2);
 //   one line to walk, at `ground`; without crest or banks, no hill or no water.
 // scene() → { stands(), cover(g, r, near), air, painted }: the plants, to walk
 //   among (scene.js); left out, everybody is in front of them all.
-// perches() → [{ key, plant, v, x, y, h, root, flex, sturdy }]; now() →
-// { phase, season, date }; wind(x, t), nudge(x, t, strength, reach): wind.js;
+// perches() → [{ key, plant, v, x, y, h, root, who, flex, sturdy }]; now() →
+// { phase, season, date }; wind(x, t, who), nudge(x, t, strength, reach): wind.js;
 // dark(); size: 1 = a tree is 110px tall; memory, onMemory: see schedule.js;
 // knots(): where the scene's parts are across the stage (clearing.js). All x
 // and y in the layers' own px, t in seconds. Everything a creature does is
@@ -121,7 +121,7 @@ export function createLife({
       chance: p => luck() < p,
       pick: list => list[Math.floor(luck() * list.length)],
       side: () => (luck() < .5 ? -1 : 1),
-      wind: x => wind(toNow(x), t),
+      wind: (x, who) => wind(toNow(x), t, who),
       nudge: (x, k, reach = 16) => nudge(toNow(x), t, k, reach * size),
       get others() { return visits.length - 1; },
 
@@ -156,7 +156,7 @@ export function createLife({
         if (p.ground) return { x: p.x, y: at(p.v, p.x).y - 2 * size, v: p.v, rot: 0 };
         const spot = spots.get(p.key);
         if (spot) Object.assign(p, seen(spot)); else s.leaving = true; // its plant is gone
-        const k = s.wind(p.root) * p.flex;
+        const k = s.wind(p.root, p.who) * p.flex;
         return { x: p.x + k * p.h, y: p.y, v: p.v, rot: Math.atan(k) * .8 };
       },
 

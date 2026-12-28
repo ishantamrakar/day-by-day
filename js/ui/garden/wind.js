@@ -26,8 +26,8 @@ export function nextGap(rng) {
 }
 
 // gusts: true for wind that only comes in gusts, the air quite still between
-// them, each over one stretch of the ground and passing some plants by (the
-// Garden page: maintainer, 2026-12-28). There wind() takes who, a plant's number,
+// them, each over one stretch of the ground and passing some plants by (Today
+// and the Garden page: maintainer, 2026-12-28). There wind() takes who, a plant's number,
 // and is exactly 0 when nothing blows, so a painter can do less.
 const SETTLED = 6; // s after a gust has passed: too little left to see
 export function createWind({ rng, width = 1000, still = false, gusts: only = false }) {

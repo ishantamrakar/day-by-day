@@ -103,6 +103,26 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('a shadow falls in front of its plant, on the side away from the sun',
     [awayR > 12, awayR > 4 * Math.abs(towardL), awayL > 12, awayL > 4 * Math.abs(towardR)], [true, true, true, true]);
 
+  // A gust passes some plants by, so whoever sits on one asks for that plant's
+  // own wind, or a still branch has a swaying bird on it (2026-12-28).
+  const air = await page.evaluate(async () => {
+    const { createScene } = await import('/js/ui/garden/scene.js');
+    const { clearing } = await import('/js/ui/garden/clearing.js');
+    const { loadFlora } = await import('/js/ui/garden/tint.js');
+    await loadFlora(['evenleaf-2']);
+    const W = 1100, tree = { key: 'evenleaf-2', species: 'evenleaf', z: 2, sprout: false }, asked = new Map();
+    const scene = createScene({
+      canvas: document.createElement('canvas'), W, H: 212, phone: false, dark: false, bg: [240, 243, 238],
+      layout: clearing({ W, ground: 137, phone: false, n: 2, clear: 222 }), wind: (x, t, who) => { asked.set(x, who); return 0; },
+      areas: ['#2D6A4F', '#7A4FB0'].map(color => ({ color, items: [tree] })),
+      sky: { phase: 'day', night: false, low: .5, dusk: 0, light: [255, 230, 190], side: 0, body: { altitude: 40 }, moon: { illumination: 1, litRight: true } },
+    });
+    scene.frame(0);
+    const sits = scene.perches();
+    return { trees: new Set(sits.map(p => p.who)).size, own: sits.length > 0 && sits.every(p => p.who === asked.get(p.root)) };
+  });
+  check('every plant has a wind of its own, and whoever sits there shares it', air, { trees: 2, own: true });
+
   console.log('  — sunrise and sunset');
   const low = await page.evaluate(async () => {
     const { createScene, skyLight } = await import('/js/ui/garden/scene.js');

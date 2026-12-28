@@ -416,7 +416,7 @@ function* butterfly(s, art) {
       const dt = yield;
       t -= dt;
       show.next(dt);
-      const w = abs(s.wind(p.x));
+      const w = abs(s.wind(p.x, p.who));
       if (w > 0.95 && s.chance(dt * 0.25)) break; // a proper gust can lift it off
       if ((wait -= dt) < 0) {
         const shut = want > 0.5;

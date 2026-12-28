@@ -442,11 +442,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     if (!calm) glints(g, cam, t);
     for (const l of layers) {
       if (l.strip) g.drawImage(l.strip, 0, l.y);
-      else {
-        // Upright, which is most of the time, is one picture, not seventy slices.
-        const lean = calm ? 0 : l.img.height * .1 * wind(l.at, t, l.plant.who);
-        if (Math.abs(lean) < .5) g.drawImage(l.img, Math.round(l.x), Math.round(l.y)); else drawBent(g, l.img, l.x, l.y, lean);
-      }
+      else drawBent(g, l.img, l.x, l.y, calm ? 0 : l.img.height * .1 * wind(l.at, t, l.plant.who));
     }
     return false;
   }

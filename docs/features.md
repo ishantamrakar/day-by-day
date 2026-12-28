@@ -85,6 +85,9 @@
     hours, then a **seedling** (`js/ui/garden/showcase.js`). Wilting and withered plants show as they are.
   - It redraws when hours, focus areas, the theme, the width or the light change (every 5 minutes), and stops moving
     when the tab is hidden, it's scrolled away, on History and in a focus session. Reduced motion: one still picture.
+  - **Wind** comes in gusts at random, seconds to minutes apart, and the air between them is still (maintainer,
+    2026-12-28; `gusts` in `wind.js`). A gust crosses one stretch and passes some plants by; whoever sits on a plant
+    moves with it. The strip in a focus session keeps its slight constant sway.
   - **Shadows** start at the stem and come towards you, away from the point on the horizon under the sun or moon
     (`shadowFall` in `scene.js`), longer when it's low.
   - **The sky keeps low** (maintainer, 2026-12-23): the sun and moon take their real path but on a low arc

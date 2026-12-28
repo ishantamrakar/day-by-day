@@ -85,7 +85,7 @@ export function lightAt({ layout, W, sky, phone }) {
 
 // canvas, W × H (css px), phone, dark; bg: the page's background [r, g, b];
 // sky: skyLight(); layout: clearing(), or focus-garden.js's, which has no sky
-// (arc: null), no stream, and lights the growing plant (hero); wind(x, t);
+// (arc: null), no stream, and lights the growing plant (hero); wind(x, t, who): wind.js;
 // areas: [{ color, items: showcase() }], in focus order.
 // was: a picture of the scene this one takes over from, to melt out of it
 // (grass, light and shadows all change a little), or null.
@@ -111,6 +111,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     const nth = a.items.slice(0, i).filter(o => o.key === item.key).length;
     return { ...makePlant(item, art, colors[rank], color2, at), item, rank, i, id: `${rank}.${item.key}.${nth}` };
   })).filter(Boolean).sort((a, b) => a.y - b.y);
+  plants.forEach((p, n) => { p.who = n; }); // its number in the wind
   const hero = layout.hero ? plants.find(p => p.sprout) : null;
   const layers = layout.layers.map(paintGround);
   const rnd = randomStream(seed), stars = randomStream(seed + 1);
@@ -335,7 +336,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
         const f = j / (count - 1) - .5;
         blades.push({
           x: q + f * 2.4 * k, y: at.y, h: tall * (1 - Math.abs(f) * .7 * rnd()), lean: f * 1.5 + (rnd() - .5) * .3,
-          color: css(tint ? mix(base, tint, .45) : base, alpha), width: .6 + rnd() * .5,
+          who: 100 + b, color: css(tint ? mix(base, tint, .45) : base, alpha), width: .6 + rnd() * .5,
         });
       }
     }
@@ -428,7 +429,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
     x.shadowBlur = 0;
   }
 
-  const leanOf = (p, t) => p.h * .13 * wind(p.x, t) * p.bend * (1 - p.haze * .4);
+  const leanOf = (p, t) => p.h * .13 * wind(p.x, t, p.who) * p.bend * (1 - p.haze * .4);
   function drawPlant(p, t) {
     const lean = leanOf(p, t);
     const draw = img => drawBent(g, img, (p.x - p.bx) * dpr, (p.y - p.by) * dpr, lean * dpr);
@@ -445,7 +446,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   function drawBlades(blades, t) {
     g.lineCap = 'round';
     for (const b of blades) {
-      const w = wind(b.x, t) + b.lean;
+      const w = wind(b.x, t, b.who) + b.lean;
       g.strokeStyle = b.color;
       g.lineWidth = b.width;
       g.beginPath();
@@ -581,7 +582,7 @@ export function createScene({ canvas, W, H, phone, dark, bg, sky, layout, wind, 
   // whoever sits there moves exactly as drawBent() bends the stem.
   // The key outlives a rebuild, and so does whoever is sitting there.
   const perches = () => plants.flatMap(p => p.perches.map((q, j) => ({
-    key: `${p.id}.${j}`, plant: p.id, v: p.v, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
+    key: `${p.id}.${j}`, plant: p.id, who: p.who, v: p.v, x: p.x + q.dx, y: p.y - q.h, h: q.h, root: p.x, sturdy: p.sturdy,
     flex: .13 * p.bend * (1 - p.haze * .4) * (q.h / p.h) ** .8,
   })));
 

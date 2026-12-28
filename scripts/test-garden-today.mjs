@@ -9,8 +9,8 @@
 // must never lose its place to a sprig.
 //
 // The clock is Playwright's, paused: a frame happens only when the test runs
-// the clock, so "moving or not" is exact. The wind is never perfectly still,
-// so one second of frames always changes the picture.
+// the clock, so "moving or not" is exact. The clouds and the light on the
+// stream never rest, so one second of frames always changes the picture.
 import { runSuite, booted, newContext, noonToday, markOnboarded, settled } from './harness.mjs';
 import { showcase, sproutScale } from '../js/ui/garden/showcase.js';
 import { clearing } from '../js/ui/garden/clearing.js';

@@ -61,7 +61,9 @@ export function initTodayGarden(c) {
   front.className = 'garden-life';
   host.append(canvas, front);
   document.getElementById('app').prepend(host);
-  wind = createWind({ rng: randomStream(Date.now()), width: () => canvas.clientWidth || 1000 });
+  // Gusts, and still air between them (maintainer, 2026-12-28): the clouds, the
+  // stream and the motes keep it from looking frozen.
+  wind = createWind({ rng: randomStream(Date.now()), width: () => canvas.clientWidth || 1000, gusts: true });
 
   new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; play(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshGarden(); play(); });
@@ -154,7 +156,7 @@ async function build() {
   canvas.parentElement.style.left = `${x0}px`;
   scene = createScene({
     canvas, was, W, H, phone, dark, areas, layout,
-    bg: pageColor(), sky: skyLight(new Date(), place), wind: (x, t) => (reduced.matches ? 0 : wind.wind(x, t)),
+    bg: pageColor(), sky: skyLight(new Date(), place), wind: (x, t, who) => (reduced.matches ? 0 : wind.wind(x, t, who)),
   });
   // The creatures keep clear of the clock: their stage starts beside it.
   const edge = phone ? 0 : CLOCK_ROOM;
@@ -168,7 +170,7 @@ async function build() {
     stage = `${phone}`;
     if (life) life.clear();
     life = createLife({
-      front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
+      front, wind: (x, t, who) => wind.wind(x + edge, t, who), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
       ground, top: layout.top,
       // They walk among the plants, so on the plants' own ground.
       land: () => landFrom(layout, edge),

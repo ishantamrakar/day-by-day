@@ -1087,8 +1087,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
 
     // ── What it grew ─────────────────────────────────────────
     // One line, so effort shows at once (maintainer, 2026-12-25). It follows
-    // the slider and the shares, and says nothing when nothing grew: the
-    // area isn't in today's focus, or no time was focused.
+    // the slider and the shares, and says nothing when nothing grew: no
+    // time was focused.
     const growth = makeLabel('', 'focus-entry-sublabel focus-growth-line');
     // Tasks are found by name (the list may have changed since the session
     // began); one that has since gone is undefined, and so is the first when

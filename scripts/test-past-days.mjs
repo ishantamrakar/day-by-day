@@ -50,6 +50,10 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
       return { x: r.left + r.width / 2, y: y() };
     }, { hour: h, scroll });
     await find(true);
+    // The card lifts 2px under the mouse, over a moment: measured during that,
+    // the press lands on the next 5 minutes.
+    if (p === page) { const at = await find(false); await p.mouse.move(at.x, at.y); }
+    await settled(p);
     return find(false);
   };
   const drag = async (from, to) => {

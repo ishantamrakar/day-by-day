@@ -47,6 +47,12 @@
   was; filled on the first, faint on the rest. Always visible, on phones too, and straight into the session's first
   question. Also in the + sheet, the ⋯ menu and the Add time window ("Doing it now?"). In front rather than at the end,
   where it took the name's room. In a narrow column a row's controls drop to a second line.
+- **Focus on anything** (maintainer, 2026-12-28; `js/ui/focus-anything.js`): the + sheet's Start focus offers the unfinished Top 5
+  tasks, then "Something else…" (straight there with none). Pick a life area (today's focus first, none picked beforehand), name it if
+  you like, Start; without a name it's called after the area. The session is like any other (checkpoints, shared time, crash recovery,
+  midnight), but on Save its hours go to a **Done today** entry, never the Top 5; the same name and area that day adds to one entry.
+  Nothing focused makes no entry. Deleting the session takes its hours back out, and the entry too if only sessions made it and no time
+  is left; undo restores both. It's never matched to a Top 5 task by name (`quick`, `doneId`: data-model.md § Session).
 - **Add time** (2026-12-26; the window: `js/ui/add-time.js`, the picker: `js/ui/time-picker.js`) — the one way time is
   entered by hand (maintainer). It replaced typed boxes on rows, a ring and an hours field. Tapping the hours on a Top 5
   task, a 5 to Avoid item or anything in Done today opens it; "Log completed task" has the same picker in its own window.
@@ -284,7 +290,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   Settings' place (2026-12-25), and on phones Settings is the gear at the top of the Areas drawer. The top of the
   page is the garden's (below). The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
-- **The + sheet** (`js/ui/add-sheet.js`): one button. **Start focus** first (2026-12-27: starts your only task, or asks which), then six things to add: **Task** (Top 5), **Done** (log a finished task),
+- **The + sheet** (`js/ui/add-sheet.js`): one button. **Start focus** first (asks which Top 5 task, or something else), then six things to add: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
   (`openAddGoalModal` / `openAddDistractionModal` in `js/ui/tasks.js`, `openAddToBacklogModal`), Log completed task
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's

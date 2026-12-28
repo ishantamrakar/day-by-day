@@ -122,8 +122,8 @@
      (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3: blocks on
      History → Day (faint for "about"), built 2026-12-28. 4: forgotten work added to past days, drawn on or dragged along
      the timeline, built 2026-12-28 (to try on the real iPhone: press and hold on the timeline).
-     In parallel worktrees, coming onto this branch: `feature/time-bar-cards` (grips on the time bar, cards that fold),
-     `feature/focus-anything`. Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
+     5: focus on anything (+ → Start focus → Something else), built 2026-12-28.
+     In a parallel worktree, coming onto this branch: `feature/time-bar-cards` (grips on the time bar, cards that fold). Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
      **The Garden page as one meadow: mock-ups shown 2026-12-28 (`.claude/worktrees/garden6/`), waiting for the maintainer's
      yes; build nothing before it.** Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. Drawing speed is the first
      thing to solve: a still takes ~300 ms on a computer.

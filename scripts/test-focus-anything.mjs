@@ -261,6 +261,7 @@ await runSuite('Focus on anything', 8363, async ({ page, check }) => {
   check('a stale one is filed on its own day', [await archived(past.d2), (await kept()).areas.career, await page.locator('.focus-restore-overlay').count()], [filed, 6, 0]);
   await page.evaluate(() => { location.hash = '#history'; });
   await page.waitForSelector('#history-panel .history-day-nav');
+  await page.click('.history-day-step[data-step="prev"]'); // yesterday, always, though it's empty
   await page.click('.history-day-step[data-step="prev"]');
   check('History shows it: on the timeline and in Done Today', await page.evaluate(() => [
     document.querySelector('.history-session .history-session-name').textContent,

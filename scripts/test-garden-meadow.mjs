@@ -15,6 +15,8 @@ import { areaSpots, makeView, PATCH } from '../js/ui/garden/meadow/land.js';
 import { createHands } from '../js/ui/garden/meadow/hands.js';
 import { SIZE } from '../js/ui/garden/meadow/meadow.js';
 import { scatter } from '../js/ui/garden/meadow/small.js';
+import { createWind } from '../js/ui/garden/wind.js';
+import { stream } from '../js/ui/garden/rng.js';
 import { makeSods } from '../js/ui/garden/meadow/sods.js';
 
 let failed = 0;
@@ -96,6 +98,34 @@ for (const phone of [false, true]) {
     check(`${name}: near or far, in about half as many at most, none of it drawn again each frame`, pieces.every(([before, now]) => now < before * .56), pieces);
   }
   delete globalThis.document;
+}
+
+// Drawing through a curved clip() took Safari 27 ms of a frame's 34, and Chromium,
+// which the other suites run in, shows nothing of it (2026-12-28).
+{
+  const src = ['meadow', 'ground', 'sods'].filter(f => /\.clip\(/.test(readFileSync(new URL(`../js/ui/garden/meadow/${f}.js`, import.meta.url), 'utf8')));
+  check('nothing is drawn through a clip()', src.length === 0, src);
+}
+
+// The wind here comes in gusts, now and then, and passes some plants by (maintainer, 2026-12-28).
+{
+  let still = 0, all = 0;
+  const met = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const air = createWind({ rng: stream(seed), width: () => 390, gusts: true });
+    let gust = new Set();
+    for (let t = 0; t < 900; t += .1) {
+      let any = false;
+      for (let i = 0; i < 26; i++) if (Math.abs(air.wind(i * 15, t, i)) > .02) { any = true; gust.add(i); }
+      all++;
+      if (any) continue;
+      still++;
+      if (gust.size) { met.push(gust.size); gust = new Set(); }
+    }
+  }
+  check('the air is quite still most of the time', still / all > .8 && still / all < .99, still / all);
+  const some = met.filter(n => n < 26).length / met.length;
+  check('a gust passes some plants by', met.length > 60 && some > .9, [met.length, some]);
 }
 
 // As they stand on the page, every kind.

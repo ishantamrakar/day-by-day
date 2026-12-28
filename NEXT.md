@@ -132,8 +132,9 @@
      **The Garden page as one meadow: mock-ups approved 2026-12-28 (`.claude/worktrees/garden6/`).** Conditions: a small about a
      fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. The painter is
      built (`js/ui/garden/meadow/`), not yet the page: `garden-page.js` still shows the old plots. The maintainer's iPhone
-     moved it at 36 frames a second, then 48; it was the number of tufts drawn, so they're now joined (`sods.js`). Next:
-     their iPhone's answer (hoping for 55 or more), then the page itself,
+     moved it at 36 frames a second, 48, then 27. Measured at last in Safari's own engine (WKWebView; Chromium shows none of
+     it): a curved `clip()` was most of it, a phone's frame now 4 ms, not 34. **Measure there, never only in Chromium.** The
+     wind on this page is gusts with still air between. Next: their iPhone's answer (hoping for 55 or more), then the page itself,
      with a browser test that the picture while dragging has the same colours as when it settles (they differed, 2026-12-28).
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:

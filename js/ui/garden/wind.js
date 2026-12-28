@@ -25,7 +25,12 @@ export function nextGap(rng) {
   return between(rng, 110, 330);
 }
 
-export function createWind({ rng, width = 1000, still = false }) {
+// gusts: true for wind that only comes in gusts, the air quite still between
+// them, each over one stretch of the ground and passing some plants by (the
+// Garden page: maintainer, 2026-12-28). There wind() takes who, a plant's number,
+// and is exactly 0 when nothing blows, so a painter can do less.
+const SETTLED = 6; // s after a gust has passed: too little left to see
+export function createWind({ rng, width = 1000, still = false, gusts: only = false }) {
   const r = split(rng), seed = Math.floor(rng() * 4294967296);
   const W = typeof width === 'function' ? width : () => width;
   const gusts = [], nudges = [];
@@ -39,26 +44,33 @@ export function createWind({ rng, width = 1000, still = false }) {
         len: between(r, .7, 3.6),
         speed: between(r, 170, 330) * (.8 + .5 * strength),
         w: between(r, 2.3, 3.4), // rad/s: how springy the stems feel in this one
+        ...(only && { middle: r(), reach: between(r, .22, .6), some: between(r, .4, .85), own: Math.floor(r() * 1e6) }),
       });
       next += nextGap(r);
     }
     while (gusts.length > 12) gusts.shift(); // long settled: a day left open mustn't pile them up
   };
-  function wind(x, t) {
+  function wind(x, t, who = 0) {
     if (still) return 0;
     grow(t);
     // idle air: two unrelated slow swings, whose size itself wanders over minutes
     const calm = noise(t / 47, seed), amp = .1 + .2 * calm * calm;
     const own = Math.sin(x * .0131 + 4.7) * 2.2; // neighbours nearly in step, far plants not
-    let v = amp * (Math.sin(t * .83 + own) * .65 + (noise(t * .55 + x * .004, seed ^ 77) - .5) * 1.5);
+    let v = only ? 0 : amp * (Math.sin(t * .83 + own) * .65 + (noise(t * .55 + x * .004, seed ^ 77) - .5) * 1.5);
     for (let i = gusts.length - 1; i >= 0; i--) {
       const g = gusts[i], age = t - g.t0;
       if (age > 40) break; // long settled, and so is everything before it
       const u = age - (g.dir > 0 ? x : W() - x) / g.speed;
       if (u <= 0) continue;
+      let k = 1;
+      if (only) {
+        const off = Math.abs(x / W() - g.middle) / g.reach;
+        if (off >= 1 || u > g.len + SETTLED || hash(who, g.own) > g.some) continue;
+        k = Math.min(1, (1 - off) * 2.5) * (.6 + .4 * hash(who, g.own + 1));
+      }
       const w = g.w * (1 + .13 * Math.sin(x * .071)); // each stem has its own stiffness
       const push = spring(u, w, 1.25) - spring(u - g.len, w, 1.05);
-      v += g.dir * g.strength * push * (1 + .16 * (noise(t * 2.1 + x * .01, seed ^ 191) - .5) * 2);
+      v += k * g.dir * g.strength * push * (1 + .16 * (noise(t * 2.1 + x * .01, seed ^ 191) - .5) * 2);
     }
     for (const n of nudges) {
       const u = t - n.t0; if (u <= 0 || u > 6) continue;

@@ -36,6 +36,7 @@ const SWAYING = 26;    // plants that move at once, at most: the nearest
 const LEAST_SWAY = 64; // px: a smaller one's sway can't be seen
 const STRIP = .3;      // trees: grass this close together in depth is one strip
 const GLINTS = 80;
+const A_FRAME = 250;   // tufts drawn in one frame while it settles, about
 // Pixels per px while the view moves: what limits a phone is filling them (36
 // frames a second at 2 on the maintainer's iPhone, 1.9 ms of it script,
 // 2026-12-28). Sharp again the moment it rests. pace() lowers it further.
@@ -43,7 +44,7 @@ const MOVING = 1.5, LEAST = 1, SLOW = 19;
 
 // sky: scene.js skyLight. areas: [{ color, plants: [{ id, key, z, x, y }], empty, poorly }]
 // in the order they were made; x, y: in the plot, as plot-words.js plotItems.
-// art: { sprite, tinted, glow } (tint.js). stop() → true: give up (null).
+// wind(x, t, who): wind.js; who: the plant's number. art: { sprite, tinted, glow } (tint.js). stop() → true: give up (null).
 export async function createMeadow({ back, front, W, H, phone, dark, sky, areas: given, wind, art, stop }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), night = sky.night, gold = sky.gold, dim = night ? 1 : dark ? .72 : 0;
   for (const c of [back, front]) {
@@ -79,6 +80,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     const k = pic.scale * (/^seed/.test(p.key) ? SPROUT : SIZE[p.z]) / 100;
     return { ...p, area: i, plant: true, pic, k, x: s.x + p.x * PATCH * s.size, z: s.z - p.y * PATCH * FLAT * s.size, depth: p.z, img: art.tinted(p.key, color, dim > .5 ? 'dark' : 'light'), light: art.glow(p.key), rgb: hexRgb(colors[i]) };
   })).filter(Boolean);
+  plants.forEach((p, i) => { p.who = i; });
   const shadeOf = (() => { // a plant's shadow: small, soft, fading outward
     const made = new Map();
     return p => {
@@ -195,19 +197,26 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     o.sx = cam.X(o.x, o.z);
     return o.sx > -room && o.sx < W + room;
   };
+  const crestPic = canvasOf(1, 1);
   function ground(g, cam) {
-    // Only the crest is cut to a curve: cutting is slow, and below it there's
-    // nothing to cut (2026-12-28).
-    const level = Math.floor(horizon + 24);
-    g.save();
-    g.beginPath();
-    g.moveTo(0, level);
-    for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, horizon - 15 * Math.sin(x / W * 3.1 + 1 + cam.x * .12) - 8 * Math.sin(x / W * 8 + cam.x * .3));
-    g.lineTo(W, level);
-    g.clip();
-    land.lay(g, cam, -Infinity, level);
-    sunlit(g, horizon - 30, level);
-    g.restore();
+    // The crest is a curve, cut on a strip of its own with one shape laid over
+    // it. Never clip() to a curve here: Safari takes every picture drawn through
+    // one the slow way, and that was 27 ms of a frame's 34 (2026-12-28).
+    const top = horizon - 30, level = Math.floor(horizon + 24), k = g.getTransform().a, w = Math.ceil(W * k), h = Math.ceil((level - top) * k);
+    if (crestPic.width !== w || crestPic.height !== h) { crestPic.width = w; crestPic.height = h; }
+    const c = crestPic.getContext('2d');
+    c.setTransform(k, 0, 0, k, 0, -top * k);
+    land.lay(c, cam, -Infinity, level);
+    sunlit(c, top, level);
+    c.globalCompositeOperation = 'destination-in';
+    c.beginPath();
+    c.moveTo(0, level + 1);
+    for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, horizon - 15 * Math.sin(x / W * 3.1 + 1 + cam.x * .12) - 8 * Math.sin(x / W * 8 + cam.x * .3));
+    c.lineTo(W + 6, level + 1);
+    c.fillStyle = css([0, 0, 0]);
+    c.fill();
+    c.globalCompositeOperation = 'source-over';
+    g.drawImage(crestPic, 0, top, w / k, h / k);
     land.lay(g, cam, level, H);
     sunlit(g, level, H);
     water(g, cam);
@@ -353,10 +362,11 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     ground(g, cam);
   }
 
+  let settling = null; // rest()'s work, while it's under way
   let still = null; // { cam, layers: [{ strip, y } | { plant, ... }] }
   // While the view moves: all of it, plants upright.
   function move(cam) {
-    still = null;
+    still = settling = null;
     size(sharp);
     scenery(gFront, cam, sharp);
     turf.next();
@@ -377,17 +387,25 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     if (mean > SLOW) sharp = Math.max(Math.min(dpr, LEAST), sharp - .25);
   }
   // Once it rests: the far part to `back`, the near part taken apart into
-  // strips of grass and the plants that sway between them.
+  // strips of grass and the plants that sway between them. A little each frame():
+  // at once it took a phone about 100 ms, and a second drag began with a jerk
+  // (2026-12-28). Until it's done the last moving picture stays.
   function rest(cam) {
+    still = null;
+    settling = settle(cam);
+  }
+  function* settle(cam) {
     const sway = plants.filter(p => seen(p, cam) && p.pic.h * p.k * cam.s(p.z) > LEAST_SWAY && cam.Y(p.z) - p.pic.h * p.k * cam.s(p.z) < H)
       .sort((a, b) => a.z - b.z).slice(0, SWAYING).sort((a, b) => b.z - a.z);
     const from = sway.length ? sway[0].z : -Infinity, moving = new Set(sway);
     scenery(gBack, cam, dpr);
     paint(gBack, cam, Infinity, from, moving);
+    yield;
     const layers = [];
     const strip = (z1, z0) => {
       const ys = [...tufts, ...standing].filter(o => o.z <= z1 && o.z > z0 && !moving.has(o) && seen(o, cam));
       if (!ys.length) return;
+      busy += ys.length;
       const tall = o => (o.plant ? o.pic.h * o.k : o.stone ? o.w : o.h) * cam.s(o.z);
       const y0 = Math.max(0, Math.floor(Math.min(...ys.map(o => cam.Y(o.z) - tall(o)))) - 2), y1 = Math.min(H, Math.ceil(Math.max(...ys.map(o => cam.Y(o.z) + tall(o) * .1))) + 3);
       if (y1 <= y0) return;
@@ -396,8 +414,8 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
       paint(g, cam, z1, z0, moving);
       layers.push({ strip: c, y: y0 * dpr });
     };
-    let edge = from;
-    sway.forEach((p, i) => {
+    let edge = from, busy = 0;
+    for (const [i, p] of sway.entries()) {
       const k = p.k * cam.s(p.z) * dpr, c = canvasOf(p.pic.w * k, p.pic.h * k), g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
       g.drawImage(p.img, 0, 0, c.width, c.height);
@@ -406,13 +424,17 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
       // Up to the next plant that's more than a strip nearer.
       const next = sway[i + 1] ? sway[i + 1].z : -Infinity;
       if (edge - next > STRIP || next === -Infinity) { strip(edge, next); edge = next; }
-    });
+      if (busy > A_FRAME) { busy = 0; yield; }
+    }
     still = { cam, layers, ready: false };
     size(dpr);
   }
-  // One frame at rest. t in seconds; calm: nothing moves.
+  // One frame at rest. t in seconds; calm: nothing moves. → true: not settled
+  // yet, so ask again at once.
   function frame(t, calm = false) {
-    if (!still) return;
+    if (settling && !settling.next().done) return true;
+    settling = null;
+    if (!still) return false;
     if (!still.ready) still.ready = !turf.ready(still.cam, sharp, W, H);
     const g = gFront, { cam, layers } = still;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -420,8 +442,13 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     if (!calm) glints(g, cam, t);
     for (const l of layers) {
       if (l.strip) g.drawImage(l.strip, 0, l.y);
-      else drawBent(g, l.img, l.x, l.y, calm ? 0 : l.img.height * .1 * wind(l.at, t));
+      else {
+        // Upright, which is most of the time, is one picture, not seventy slices.
+        const lean = calm ? 0 : l.img.height * .1 * wind(l.at, t, l.plant.who);
+        if (Math.abs(lean) < .5) g.drawImage(l.img, Math.round(l.x), Math.round(l.y)); else drawBent(g, l.img, l.x, l.y, lean);
+      }
     }
+    return false;
   }
   const glint = canvasOf(32, 8);
   { const g = glint.getContext('2d'); g.scale(1, .25); const f = g.createRadialGradient(16, 16, 0, 16, 16, 16); f.addColorStop(0, css(mix(WHITE, sky.light, .3))); f.addColorStop(.5, css(mix(WHITE, sky.light, .3), .7)); f.addColorStop(1, css(WHITE, 0)); g.fillStyle = f; g.fillRect(0, 0, 32, 32); }
@@ -445,7 +472,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     inside: i => Object.assign(view.camera(spots[i].x, F / (Math.min(W * (phone ? .98 : .56), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? 322 : 0), { only: i }),
     around: i => view.camera(spots[i].x, F / (phone ? W / 2.35 : 300), Math.max(nearest, spots[i].z - PATCH * 1.1)),
     names: cam => spots.map((s, i) => { const z = s.z - PATCH * .86 * s.size; return { i, x: cam.X(s.x, z), y: cam.Y(z), s: cam.s(z), on: z - cam.cz > 1 }; }),
-    counts: () => ({ grass: tufts.length, sods: turf.sods.length, pages: turf.pages(), land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
+    counts: () => ({ grass: tufts.length, sods: turf.sods.length, room: turf.room(), land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
     mid,
   };
 }

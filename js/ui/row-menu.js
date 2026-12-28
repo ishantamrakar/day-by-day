@@ -2,7 +2,7 @@
 //
 // DOM. Not portable; a native build uses its platform's own action sheet.
 //
-// Why (2026-12): on a computer a row's actions (focus, move to backlog,
+// Why (2026-12): on a computer a row's actions (move to backlog,
 // delete) appear on hover and rows reorder by drag. A phone can't hover, so
 // those buttons were invisible yet still took up space, squeezing the task
 // name into a sliver. Decision: on touch screens each row shows ONE ⋯ button
@@ -38,7 +38,8 @@ export function makeRowMenuButton(title, getActions) {
   return btn;
 }
 
-function openActionSheet(title, actions, returnFocusTo) {
+// The sheet by itself, for any short list of choices.
+export function openActionSheet(title, actions, returnFocusTo) {
   document.querySelectorAll('.row-menu-overlay').forEach(el => el.remove());
 
   const overlay = document.createElement('div');

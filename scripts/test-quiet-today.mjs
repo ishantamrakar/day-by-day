@@ -134,7 +134,7 @@ await runSuite('Quiet Today', 8347, async ({ page, check }) => {
     }, i));
   }
   check('…the hover buttons cover nothing in any row, for short names and long', covered, []);
-  await page.locator('#goals-list .task-focus-btn').nth(2).hover(); // from the row up onto its pill
+  await page.locator('#goals-list .btn-demote').nth(2).hover(); // from the row up onto its pill
   check('…and can be reached from their row', await page.evaluate(() =>
     [...document.querySelectorAll('#goals-list .task-item')].map((r) => r.matches(':hover'))), [false, false, true]);
   check('…the hover buttons take no room in it', await page.evaluate(() =>

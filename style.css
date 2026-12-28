@@ -1027,16 +1027,17 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 @media (min-width: 801px) {
   #goals-list .task-item {
     position: relative;
-    flex-direction: row;
+    flex-flow: row wrap; /* a narrow column: the controls take a second line, not the name's room */
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 12px 14px 12px 28px;
   }
-  #goals-list .task-top-row { flex: 1; min-width: 0; gap: 10px; }
+  #goals-list .task-top-row { flex: 1 1 128px; min-width: 0; gap: 10px; }
   #goals-list .task-drag-handle { position: absolute; left: 4px; top: calc(50% - 12px); padding: 4px 2px; }
   #goals-list .task-logging-row {
     flex-shrink: 0;
     flex-wrap: nowrap;
+    margin-left: auto;
     gap: 8px;
     padding-top: 0;
     border-top: 0;
@@ -1070,9 +1071,7 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
     opacity: 0;
     transition: opacity var(--transition);
   }
-  /* The tour points at the focus button (js/ui/tour-steps.js): shown then too. */
-  #goals-list .task-item:is(:hover, :focus-within) .task-row-tools,
-  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; pointer-events: auto; }
+  #goals-list .task-item:is(:hover, :focus-within) .task-row-tools { opacity: 1; pointer-events: auto; }
   #goals-list .task-row-tools > * { height: 22px; min-width: 22px; padding-block: 0; }
   #goals-list .task-item:focus-within .in-row-menu { opacity: 1; }
 }
@@ -4702,30 +4701,32 @@ html.booting #main-content { transition: none !important; }
    FOCUS BUTTON — on task rows
    ============================================================ */
 
+/* Always there; filled on the first task only (js/ui/tasks.js). */
 .task-focus-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(var(--primary-rgb), 0.2);
-  background: rgba(var(--primary-rgb), 0.06);
+  border: none;
+  background: rgba(var(--primary-rgb), 0.07);
   color: var(--primary);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--transition), background var(--transition), transform var(--transition);
   flex-shrink: 0;
+  transition: background var(--transition), color var(--transition);
 }
-
-.task-item:hover .task-focus-btn {
-  opacity: 1;
-}
-
-.task-focus-btn:hover {
-  background: rgba(var(--primary-rgb), 0.14);
-  border-color: var(--primary);
-  transform: scale(1.1);
+.task-focus-btn:hover { background: rgba(var(--primary-rgb), 0.18); }
+.task-focus-btn .icon { margin-left: 1px; } /* a triangle looks left of its middle */
+.task-focus-btn--first { background: var(--action); color: var(--on-color); }
+.task-focus-btn--first:hover { background: var(--primary); }
+.task-focus-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A finger's room around both, without growing the row. */
+@media (hover: none) {
+  .goal-hours-pill { position: relative; }
+  :is(.task-focus-btn, .goal-hours-pill)::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; min-width: 40px; transform: translateY(-50%); }
 }
 
 /* ============================================================
@@ -5110,6 +5111,7 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* Entry screen */
+.focus-entry-task { font-size: var(--fs-body); font-weight: 600; color: rgba(var(--on-night-rgb), 0.7); overflow-wrap: anywhere; }
 .focus-entry-label {
   font-size: 1.4rem;
   font-weight: 700;
@@ -8865,6 +8867,8 @@ html.no-spell-glow .spell-glow { display: none; }
   background: var(--primary-light);
   color: var(--primary);
 }
+.add-sheet-item--focus { grid-column: 1 / -1; }
+.add-sheet-item--focus .add-sheet-icon { background: var(--action); color: var(--on-color); }
 .add-sheet-item--done .add-sheet-icon { background: var(--accent-light); color: var(--accent); }
 .add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); color: var(--danger); }
 .add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); color: var(--tile-blue-ink); }

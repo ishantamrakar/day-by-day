@@ -64,7 +64,7 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   // Open means at rest: the window grows as it opens, and a spot on the strip
   // measured during that is somewhere else a moment later.
   const open = async (p) => {
-    await p.evaluate(() => document.querySelector('#goals-list .task-focus-btn').click());
+    await p.evaluate(() => document.querySelector('#goals-list .goal-hours-pill').click());
     await settled(p);
   };
   const words = (p) => p.evaluate(() => document.querySelector('.day-strip-words').textContent.replace(/\s/g, ' '));
@@ -156,6 +156,18 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   await open(page);
   check('a reload keeps the hours, and the strip shows every time placed', [await hours(), (await pickTime(page, 10), await page.locator('.day-strip-busy').count())], [2.42, 4]);
   await page.click('.focus-modal-close');
+
+  // Two ways into a session: the row's play button, and this window's Start focus.
+  const asks = () => page.locator('.focus-skip-btn:text-is("Skip intention")').waitFor().then(() => page.locator('.focus-modal').count());
+  await page.click('#goals-list .task-focus-btn');
+  check('play goes straight to the session\'s first question, no window between', await asks(), 0);
+  await page.click('.focus-fullscreen-close');
+  await page.waitForSelector('.focus-fullscreen-overlay', { state: 'detached' });
+  await open(page);
+  await page.click('.add-time-focus');
+  check('Start focus in the window does too, and the window is gone', await asks(), 0);
+  await page.click('.focus-fullscreen-close');
+  await page.waitForSelector('.focus-fullscreen-overlay', { state: 'detached' });
 
   // The day turned over behind an open window: nothing lands on yesterday's task.
   await open(page);

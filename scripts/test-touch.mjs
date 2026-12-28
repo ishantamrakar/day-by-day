@@ -108,11 +108,12 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.waitForFunction(() => !document.documentElement.classList.contains('booting') && performance.now() > 1500);
   check('reloading never shows the drawer, not for a frame', await p.evaluate(() => window.__drawerSeen.length), 0);
 
-  check('touch: ⋯ shown, hover buttons hidden', await p.evaluate(() => ({
+  check('touch: ⋯ and play shown, hover buttons hidden', await p.evaluate(() => ({
     menu: getComputedStyle(document.querySelector('#goals-list .row-menu-btn')).display !== 'none',
-    focus: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
+    play: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
+    remove: getComputedStyle(document.querySelector('#goals-list .task-delete')).display !== 'none',
     handle: getComputedStyle(document.querySelector('#goals-list .task-drag-handle')).display !== 'none',
-  })), { menu: true, focus: false, handle: false });
+  })), { menu: true, play: true, remove: false, handle: false });
 
   check('nothing runs off the side of the screen', await p.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -365,8 +366,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
-  await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /start focus/i.test(x.textContent))?.click());
+  await menu(p, goalRow('Report'), 'Start focus');
   await p.waitForSelector('.focus-skip-btn:text-is("Skip intention")');
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
   check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
@@ -417,8 +417,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // Fake timers from here, to skip the idle minute. Installed before the
   // session starts, so its idle interval and Date.now() are both faked.
   await p.clock.install({ time: noonToday() });
-  await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /start focus/i.test(x.textContent))?.click());
+  await menu(p, goalRow('Report'), 'Start focus');
   await p.clock.runFor(700);
   await p.fill('.focus-intention-input', 'Draft the intro');
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /next|continue/i.test(x.textContent))?.click());

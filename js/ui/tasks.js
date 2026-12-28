@@ -18,7 +18,7 @@ import { makeHoursButton, openAddTime } from './add-time.js';
 import { makeEditable, updateSliderFill } from './editable.js';
 import { goalToBacklogItem } from '../core/backlog.js';
 import { isDragging } from './drag.js';
-import { makeRowMenuButton } from './row-menu.js';
+import { makeRowMenuButton, openActionSheet } from './row-menu.js';
 import { moveOne } from '../core/order.js';
 import { icon } from './icons.js';
 import { syncFold } from './card-fold.js';
@@ -92,6 +92,13 @@ export function openAddDistractionModal(name = '') {
   });
 }
 
+// The + sheet's Start focus: which task, unless there's only one.
+export function chooseFocus() {
+  const active = ctx.getActiveGoals();
+  if (active.length === 1) ctx.startFocus(active[0]);
+  else if (active.length) openActionSheet('Focus on', active.map(goal => ({ label: goal.name, onSelect: () => ctx.startFocus(goal) })));
+}
+
 export function renderGoals() {
   const goalsListEl = ctx.goalsListEl;
   goalsListEl.innerHTML = '';
@@ -119,10 +126,6 @@ function createGoalElement(goal, index, displayNumber) {
   dragHandle.innerHTML = icon('dots-six-vertical-bold', 14);
   dragHandle.title = 'Drag to reorder';
 
-  const number = document.createElement('span');
-  number.className = 'task-number';
-  number.textContent = displayNumber;
-
   const name = document.createElement('span');
   name.className = 'task-name';
   name.textContent = goal.name;
@@ -135,11 +138,17 @@ function createGoalElement(goal, index, displayNumber) {
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => { ctx.permanentlyDeleteGoal(index); });
 
+  // Focus, where the row's number was: always there, never behind a hover or a menu, and straight into a
+  // session (maintainer, 2026-12-27: nobody found it). Strongest on the first
+  // task, so the card has one clear way to begin and stays quiet. In front, not
+  // at the end: there it took the name's room. The order says which is first.
   const focusBtn = document.createElement('button');
-  focusBtn.className = 'task-focus-btn in-row-menu';
-  focusBtn.title = 'Focus on this task';
-  focusBtn.innerHTML = icon('radio-button', 13);
-  focusBtn.addEventListener('click', e => { e.stopPropagation(); openAddTime('task', goal); });
+  focusBtn.type = 'button';
+  focusBtn.className = 'task-focus-btn' + (displayNumber === 1 ? ' task-focus-btn--first' : '');
+  focusBtn.title = 'Start focus';
+  focusBtn.setAttribute('aria-label', `Start focus on ${goal.name}`);
+  focusBtn.innerHTML = icon('play-fill', 12);
+  focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.startFocus(ctx.state.goals[index]); });
 
   const trailing = [];
   if (goal.prevHours > 0) {
@@ -176,9 +185,8 @@ function createGoalElement(goal, index, displayNumber) {
     const pos = ctx.getActiveGoals().indexOf(ctx.state.goals[index]);
     const count = ctx.getActiveGoals().length;
     return [
-      // Named for both jobs (2026-12): the window it opens is where time is
-      // logged too, which "Focus" alone hid.
-      { label: 'Focus / Add time', onSelect: () => openAddTime('task', goal) },
+      { label: 'Start focus', onSelect: () => ctx.startFocus(ctx.state.goals[index]) },
+      { label: 'Add time', onSelect: () => openAddTime('task', goal) },
       { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
       { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= count - 1 },
       { label: 'Move to backlog', onSelect: demote },
@@ -191,10 +199,10 @@ function createGoalElement(goal, index, displayNumber) {
   // Top 5 task); elsewhere the wrapper is display: contents.
   const tools = document.createElement('span');
   tools.className = 'task-row-tools';
-  tools.append(demoteBtn, focusBtn, deleteBtn);
+  tools.append(demoteBtn, deleteBtn);
   trailing.push(tools);
   trailing.push(menuBtn);
-  topRow.append(dragHandle, number, name, ...trailing);
+  topRow.append(dragHandle, focusBtn, name, ...trailing);
 
   const logRow = document.createElement('div');
   logRow.className = 'task-logging-row';

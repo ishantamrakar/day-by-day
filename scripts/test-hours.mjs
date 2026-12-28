@@ -15,7 +15,7 @@ const openWindow = async (page, name) => {
   await page.evaluate((n) => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes(n));
-    (row.querySelector('.btn-focus') || row.querySelector('[class*="focus"]')).click();
+    row.querySelector('.goal-hours-pill').click();
   }, name);
 };
 

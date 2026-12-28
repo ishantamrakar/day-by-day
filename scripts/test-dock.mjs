@@ -110,9 +110,9 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     await page.click(`.add-sheet-item[data-add="${choice}"]`);
   };
   await page.click('.sidebar-rail .dock-add-btn');
-  check('+ opens the sheet with six choices', await page.evaluate(() =>
+  check('+ opens the sheet with Start focus, then six things to add', await page.evaluate(() =>
     [...document.querySelectorAll('.add-sheet-item')].map((b) => b.dataset.add)),
-  ['task', 'done', 'distraction', 'backlog', 'win', 'lesson']);
+  ['focus', 'task', 'done', 'distraction', 'backlog', 'win', 'lesson']);
   check('…beside the rail, level with the +', await page.evaluate(() => {
     const s = document.querySelector('.add-sheet').getBoundingClientRect();
     const b = document.querySelector('.sidebar-rail .dock-add-btn').getBoundingClientRect();
@@ -291,6 +291,38 @@ await runSuite('Dock: views, the + sheet, Enter asks for the area', 8327, async 
     await p.tap('#dock-bar .dock-bar-add');
     await p.waitForSelector('.add-sheet');
   }
+  // Start focus: nothing to focus on, then the only task, then a choice.
+  const focusTile = p.locator('.add-sheet-item[data-add="focus"]');
+  const setGoals = async (names) => {
+    await p.evaluate((ns) => { const a = window.DayByDayApp; a.getState().goals.splice(0, 9, ...ns.map((name) => ({ name, hours: 0, progress: 0, category: 'general' }))); }, names);
+    await p.tap('.add-sheet-collapse');
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.waitForSelector('.add-sheet');
+  };
+  const entry = '.focus-skip-btn:text-is("Skip intention")';
+  const leave = async () => {
+    await p.tap('.focus-fullscreen-close');
+    await p.waitForSelector('.focus-fullscreen-overlay', { state: 'detached' });
+    await p.tap('#dock-bar .dock-bar-add');
+    await p.waitForSelector('.add-sheet');
+  };
+  await setGoals([]);
+  check('Start focus waits for a task', [await focusTile.isDisabled(), await focusTile.locator('.add-sheet-hint').textContent()], [true, 'Add a task to Top 5 first']);
+  await setGoals(['Only one']);
+  await focusTile.tap();
+  await p.waitForSelector(entry);
+  check('…with one, it starts that one', await p.locator('.row-menu-sheet').count(), 0);
+  await leave();
+  await setGoals(['First', 'Second']);
+  await focusTile.evaluate((b) => b.click());
+  await p.waitForSelector('.row-menu-sheet');
+  check('…with more, it asks which, without the keyboard', [await p.locator('.row-menu-action').allTextContents(), await p.evaluate(() => document.activeElement.tagName)], [['First', 'Second'], 'BUTTON']);
+  await p.tap('.row-menu-action:text-is("Second")');
+  await p.waitForSelector(entry);
+  check('…and starts it', await p.evaluate(() => document.querySelector('.focus-fullscreen-overlay').textContent.includes('Second')), true);
+  await leave();
+  await setGoals([]);
+
   // Top 5 full (2026-12-15): Task says the task goes to the backlog, so the
   // backlog is the card brought into view, not Top 5, where it never shows.
   await p.tap('.add-sheet-collapse');

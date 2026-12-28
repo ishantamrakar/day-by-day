@@ -198,7 +198,7 @@ maintainer, not a new raw size.
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
 
 **Phones are dense, desktop is spacious** (2026-12-08). On a computer (≥801px) a Top 5 task is **one line**: name, hours,
-slider, %, life area; the drag handle in the row's left padding, the hover buttons floating on the gap above the row
+slider, %, life area; the play button in front, the drag handle in the row's left padding, the hover buttons floating on the gap above the row
 (`.task-row-tools`, a solid pill) so they take no room. On ≤800px: cards are padded 22px (top, for the floating chip)
 × 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
 then hours chip + slider + % + life area on **one** line. There is no "Progress" word (the slider has an
@@ -341,7 +341,7 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
 - **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
   the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
 - **The dock:** Today `sun-bold`, History `calendar-blank-bold`, Garden `flower-lotus-bold`, + `plus-bold`, Areas `plant-bold`, Settings
-  `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
+  `gear-six-bold`. **The + sheet:** Start focus `play-fill`, Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
   the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
   it replaced: `--danger`), plus `chart-bar` for

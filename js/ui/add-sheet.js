@@ -27,7 +27,7 @@ const ctx = new Proxy({}, { get: (_, k) => _ctx[k] });
 // ctx: {
 //   openAddGoal(), openLogDone(), openAddDistraction(), openAddBacklog(),
 //   addWin(text), addLesson(text),
-//   isTop5Full(), isAvoidFull(),
+//   isTop5Full(), isAvoidFull(), startFocus(), hasTasks(),
 //   currentView(), showView(view),
 // }
 export function configure(c) {
@@ -42,6 +42,15 @@ export function configure(c) {
 // wear that card's tint (style.css § DOCK). Hints stay one short line: two
 // columns leave little room.
 const ITEMS = [
+  {
+    // Not an adding, but this is where a phone's thumb goes to begin something
+    // (maintainer, 2026-12-27). Its own row, first.
+    id: 'focus', label: 'Start focus', icon: 'play-fill', card: '#goals-section',
+    hint: () => (ctx.hasTasks() ? 'On one of your Top 5, starting now' : 'Add a task to Top 5 first'),
+    noField: true, // nothing to type next: no keyboard
+    disabled: () => !ctx.hasTasks(),
+    run: () => ctx.startFocus(),
+  },
   {
     // A full Top 5 sends the task to the backlog, so that's the card to show
     // (it scrolled to Top 5 until 2026-12-15, where the task never appeared).
@@ -138,7 +147,7 @@ export function openAddSheet(anchor) {
     b.addEventListener('click', () => {
       // The chosen flow takes focus; don't pull it back to the +.
       restoreFocus = false;
-      primeKeyboard();
+      if (!item.noField) primeKeyboard();
       close();
       // After the modal observer in app.js has seen the sheet go and let the
       // page scroll again (its callback is a microtask queued by the

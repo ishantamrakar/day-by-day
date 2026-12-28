@@ -18,7 +18,7 @@
   - **Progressive cards** (`js/ui/card-fold.js`): 5 to Avoid, Journal, Backlog and This week (a week with no hours or tasks done) fold to one slim row while empty: the card's icon, its title, a + (This week: a caret). The row is a `<button>` inside an `<h2>` (`.card-slim` in index.html), `aria-expanded="false"`. Each card's renderer reports whether it's empty (`syncFold(id, empty)`), so every path that fills or empties a card folds it. Clicking the row on a computer opens the card and focuses its add row (This week focuses "See the week"); on a phone (no add rows) it opens the + sheet's matching choice (`runChoice` in `js/ui/add-sheet.js`: Distraction, Win, Backlog), and the card opens once the item lands; This week just expands. A card opened by hand stays open until reload. Top 5, Done today and Progress never fold. Folded cards drag like any other (their handle sits left of the +).
   - **"+ Lesson"**: an empty Lessons block is a quiet "+ Lesson" button in the open Journal (computers only; phones use the + sheet), which opens the block at its field.
   - **Phones**: an empty Top 5 shows "Tap + to add what matters today" (`#goals-empty-hint`, toggled by `renderGoals`).
-  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, focus, delete) float on the gap above the row on hover or focus, clear of both rows' controls whatever the names' length (2026-12-25), and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
+  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, delete) float on the gap above the row on hover or focus, clear of both rows' controls whatever the names' length (2026-12-25), and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
 - **Undo** — Cmd/Ctrl+Z for goals, distractions, journal (wins/lessons and focus sessions), backlog, quick wins, and **demoting a goal** to the backlog (button or drag): the goal returns to its old Top 5 position and the backlog copy is removed. Skipped if that copy is gone or Top 5 is full
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
@@ -43,6 +43,10 @@
 - **Sidebar** — fixed left rail (52px) + expandable panel (320px, total width 372px); category cards with hours bar, task counts, inline edit
 - **Today's focus editor** — pencil button on the sidebar's "Today's focus" section header (header always renders; with no focus set, every area follows it and the pencil is the way in) opens a picker (`openEditFocusModal`, same chips + up-to-3 rule as the day-transition modal). Covers a skipped day-start modal or a mid-day change of plan; saving updates `state.focusCategoryIds`, the backlog card filter, sidebar focus split, and blob colors. Zero selected = no filter
 - **Day Transition Modal** — shown on new day: yesterday summary, category insights, focus area picker (max 3), repeatable task checklist
+- **Start focus** (maintainer, 2026-12-27: nobody found it) — a play button in front of every Top 5 task, where its number
+  was; filled on the first, faint on the rest. Always visible, on phones too, and straight into the session's first
+  question. Also in the + sheet, the ⋯ menu and the Add time window ("Doing it now?"). In front rather than at the end,
+  where it took the name's room. In a narrow column a row's controls drop to a second line.
 - **Add time** (2026-12-26; the window: `js/ui/add-time.js`, the picker: `js/ui/time-picker.js`) — the one way time is
   entered by hand (maintainer). It replaced typed boxes on rows, a ring and an hours field. Tapping the hours on a Top 5
   task, a 5 to Avoid item or anything in Done today opens it; "Log completed task" has the same picker in its own window.
@@ -270,7 +274,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   Settings' place (2026-12-25), and on phones Settings is the gear at the top of the Areas drawer. The top of the
   page is the garden's (below). The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
-- **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
+- **The + sheet** (`js/ui/add-sheet.js`): one button. **Start focus** first (2026-12-27: starts your only task, or asks which), then six things to add: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
   (`openAddGoalModal` / `openAddDistractionModal` in `js/ui/tasks.js`, `openAddToBacklogModal`), Log completed task
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's
@@ -299,7 +303,7 @@ A visitor with **no Day by Day data at all** (`isFirstRun` in `js/core/onboardin
 - **The steps** (`js/ui/tour-steps.js`):
   1. **Start the day**, at the day modal's Start my day ("Each morning starts here, with a few life areas to focus on. Tap Start."). Moves on when the modal closes.
   2. **Your Top 5**: the + ("Five things at most: what matters today. Tap + to add one."; the card's own + on desktop, the dock's on a phone, then "Tap Task." in its sheet), then in the task window the name field ("Name one thing that matters today.") and, once named and the keyboard is down, the life areas down to Add Task as one area ("Pick its life area, then add it."). Not the whole window: on a phone the card then covered Add Task. Cancelling goes back to the +; Enter in the name field adds the task. Adding fills Top 5 with examples up to full (`exampleGoals(…, MAX_GOALS)`; yesterday's leftovers count), the two with logged time first.
-  3. **Log your time** ("Time is what grows your life areas. Tap ⋯ on a task." on a phone, then "Tap Focus / Add time."; on desktop the row's round button). In the window: the chips ("Tap 15m, for time you've spent."), then, once there's time to add, the Add button ("Now add it to the task."). Focus Mode, between them, is never in the tap hole. Moves on once time is logged.
+  3. **Log your time** ("Time is what grows your life areas. Tap the hours on a task."). In the window: the chips ("Tap 15m, for time you've spent."), then, once there's time to add, the Add button ("Now add it to the task."). Focus Mode, between them, is never in the tap hole. Moves on once time is logged.
   4. **Your life areas**: on a phone, the dock's Areas ("Tap Areas, or swipe right, to open them.", no Next yet; the swipe works through the blockers on this step only, and no swipe can close the drawer during the tour); then the first focus card ("Time you give an area grows its plants in your garden.") with Next. The desktop sidebar is already open, so it starts at the card. If the drawer closes (a rotation), the highlight goes back to Areas. Two example tasks bring 30m/15m of logged time so today's bars have something in them.
 - **Ending:** skipping at any point, or finishing (`showFinish`: "That's the day", "Your real day starts empty. Replay this tour any time from Settings.", **"Start my first real day"**), writes `daybyday_onboarded` to real storage and reloads into an empty app. The tour never returns.
 - **Replay** (Settings → General → **The tour → Replay**): reloads with `?tour` in the address. That page boots on the sandbox exactly like a new visitor's (`isReplay` in `js/core/onboarding.js`), so the user's real data is never read or written during it; finishing or skipping returns to the plain address (`location.replace`), back to their own day.
@@ -453,7 +457,7 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 
 **The drawer stays open while scrolling** (fixed 2026-12-07): it used to close on every window `resize`, meant for crossing the phone/desktop breakpoint, but scrolling on an iPhone shows and hides Safari's toolbar, which fires `resize` too. It now closes only on an actual breakpoint crossing.
 
-The ⋯ menu's first entry is **Focus / Add time** (renamed 2026-12-07): the window it opens is where time is logged too, which "Focus" alone hid.
+Focus and Add time are two entries in the ⋯ menu since 2026-12-27 (one, "Focus / Add time", before): doing it now and having done it are different things.
 
 **No zoom on phones** (2026-12-07): the page fits the screen and only scrolls. Pinch and double-tap zoom are off via the viewport meta, `touch-action: pan-x pan-y` on `<html>` under `(hover: none)`, and an iOS `gesturestart` guard (`js/ui/no-zoom.js`).
 
@@ -464,7 +468,7 @@ Two different questions, answered by two kinds of CSS query (style.css § PHONE 
 - **Interaction follows the input** (`hover: none`), not the device: a phone can't hover, so the hover-revealed row buttons were invisible there. A touchscreen laptop used with a trackpad keeps the hover UI; an iPad switches live when a trackpad connects.
 
 On touch screens:
-- **Top 5 and Backlog rows show one ⋯ button** that opens a bottom sheet (`js/ui/row-menu.js`): *Focus · Move up · Move down · Move to backlog · Delete* for goals; *Move to Top 5 · Move up · Move down · Delete* for the backlog. The hover buttons (`.in-row-menu`) and drag handles are hidden; **Move up/down replaces dragging**. Moves step over rows not shown there, completed goals and backlog items hidden by today's focus areas (`neighbourIndex`/`moveOne` in `js/core/order.js`).
+- **Top 5 and Backlog rows show one ⋯ button** that opens a bottom sheet (`js/ui/row-menu.js`): *Start focus · Add time · Move up · Move down · Move to backlog · Delete* for goals; *Move to Top 5 · Move up · Move down · Delete* for the backlog. The hover buttons (`.in-row-menu`) and drag handles are hidden; **Move up/down replaces dragging**. Moves step over rows not shown there, completed goals and backlog items hidden by today's focus areas (`neighbourIndex`/`moveOne` in `js/core/order.js`).
 - **Rows whose only action is delete** (Avoid, Done Today, Journal) keep a visible, quiet (60%) delete button instead of a menu.
 - Tap targets are at least 36–40px; the progress slider's touch area is 28px tall while its drawn track stays 6px (`background-clip`, which is why `updateSliderFill` sets `backgroundImage`, never the `background` shorthand).
 

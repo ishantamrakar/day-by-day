@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-26*
+*Last updated: 2026-12-27*
 
 ## Where things stand
 
@@ -117,8 +117,8 @@
      **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
      **Then `feature/drag-time`** (on top of the garden; merge after the garden and after 2027-01-01, as it adds optional
      fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then
-     the day strip). 2, next: Focus you can see: an always-visible play button on Top 5 rows straight into a session
-     (strongest on the first), "Start focus" in the phone's + sheet and ⋯, the tour's step pointed at the hours. 3: blocks
+     the day strip). 2: focus you can see, built 2026-12-27
+     (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3, next: blocks
      on History → Day (faint for "about"), today only: drag an empty stretch to add, drag an "about" block to correct it (a
      0h `placed` entry); exact blocks count in the garden's kinds, never in focus %, good spells, best hours.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:

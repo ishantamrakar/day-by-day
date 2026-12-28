@@ -131,7 +131,7 @@ async function logHours(page, goalName, mins) {
   await page.evaluate((n) => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes(n));
-    row.querySelector('.task-focus-btn').click();
+    row.querySelector('.goal-hours-pill').click();
   }, goalName);
   await pickTime(page, mins);
   await page.click('.focus-add-time-btn');

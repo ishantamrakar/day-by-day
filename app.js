@@ -959,7 +959,7 @@ if (tab.active) (function () {
     goalInputEl, addGoalBtn, distractionInputEl, addDistractionBtn,
     goalsListEl, distractionsListEl, undoStack,
     saveState, saveBacklog, render, renderSidebar, renderSummary,
-    getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal,
+    getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal, startFocus,
     logHours, moveHours, createCategoryPill,
     MAX_GOALS, MAX_DISTRACTIONS,
     // Getter: destructured from js/ui/drag.js further down (TDZ).
@@ -982,6 +982,8 @@ if (tab.active) (function () {
   // (js/ui/history/), and the + sheet (js/ui/add-sheet.js), whose choices
   // open each card's own add flow. The rail and bottom bar are index.html.
   AddSheet.configure({
+    startFocus: () => Tasks.chooseFocus(),
+    hasTasks: () => getActiveGoals().length > 0,
     openAddGoal: () => Tasks.openAddGoalModal(),
     openAddDistraction: () => Tasks.openAddDistractionModal(),
     openLogDone: () => openLogDoneModal(),

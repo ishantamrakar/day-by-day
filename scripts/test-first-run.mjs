@@ -141,7 +141,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   await at('adding it moves on, to logging time', 'Log your time');
   const goals = await p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name));
   check('Top 5 gets examples, the user\'s own first, up to full', [goals[0], goals.length], ['Typed in the tour', 5]);
-  check('…pointing at a task\'s ⋯', await targetIs('#goals-section .row-menu-btn'), true);
+  check('…pointing at the hours on a task', await targetIs('#goals-section .goal-hours-pill'), true);
   check('the highlight is rigid: scrolling moves it with its target, in the same frame', await p.evaluate(() => {
     const gap = () => {
       const t = document.querySelector('.tour-target').getBoundingClientRect();
@@ -153,21 +153,14 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     window.scrollBy(0, 120); // no await: nothing in the tour can run in between
     return [before, gap(), window.scrollY !== y];
   }), [6, 6, true]);
-  const action = (label) => `.row-menu-sheet .row-menu-action:text-is("${label}")`;
-  await tap('#goals-section .row-menu-btn');
-  await says('opening ⋯ points at Focus / Add time', 'Tap Focus / Add time.');
-  // A raw finger at the centre of Move down, which the tour covers: what's
-  // under test is that the tap lands on a blocker and does nothing
-  // (locator.tap() would wait for Move down to be hittable).
-  const order = () => p.evaluate(() => window.DayByDayApp.getGoals().map((g) => g.name).join());
-  const orderBefore = await order();
-  const downBox = await p.locator(action('Move down')).boundingBox();
-  await p.touchscreen.tap(downBox.x + downBox.width / 2, downBox.y + downBox.height / 2);
+  // A raw finger on the row's play button, beside what's lit: it must land on a
+  // blocker and do nothing (locator.tap() would wait for it to be hittable).
+  const play = await p.locator('#goals-section .task-focus-btn').first().boundingBox();
+  await p.touchscreen.tap(play.x + play.width / 2, play.y + play.height / 2);
   await tour.judged();
-  check('only the highlighted action takes a tap (Move down does nothing)', {
-    moved: (await order()) !== orderBefore, menuOpen: !!(await p.$('.row-menu-sheet')), text: await cardText(),
-  }, { moved: false, menuOpen: true, text: 'Tap Focus / Add time.' });
-  await tap(action('Focus / Add time'));
+  check('only what is highlighted takes a tap (play does nothing)', [await p.locator('.focus-fullscreen-overlay').count(), await cardText()],
+    [0, 'Time is what grows your life areas. Tap the hours on a task.']);
+  await tap('#goals-section .goal-hours-pill');
   await says('the time window opens: pick some time', 'Tap 15m, for time you\'ve spent.');
   // The window slides in: measure once it has, and the tour has caught up
   // (measured too early on a busy machine, this failed now and then).
@@ -304,12 +297,12 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     await d.fill('.quick-add-input', 'Desk task');
     await d.click('.task-modal-cat-chip >> nth=1');
     await d.click('.quick-add-modal .cat-modal-actions .btn-primary');
-    check('desktop: then Log your time, at the row\'s round button',
-      [await dtour.reach('Log your time'), await targetIs('.task-focus-btn')], ['Log your time', true]);
+    check('desktop: then Log your time, at the hours on a task',
+      [await dtour.reach('Log your time'), await targetIs('.goal-hours-pill')], ['Log your time', true]);
     // Hovering a highlighted row button used to jitter: the row's 1px hover
     // lift put the pointer on a blocker. Sample what's under a resting
     // pointer, over six engine ticks (the jitter was a loop, tick by tick).
-    const fb = await d.locator('#goals-section .task-focus-btn').first().boundingBox();
+    const fb = await d.locator('#goals-section .goal-hours-pill').first().boundingBox();
     // At its very edge, where a hole without the highlight's margin ended.
     const px = [fb.x + 1, fb.y + fb.height / 2];
     await d.mouse.move(...px);
@@ -320,7 +313,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
     }
     check('desktop: hovering the highlighted button is steady (no jitter)',
       under.every((c) => c === under[0]) && !/tour-blocker/.test(under[0]), true);
-    await d.click('#goals-section .task-focus-btn');
+    await d.click('#goals-section .goal-hours-pill');
     await dtour.say('Click 15m, for time you\'ve spent.');
     check('desktop: the card stays clear of the time window', await d.evaluate(() => {
       const a = document.querySelector('.tour-card').getBoundingClientRect();

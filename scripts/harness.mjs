@@ -280,7 +280,7 @@ export async function pickTime(page, mins) {
   }, mins);
 }
 
-// From the Add time window (a task's Focus button, already clicked) into a
+// From a task's play button (already clicked) into a
 // running session, skipping the intention and the check-in. Each screen
 // stays clickable while the next one builds (transition() in
 // js/ui/focus-mode.js), and both have a .focus-skip-btn, so each is clicked by its
@@ -289,7 +289,7 @@ export async function startFocusSession(page) {
   // Each screen slides in: clicked on the way, a press and its release can land
   // either side of the button's edge, and nothing happens (seen once in a full
   // run, 2026-12-26). So wait for it to be there and at rest.
-  for (const button of ['.add-time-focus', '.focus-skip-btn:text-is("Skip intention")', '.focus-skip-btn:text-is("Skip")']) {
+  for (const button of ['.focus-skip-btn:text-is("Skip intention")', '.focus-skip-btn:text-is("Skip")']) {
     await page.waitForSelector(button);
     await settled(page);
     await page.click(button);

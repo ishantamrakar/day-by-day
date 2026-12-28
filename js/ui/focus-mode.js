@@ -309,7 +309,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     skipBtn.textContent = 'Skip intention';
     skipBtn.addEventListener('click', () => transition(screen, buildEntryScreen));
 
-    screen.append(makeCloseBtn(), label, sub, intentionInput, nextBtn, skipBtn);
+    // Play goes straight here from the row, so this says which task it is.
+    screen.append(makeCloseBtn(), makeLabel(goal.name, 'focus-entry-task'), label, sub, intentionInput, nextBtn, skipBtn);
     return screen;
   }
 

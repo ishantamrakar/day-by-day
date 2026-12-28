@@ -8,6 +8,7 @@ import { NEAREST, brook, noise, share } from './land.js';
 
 const TAU = Math.PI * 2, WHITE = [255, 255, 255];
 const clamp = v => Math.min(255, Math.max(0, v));
+const SOD = 2, ROWS = 2;                       // the grass one sods.js picture holds: trees across, rows
 export const TUFT = { w: 60, h: 48, foot: 47 }; // a picture, in its own px
 const SHARP = [2, .75]; // near ones, and far ones, which are most of them
 
@@ -56,7 +57,7 @@ function drawTuft(flower, col, seed, sharp) {
 }
 const tuft = (flower, col, seed) => SHARP.map(s => drawTuft(flower, col, seed, s));
 
-// → [{ x, z, h, pics: [near, far], a }] and stones, furthest first.
+// → [{ x, z, h, pics: [near, far], a, row, cell }] and stones, furthest first.
 export function scatter({ view, spots, areas, tones, half }) {
   const { near, far, dim } = tones;
   const greens = [near, mix(near, WHITE, dim ? .06 : .16), mix(near, far, .5)].map(c => mix(c, dim ? [120, 190, 170] : [70, 140, 96], dim ? .16 : .22));
@@ -81,7 +82,7 @@ export function scatter({ view, spots, areas, tones, half }) {
       if (area && area.empty && luck > .1) continue;
       const bloom = pick < (area ? (area.poorly ? 0 : .1) : clump > .58 ? .24 : .02), n = Math.floor(which * 97);
       out.push({
-        x: X, z: Z, h: (.05 + .1 * tall * tall + (wet < .3 ? .03 : 0) + (Z < -1 ? .03 : 0)) * (bloom ? 1.15 : 1), a: area && area.poorly ? .5 : 1,
+        row: Math.floor(Math.round(z / deep) / ROWS), cell: Math.floor(X / SOD), x: X, z: Z, h: (.05 + .1 * tall * tall + (wet < .3 ? .03 : 0) + (Z < -1 ? .03 : 0)) * (bloom ? 1.15 : 1), a: area && area.poorly ? .5 : 1,
         pics: bloom ? (area ? own[at].blooms[n % 2] : flowers[Math.floor(clump * 60) % 6]) : area ? own[at].grass[n % 3] : plain[n % 9],
       });
     }

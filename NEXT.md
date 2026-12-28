@@ -130,8 +130,11 @@
      9: a three-line task can be dragged to the top of Top 5 (slots come from each row's own place), fixed 2026-12-28.
      Full test runs need the Mac's lid open: asleep, suites fail at random with 30 s timeouts. Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
      **The Garden page as one meadow: mock-ups approved 2026-12-28 (`.claude/worktrees/garden6/`).** Conditions: a small about a
-     fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. Drawing speed is the first
-     thing to solve: a still takes ~300 ms on a computer.
+     fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. The painter is
+     built (`js/ui/garden/meadow/`), not yet the page: `garden-page.js` still shows the old plots. The maintainer's iPhone
+     moved it at 36 frames a second, then 48; it was the number of tufts drawn, so they're now joined (`sods.js`). Next:
+     their iPhone's answer (hoping for 55 or more), then the page itself,
+     with a browser test that the picture while dragging has the same colours as when it settles (they differed, 2026-12-28).
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

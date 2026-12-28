@@ -7,7 +7,7 @@
 // painted once too, in strips. So a frame at rest draws a few dozen pictures
 // however many plants there are, and nothing at all when nobody looks (the
 // page stops asking for frames). Only moving the view paints it all again,
-// with the plants upright. Keep it that way: it's what keeps the page light on
+// with the plants upright and the grass in sods (sods.js). Keep it that way: it's what keeps the page light on
 // a battery (maintainer, 2026-12-28).
 //
 // Colours are worked out from the areas' own and the light, so they aren't
@@ -19,9 +19,10 @@ import { harmonise, shadowFall } from '../scene.js';
 import { smooth } from '../clearing.js';
 import { stream, between } from '../rng.js';
 import { drawBent } from '../bend.js';
-import { PATCH, FLAT, areaSpots, brook, makeView, noise, rowEnd } from './land.js';
+import { PATCH, FLAT, areaSpots, brook, makeView, noise } from './land.js';
 import { makeGround, brookHalf } from './ground.js';
 import { scatter, TUFT } from './small.js';
+import { makeSods } from './sods.js';
 
 const WHITE = [255, 255, 255], TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -100,13 +101,24 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     };
   })();
 
+  // One colour fading outward, and a flat oval: drawn once, then stretched.
+  const pools = areas.map(a => {
+    const c = canvasOf(64, 64), g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    f.addColorStop(0, css(a.shade, dim ? .34 : .3));
+    f.addColorStop(1, css(a.shade, 0));
+    g.fillStyle = f;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  });
+  const oval = color => { const c = canvasOf(96, 12), g = c.getContext('2d'); g.fillStyle = css(color); g.beginPath(); g.ellipse(48, 6, 47, 5.4, 0, 0, TAU); g.fill(); return c; };
+
   // How far the land must reach: whatever the furthest look sees at the crest.
   const all = view.fit(), across = c => W / 2 / c.s(crest);
   const half = Math.max(across(all), view.reach + across(view.camera(0, Math.min(all.dist, 8)))) + .6;
   const land = await makeGround({ view, spots, areas, tones, half, sunSide: sky.side >= 0 ? .7 : -.7, stop });
   if (!land) return null;
   const small = scatter({ view, spots, areas, tones, half: Math.min(half, view.reach + 7) });
-  const standing = [...plants, ...small.filter(s => s.stone)].sort((a, b) => b.z - a.z), grass = small.filter(s => !s.stone);
+  const standing = [...plants, ...small.filter(s => s.stone)].sort((a, b) => b.z - a.z), tufts = small.filter(s => !s.stone);
   const stars = night ? Array.from({ length: phone ? 60 : 170 }, (_, i) => { const q = stream(i * 13 + 8); return { x: q() * W, y: q() ** 1.3 * (horizon - 30), s: q() }; }) : [];
 
   // ── the sky and the hills ──
@@ -184,33 +196,37 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     return o.sx > -room && o.sx < W + room;
   };
   function ground(g, cam) {
+    // Only the crest is cut to a curve: cutting is slow, and below it there's
+    // nothing to cut (2026-12-28).
+    const level = Math.floor(horizon + 24);
     g.save();
     g.beginPath();
-    g.moveTo(0, H);
+    g.moveTo(0, level);
     for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, horizon - 15 * Math.sin(x / W * 3.1 + 1 + cam.x * .12) - 8 * Math.sin(x / W * 8 + cam.x * .3));
-    g.lineTo(W, H);
+    g.lineTo(W, level);
     g.clip();
-    land.lay(g, cam);
-    // The sun's side of it.
+    land.lay(g, cam, -Infinity, level);
+    sunlit(g, horizon - 30, level);
+    g.restore();
+    land.lay(g, cam, level, H);
+    sunlit(g, level, H);
+    water(g, cam);
+    lieOn(g, cam);
+  }
+  // The sun's side of it.
+  function sunlit(g, y0, y1) {
     const lit = g.createLinearGradient(lamp.x - W * .6, 0, lamp.x + W * .6, 0), strength = (.16 + .24 * gold) * (night ? .5 : 1);
     [[0, 0], [.25, .25], [.5, 1], [.75, .25], [1, 0]].forEach(([at, a]) => lit.addColorStop(at, css(sky.light, a * strength)));
     g.fillStyle = lit;
-    g.fillRect(0, horizon - 30, W, H);
-    water(g, cam);
-    g.restore();
+    g.fillRect(0, y0, W, y1 - y0);
+  }
+  // Each plant's pool of colour and its shadow.
+  function lieOn(g, cam) {
     for (const p of plants) {
       if (!seen(p, cam)) continue;
       const s = cam.s(p.z), y = cam.Y(p.z), w = p.pic.w * p.k * s, h = p.pic.h * p.k * s;
       if (y > H + h) continue;
-      g.save();
-      g.translate(p.sx, y);
-      g.scale(1, .3);
-      const pool = g.createRadialGradient(0, 0, 0, 0, 0, w * .8);
-      pool.addColorStop(0, css(p.rgb, dim ? .34 : .3));
-      pool.addColorStop(1, css(p.rgb, 0));
-      g.fillStyle = pool;
-      g.fillRect(-w, -w, 2 * w, 2 * w);
-      g.restore();
+      g.drawImage(pools[p.area], p.sx - w * .8, y - w * .24, w * 1.6, w * .48);
       if (!lamp.on) continue;
       const { dx, dy } = shadowFall({ x: p.sx - lamp.x, y: (y - horizon) * 1.6, altitude: lamp.alt }), pic = shadeOf(p), u = h / 90;
       g.save();
@@ -221,6 +237,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     }
   }
   // The stream: the sky lying in the grass.
+  let ripples = null;
   function water(g, cam) {
     const left = [], right = [];
     for (let y = horizon - 8; y <= H + 4; y += y < horizon + 80 ? 2 : 4) {
@@ -241,21 +258,19 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     g.lineWidth = 1.2;
     g.strokeStyle = css(mix(near, [20, 60, 50], .4), .3);
     g.stroke();
-    g.save();
-    g.clip();
     // Ripples: short level strokes, lighter towards the sun.
+    ripples ||= [oval(WHITE), oval(mix(deep, [20, 50, 80], .4))];
     for (let i = 0; i < 230; i++) {
       const q = stream(i * 7 + 400), z = -2.4 + q() * (crest + 2), s = cam.s(z), y = cam.Y(z);
       if (z - cam.cz < .6 || y > H + 5) continue;
       const u = q() * 1.5 - .75, x = cam.X(brook(z) - (noise(z * 5, 7) - .5) * .07 + u * brookHalf(z), z);
       if (x < -40 || x > W + 40) continue;
       const bright = q() < .66, toSun = Math.exp(-(((x - lamp.x) / (W * .22)) ** 2));
-      g.fillStyle = bright ? css(WHITE, (.14 + .34 * toSun) * (night ? .6 : 1)) : css(mix(deep, [20, 50, 80], .4), .13);
-      g.beginPath();
-      g.ellipse(x, y, brookHalf(z) * s * between(q, .12, .42) * (1 - Math.abs(u)), Math.max(.4, s * .0045), 0, 0, TAU);
-      g.fill();
+      const rx = brookHalf(z) * s * between(q, .12, .42) * (1 - Math.abs(u)), ry = Math.max(.4, s * .0045);
+      g.globalAlpha = bright ? (.14 + .34 * toSun) * (night ? .6 : 1) : .13;
+      g.drawImage(ripples[bright ? 0 : 1], x - rx, y - ry, rx * 2, ry * 2);
     }
-    g.restore();
+    g.globalAlpha = 1;
   }
 
   // ── one of each thing ──
@@ -263,11 +278,17 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     if (!seen(o, cam, 40)) return;
     const s = cam.s(o.z), h = o.h * s, y = cam.Y(o.z);
     if (h < 3 || y - h > H) return;
-    g.globalAlpha = o.a * (.22 + .72 * smooth(3, 17, h)) * (dim ? .72 : .85);
-    const w = h * TUFT.w / TUFT.h;
-    g.drawImage(o.pics[h * dpr > 40 ? 0 : 1], o.sx - w / 2, y - h * TUFT.foot / TUFT.h, w, h);
+    drawTuft(g, o, { x: o.sx, y, s, shown: s, ratio: dpr });
+  }
+  // s: a tree's height here; shown: on the screen, which is what fades a far one.
+  function drawTuft(g, o, { x, y, s, shown, ratio = 1 }) {
+    if (o.h * shown < 3) return;
+    const h = o.h * s, w = h * TUFT.w / TUFT.h;
+    g.globalAlpha = o.a * (.22 + .72 * smooth(3, 17, o.h * shown)) * (dim ? .72 : .85);
+    g.drawImage(o.pics[h * ratio > 40 ? 0 : 1], x - w / 2, y - h * TUFT.foot / TUFT.h, w, h);
     g.globalAlpha = 1;
   }
+  const turf = makeSods(tufts, { draw: drawTuft });
   function drawStone(g, o, cam) {
     const w = o.w * cam.s(o.z), y = cam.Y(o.z);
     if (w < 1.5 || y > H + 20) return;
@@ -306,26 +327,17 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     g.drawImage(sized(p.light, h * dpr), ...at);
     g.globalAlpha = 1;
   }
-  // The air, thicker behind each row.
-  const rows = [...new Set(spots.map(s => s.row))].map(rowEnd).sort((a, b) => b - a);
-  function air(g, cam, z) {
-    const y = cam.Y(z) + 6, from = horizon - 130, f = g.createLinearGradient(0, from, 0, y), a = (dim ? .1 : .13) * smooth(3, 9, z - cam.cz + 1);
-    f.addColorStop(0, css(low, 0));
-    f.addColorStop(.55, css(low, a));
-    f.addColorStop(1, css(low, 0));
-    g.fillStyle = f;
-    g.fillRect(0, from, W, y - from);
-  }
-
   // Everything between two depths, furthest first. swaying: left out, and
-  // `between` told where each one goes.
-  function paint(g, cam, from, to, swaying = null) {
-    let i = grass.findIndex(o => o.z <= from), r = 0;
+  // `between` told where each one goes. moving: the grass in sods.
+  // Nothing here may cover the width, such as mist: at rest it would fall between
+  // the strips, and the colours changed each time a drag began (2026-12-28).
+  function paint(g, cam, from, to, swaying = null, moving = false) {
+    const grass = moving ? turf.sods : tufts, blade = moving ? o => turf.draw(g, o, cam, sharp, W, H) : o => drawGrass(g, o, cam);
+    let i = grass.findIndex(o => o.z <= from);
     if (i < 0) i = grass.length;
-    const upTo = z => { for (; i < grass.length && grass[i].z >= z && grass[i].z > to; i++) drawGrass(g, grass[i], cam); };
+    const upTo = z => { for (; i < grass.length && grass[i].z >= z && grass[i].z > to; i++) blade(grass[i]); };
     for (const o of standing) {
       if (o.z > from || o.z <= to) continue;
-      while (r < rows.length && rows[r] >= o.z) { if (rows[r] <= from && rows[r] > to) { upTo(rows[r]); air(g, cam, rows[r]); } r++; }
       upTo(o.z);
       if ((swaying && swaying.has(o)) || !seen(o, cam)) continue;
       if (o.stone) drawStone(g, o, cam); else drawPlant(g, o, cam);
@@ -347,7 +359,8 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     still = null;
     size(sharp);
     scenery(gFront, cam, sharp);
-    paint(gFront, cam, Infinity, -Infinity);
+    turf.next();
+    paint(gFront, cam, Infinity, -Infinity, null, true);
   }
   // `front` covers `back` while it moves, so only its size has to change.
   let sharp = Math.min(dpr, MOVING), gaps = [];
@@ -373,7 +386,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     paint(gBack, cam, Infinity, from, moving);
     const layers = [];
     const strip = (z1, z0) => {
-      const ys = [...grass, ...standing].filter(o => o.z <= z1 && o.z > z0 && !moving.has(o) && seen(o, cam));
+      const ys = [...tufts, ...standing].filter(o => o.z <= z1 && o.z > z0 && !moving.has(o) && seen(o, cam));
       if (!ys.length) return;
       const tall = o => (o.plant ? o.pic.h * o.k : o.stone ? o.w : o.h) * cam.s(o.z);
       const y0 = Math.max(0, Math.floor(Math.min(...ys.map(o => cam.Y(o.z) - tall(o)))) - 2), y1 = Math.min(H, Math.ceil(Math.max(...ys.map(o => cam.Y(o.z) + tall(o) * .1))) + 3);
@@ -394,12 +407,13 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
       const next = sway[i + 1] ? sway[i + 1].z : -Infinity;
       if (edge - next > STRIP || next === -Infinity) { strip(edge, next); edge = next; }
     });
-    still = { cam, layers };
+    still = { cam, layers, ready: false };
     size(dpr);
   }
   // One frame at rest. t in seconds; calm: nothing moves.
   function frame(t, calm = false) {
     if (!still) return;
+    if (!still.ready) still.ready = !turf.ready(still.cam, sharp, W, H);
     const g = gFront, { cam, layers } = still;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, front.width, front.height);
@@ -431,7 +445,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     inside: i => Object.assign(view.camera(spots[i].x, F / (Math.min(W * (phone ? .98 : .56), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? 322 : 0), { only: i }),
     around: i => view.camera(spots[i].x, F / (phone ? W / 2.35 : 300), Math.max(nearest, spots[i].z - PATCH * 1.1)),
     names: cam => spots.map((s, i) => { const z = s.z - PATCH * .86 * s.size; return { i, x: cam.X(s.x, z), y: cam.Y(z), s: cam.s(z), on: z - cam.cz > 1 }; }),
-    counts: () => ({ grass: grass.length, land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
+    counts: () => ({ grass: tufts.length, sods: turf.sods.length, pages: turf.pages(), land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
     mid,
   };
 }

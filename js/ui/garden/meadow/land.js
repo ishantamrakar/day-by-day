@@ -34,7 +34,6 @@ export function areaSpots(n, phone = false) {
     return { row: p.r, x: p.x + between(q, -loose, loose), z: p.r * ROW + between(q, -.2, .2), size: phone ? between(q, .92, 1.02) : between(q, .94, 1.1) };
   });
 }
-export const rowEnd = r => r * ROW + ROW * .55;
 
 // The stream's middle at a depth: it wanders between the patches of each row.
 export const brook = z => GAP * .25 - Math.cos(Math.PI * z / ROW) * GAP * .25 + .1 * Math.sin(z * 2.3 + 1);

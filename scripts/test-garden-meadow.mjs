@@ -7,10 +7,15 @@
 // a new area moves nobody, so you learn where things are; the meadow always
 // fills the screen; a small plant never looks as big as a tree; and moving about
 // is calm, the ground staying under the finger (the first trial leapt about).
+// And it stays light: a phone was slowed by 5,700 tufts drawn one by one, and
+// the pictures that replaced them once overflowed on a computer, every one
+// drawn again every frame.
 import { readFileSync } from 'node:fs';
 import { areaSpots, makeView, PATCH } from '../js/ui/garden/meadow/land.js';
 import { createHands } from '../js/ui/garden/meadow/hands.js';
 import { SIZE } from '../js/ui/garden/meadow/meadow.js';
+import { scatter } from '../js/ui/garden/meadow/small.js';
+import { makeSods } from '../js/ui/garden/meadow/sods.js';
 
 let failed = 0;
 const check = (name, ok, got = '') => { if (!ok) failed += 1; console.log(`  ${ok ? '✓' : '✗'} ${name}${ok ? '' : `: ${JSON.stringify(got)}`}`); };
@@ -68,6 +73,29 @@ for (const phone of [false, true]) {
   check('letting go stops it at once: no glide', e.cams.length === moved && e.h.camera().x === last.x, [moved, e.cams.length]);
   const steps = e.cams.slice(1).map((k, i) => Math.abs(k.x - e.cams[i].x) * k.s(k.zAt(600)));
   check('…and until then it moves just as far as the finger, never leaping', steps.every(p => Math.abs(p - 10) < 1), steps);
+}
+
+// The grass while the view moves, counted on canvases that only count.
+{
+  let drawn = 0;
+  const g = new Proxy({}, { get: (_, k) => (k === 'drawImage' ? () => { drawn++; } : () => ({ addColorStop() {} })), set: () => true });
+  globalThis.document = { createElement: () => ({ getContext: () => g }) };
+  for (const [name, W, H, phone] of [['phone', 390, 844, true], ['computer', 1440, 900, false], ['large computer', 1920, 1080, false]]) {
+    const spots = areaSpots(8, phone), view = makeView({ W, H, spots, phone }), all = view.fit(), tones = { near: [90, 150, 90], far: [170, 200, 160], dim: 0 };
+    const tufts = scatter({ view, spots, areas: spots.map(() => ({ shade: [120, 90, 200] })), tones, half: view.reach + 7 }).filter(o => !o.stone);
+    let singly = 0;
+    const turf = makeSods(tufts, { draw: () => { singly++; } });
+    const look = (cam) => { drawn = singly = 0; turf.next(); turf.sods.forEach(s => turf.draw(g, s, cam, 1.5, W, H)); return drawn + singly; };
+    const pieces = [all.dist, all.dist * .7, all.dist * .45].map((dist) => {
+      const cam = view.camera(0, dist), before = tufts.filter(o => o.z - cam.cz > .6 && Math.abs(cam.X(o.x, o.z) - W / 2) < W / 2 && o.h * cam.s(o.z) >= 3 && cam.Y(o.z) - o.h * cam.s(o.z) < H).length;
+      for (let i = 0; i < 80; i++) look(cam); // until every sod is drawn at this size
+      return [before, look(cam)];
+    });
+    if (phone) check(`${name}: moving draws the grass in under a fifth as many pieces from afar`, pieces[0][1] < pieces[0][0] / 5, pieces);
+    // Sods drawn again every frame would be more pieces than the tufts alone.
+    check(`${name}: near or far, in about half as many at most, none of it drawn again each frame`, pieces.every(([before, now]) => now < before * .56), pieces);
+  }
+  delete globalThis.document;
 }
 
 // As they stand on the page, every kind.

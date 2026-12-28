@@ -52,11 +52,12 @@ export async function makeGround({ view, spots, areas, tones, half, sunSide, sto
   }
   g.putImageData(im, 0, 0);
 
-  // Lays the land down for a camera, from the crest to the bottom of the screen.
-  function lay(on, cam) {
-    const { W, H, horizon } = view;
+  // Lays the land down for a camera, from the crest to the bottom of the
+  // screen, or only the rows between two of the screen's.
+  function lay(on, cam, y0, y1) {
+    const { W, horizon } = view;
     on.imageSmoothingQuality = 'low';
-    for (let y = Math.floor(horizon - 26); y < H;) {
+    for (let y = Math.max(y0, Math.floor(horizon - 26)); y < y1;) {
       const step = y < horizon + 90 ? 1 : y < horizon + 260 ? 2 : 3;
       const z = Math.min(z1 - .02, Math.max(NEAREST + .03, cam.zAt(y + step / 2))), across = W / cam.s(z) * fine;
       const sx = (cam.xAt(0, z) + half) * fine;

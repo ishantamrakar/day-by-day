@@ -100,20 +100,23 @@
     The sun or moon also glitters on the stream (`drawGlitter`), on the side it stands.
   - **Clouds** (`js/ui/garden/clouds.js`): up to four thin veils of haze, painted, not baked, drifting very slowly high over the trees. Light on purpose (maintainer, 2026-12-25: white ones couldn't be seen, solid ones were blobs). Each crossing has its own shape, size, height and pace; placed from the time, so a redraw never moves them.
   - **Opening the areas panel, a resize, a new theme** (2026-12-25): the garden slides over with the page frame by frame (`follow`, scene.js; `warp`, clearing.js), then melts into its fresh painting. Creatures stay and carry on; only switching between the computer and phone layouts sends them away.
-  - **Creatures live here, they don't pass through** (2026-12-25): everyday ones stay from about one to five minutes, mostly at
-    rest, and move slowly. Only the fox is orange: the squirrel is grey-brown, the bluebird has a rusty breast.
+  - **Creatures live here, they don't pass through** (2026-12-28): everyday ones stay about five to ten minutes, mostly at
+    rest, and wander: nearer and further off (smaller and hazier), behind plants, round and back again. They come and go by
+    the sides, over the hill or from behind a plant. Nothing snaps: poses melt into each other, speed swells and dies away,
+    and turning round is an action of its own (`actor.js`, `path.js`). One alone for a while gets company; two visits at
+    once at most (`schedule.js`). Where the ground is, and how size and haze change with distance, comes from the scene
+    (`land`, `clearing.js`). Only the fox is orange: the squirrel is grey-brown, the bluebird has a rusty breast.
   - **Creatures** (2026-12-23; `js/ui/garden/life.js`): robins, bluebirds and squirrels by day, butterflies outside
     winter, moths at dusk and night, fireflies on summer nights. Rare: owl, fox, hummingbird, reindeer (December to
     5 January), a sleigh on the nights of the 24th and 25th. Two visits at once at most.
     - **The top of the scene stays empty** (maintainer): nobody goes above 40% of its height (`EMPTY_TOP` in
-      `clearing.js`), so everyone comes and goes low, at the sides. No passing flocks; the sleigh skims the grass.
+      `clearing.js`), so everyone comes and goes low. No passing flocks; the sleigh skims the grass.
     - **Nothing is a routine** (maintainer): each visit draws what it does, where, how long and in what order (`potter` in
       `visitors.js`). A bird flies down, walks, hops, pecks, drinks from the stream (it tips its head back to swallow),
       sits on a branch, crosses the water, flies off; sometimes it brings a friend. Squirrels, foxes and reindeer
       wander and drink too.
     - **The first comes within about ten seconds of arriving** (and again after 10 minutes away: an empty stage read as
       broken); after that by chance, a few minutes apart. A rare visit cut short by a resize doesn't count.
-    - Walkers keep to the near grass, in front of every plant, and nobody crosses behind the clock.
   - Decoration only: `aria-hidden`, takes no clicks. History shows neither it nor the clock.
 - **The Garden page** (`#garden`, 2026-12-25; `js/ui/garden/garden-page.js`): every life area's plot, a round glass base
   seen from the front, today's focus first, then the areas in their own order (an archived one while it has plants).

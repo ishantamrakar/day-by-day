@@ -62,11 +62,12 @@ for (const phone of [false, true]) {
   check('the ground stays under the finger', Math.abs(now.X(x, z) - 128) < 3 && Math.abs(now.Y(z) - 620) < 3, [now.X(x, z), now.Y(z)]);
 
   const e = hand(); doubleSlide(e, 200); e.cams.length = 0;
-  e.down(300, 600); for (let i = 1; i <= 10; i++) e.move(300 - i * 20, 600);
-  e.up(); const let_go = e.h.camera(); e.frame(150);
-  const shift = e.cams.slice(1).map((k, i) => Math.abs(k.x - e.cams[i].x) * k.s(k.zAt(600)));
-  check('a hard flick never leaps: under 40px from one frame to the next', Math.max(...shift) < 40, Math.max(...shift));
-  check('…and it glides on a little, then stops', Math.abs(e.h.camera().x - let_go.x) > .05 && e.h.step(16) === null, [let_go.x, e.h.camera().x]);
+  e.down(300, 600); for (let i = 1; i <= 10; i++) e.move(300 - i * 10, 600);
+  const last = e.h.camera(), moved = e.cams.length;
+  e.up(); e.frame(60);
+  check('letting go stops it at once: no glide', e.cams.length === moved && e.h.camera().x === last.x, [moved, e.cams.length]);
+  const steps = e.cams.slice(1).map((k, i) => Math.abs(k.x - e.cams[i].x) * k.s(k.zAt(600)));
+  check('…and until then it moves just as far as the finger, never leaping', steps.every(p => Math.abs(p - 10) < 1), steps);
 }
 
 // As they stand on the page, every kind.

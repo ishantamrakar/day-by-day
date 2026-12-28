@@ -35,6 +35,10 @@ const SWAYING = 26;    // plants that move at once, at most: the nearest
 const LEAST_SWAY = 64; // px: a smaller one's sway can't be seen
 const STRIP = .3;      // trees: grass this close together in depth is one strip
 const GLINTS = 80;
+// Pixels per px while the view moves: what limits a phone is filling them (36
+// frames a second at 2 on the maintainer's iPhone, 1.9 ms of it script,
+// 2026-12-28). Sharp again the moment it rests. pace() lowers it further.
+const MOVING = 1.5, LEAST = 1, SLOW = 19;
 
 // sky: scene.js skyLight. areas: [{ color, plants: [{ id, key, z, x, y }], empty, poorly }]
 // in the order they were made; x, y: in the plot, as plot-words.js plotItems.
@@ -276,14 +280,30 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     g.fill();
   }
   const lights = p => (p.light ? sky.dusk * (dim ? .95 : .7) : 0);
+  // A plant's picture near the size it's drawn: shrinking a large one every
+  // frame reads all of it, and shimmers.
+  const smaller = new Map();
+  function sized(img, px) {
+    let c = img;
+    while (c.height > 60 && c.height >= px * 2) {
+      if (!smaller.has(c)) {
+        const half = canvasOf(c.width / 2, c.height / 2), g = half.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(c, 0, 0, half.width, half.height);
+        smaller.set(c, half);
+      }
+      c = smaller.get(c);
+    }
+    return c;
+  }
   function drawPlant(g, p, cam) {
     const k = p.k * cam.s(p.z), y = cam.Y(p.z), h = p.pic.h * k;
     if (y - h > H) return;
     const at = [p.sx - p.pic.baseX * k, y - p.pic.baseY * k, p.pic.w * k, h];
-    g.drawImage(p.img, ...at);
+    g.drawImage(sized(p.img, h * dpr), ...at);
     if (lights(p) < .02) return;
     g.globalAlpha = lights(p);
-    g.drawImage(p.light, ...at);
+    g.drawImage(sized(p.light, h * dpr), ...at);
     g.globalAlpha = 1;
   }
   // The air, thicker behind each row.
@@ -314,11 +334,9 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   }
 
   const gBack = back.getContext('2d', { alpha: false }), gFront = front.getContext('2d');
-  const reset = g => g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  function scenery(g, cam) {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(skyPic, 0, 0);
-    reset(g);
+  function scenery(g, cam, sharp) {
+    g.setTransform(sharp, 0, 0, sharp, 0, 0);
+    g.drawImage(skyPic, 0, 0, W, skyPic.height / dpr);
     hills(g, cam);
     ground(g, cam);
   }
@@ -326,10 +344,24 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   let still = null; // { cam, layers: [{ strip, y } | { plant, ... }] }
   // While the view moves: all of it, plants upright.
   function move(cam) {
-    if (still) { gFront.setTransform(1, 0, 0, 1, 0, 0); gFront.clearRect(0, 0, front.width, front.height); }
     still = null;
-    scenery(gBack, cam);
-    paint(gBack, cam, Infinity, -Infinity);
+    size(sharp);
+    scenery(gFront, cam, sharp);
+    paint(gFront, cam, Infinity, -Infinity);
+  }
+  // `front` covers `back` while it moves, so only its size has to change.
+  let sharp = Math.min(dpr, MOVING), gaps = [];
+  function size(to) {
+    const w = Math.round(W * to), h = Math.round(H * to);
+    if (front.width !== w || front.height !== h) { front.width = w; front.height = h; }
+  }
+  // Told each moving frame's length, ms: still slow, fewer pixels.
+  function pace(ms) {
+    gaps.push(ms);
+    if (gaps.length < 20) return;
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    gaps = [];
+    if (mean > SLOW) sharp = Math.max(Math.min(dpr, LEAST), sharp - .25);
   }
   // Once it rests: the far part to `back`, the near part taken apart into
   // strips of grass and the plants that sway between them.
@@ -337,7 +369,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     const sway = plants.filter(p => seen(p, cam) && p.pic.h * p.k * cam.s(p.z) > LEAST_SWAY && cam.Y(p.z) - p.pic.h * p.k * cam.s(p.z) < H)
       .sort((a, b) => a.z - b.z).slice(0, SWAYING).sort((a, b) => b.z - a.z);
     const from = sway.length ? sway[0].z : -Infinity, moving = new Set(sway);
-    scenery(gBack, cam);
+    scenery(gBack, cam, dpr);
     paint(gBack, cam, Infinity, from, moving);
     const layers = [];
     const strip = (z1, z0) => {
@@ -363,6 +395,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
       if (edge - next > STRIP || next === -Infinity) { strip(edge, next); edge = next; }
     });
     still = { cam, layers };
+    size(dpr);
   }
   // One frame at rest. t in seconds; calm: nothing moves.
   function frame(t, calm = false) {
@@ -391,7 +424,8 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   }
 
   return {
-    view, spots, plants, move, rest, frame,
+    view, spots, plants, move, rest, frame, pace,
+    sharp: () => sharp,
     fit: () => all,
     // One area filling the screen.
     inside: i => Object.assign(view.camera(spots[i].x, F / (Math.min(W * (phone ? .98 : .56), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? 322 : 0), { only: i }),

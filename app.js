@@ -44,6 +44,7 @@ import * as CoreBackup from './js/core/backup.js';
 import * as DayTransition from './js/ui/day-transition.js';
 import * as Drag from './js/ui/drag.js';
 import * as FocusMode from './js/ui/focus-mode.js';
+import { openFocusAnything } from './js/ui/focus-anything.js';
 import * as Sidebar from './js/ui/sidebar.js';
 import * as Modals from './js/ui/modals.js';
 import * as Settings from './js/ui/settings.js';
@@ -883,7 +884,7 @@ if (tab.active) (function () {
     loadHistory, getTodayString, storageGet, storageSet, storageRemove,
     openAddToBacklogModal,
   });
-  const { startFocus, checkForCrashedFocusSession } = FocusMode;
+  const { startFocus, startFocusOnAnything, checkForCrashedFocusSession } = FocusMode;
 
   AddTime.configure({
     get ledger() { return ledger; },
@@ -897,8 +898,8 @@ if (tab.active) (function () {
   // How a retired session's hours reach its goal (js/core/sessions.js calls
   // it, for both retirement paths): through the door, recorded on the day the
   // session began. Area totals are all-time, so they take the gain too.
-  function creditAutoClosed(goal, hours, { day, sessionId }) {
-    return addHours(goal, 'task', hours, 'auto-closed', { day, sessionId });
+  function creditAutoClosed(item, hours, { day, sessionId, kind }) {
+    return addHours(item, kind, hours, 'auto-closed', { day, sessionId });
   }
 
   function closeFocusSessionForRollover(prevDay) {
@@ -1008,6 +1009,9 @@ if (tab.active) (function () {
     goalsListEl, distractionsListEl, undoStack,
     saveState, saveBacklog, render, renderSidebar, renderSummary,
     getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal, startFocus,
+    chooseAnything: () => openFocusAnything({
+      areas: activeCategories(), focusIds: state.focusCategoryIds || [], onStart: startFocusOnAnything,
+    }),
     logHours, moveHours, createCategoryPill,
     MAX_GOALS, MAX_DISTRACTIONS,
     // Getter: destructured from js/ui/drag.js further down (TDZ).
@@ -1326,6 +1330,13 @@ if (tab.active) (function () {
       // Give each task back what the delete took (found by name: it may
       // have moved since), and its life area the same.
       (returns || []).forEach(r => {
+        // A session outside the Top 5: its Done today entry, put back first if
+        // it went with the session (js/ui/journal.js).
+        if (r.done) {
+          if (r.removedFrom != null) state.quickDone.splice(Math.min(r.removedFrom, state.quickDone.length), 0, r.done);
+          if (state.quickDone.includes(r.done)) addHours(r.done, 'quick', r.goalHours, 'undo', { sessionId: item && item.id });
+          return;
+        }
         const goal = state.goals.find(g => g.name === r.goalName);
         if (goal) addHours(goal, 'task', r.goalHours, 'undo', { sessionId: item && item.id });
       });

@@ -23,7 +23,8 @@ const DOTS = icon('dots-three', 18);
 
 // A ⋯ button for a row. `getActions()` is called on each open, so the menu
 // reflects the row's state at that moment (e.g. "Move up" on the first row).
-// Each action: { label, onSelect, danger?, disabled? }.
+// Each action: { label, onSelect, danger?, disabled?, lead? } (lead: leads on
+// to another choice rather than being one).
 export function makeRowMenuButton(title, getActions) {
   const btn = document.createElement('button');
   btn.className = 'row-menu-btn';
@@ -71,7 +72,7 @@ export function openActionSheet(title, actions, returnFocusTo) {
   actions.forEach(a => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'row-menu-action' + (a.danger ? ' row-menu-action--danger' : '');
+    b.className = 'row-menu-action' + (a.danger ? ' row-menu-action--danger' : '') + (a.lead ? ' row-menu-action--lead' : '');
     b.textContent = a.label;
     b.disabled = !!a.disabled;
     // Close first: the action usually re-renders the row this sheet belongs to.

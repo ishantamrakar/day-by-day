@@ -4581,6 +4581,17 @@ html.booting #main-content { transition: none !important; }
   color: var(--primary);
 }
 
+/* Start focus → Something else (js/ui/focus-anything.js): the areas are the
+   whole question here, so their chips are big enough for a thumb. */
+.focus-anything-areas { gap: 8px; margin: 0 0 16px; }
+.focus-anything-areas .task-modal-cat-chip {
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 22px;
+  font-size: var(--fs-small);
+}
+.focus-anything-start:disabled { opacity: 0.5; cursor: default; }
+
 /* === Task modal: theme option ===
    openTaskDetailModal({ theme: { accent, dark } }). --modal-accent tints the
    primary button, toggle and focus ring; .task-modal--dark is the same modal
@@ -7441,6 +7452,11 @@ html.booting #main-content { transition: none !important; }
   color: var(--text-muted);
   opacity: 0.5;
   cursor: default;
+}
+
+.row-menu-action--lead {
+  color: var(--primary);
+  font-weight: 600;
 }
 
 .row-menu-action--danger {

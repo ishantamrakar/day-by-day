@@ -43,6 +43,7 @@ const SUITES = [
   'scripts/test-history-insights.mjs', // 5s (local, 2026-12-11)
   'scripts/test-dock.mjs',           //   8s (6s on a Mac, 2026-12-10)
   'scripts/test-shared-time.mjs',    //   8s
+  'scripts/test-focus-anything.mjs', //   9s (local, 2026-12-28)
   'scripts/test-focus-screen.mjs',   //   8s (local, 2026-12-24)
   'scripts/test-garden-page.mjs',    //   9s (local, 2026-12-25)
   'scripts/test-rollover.mjs',       //   5s

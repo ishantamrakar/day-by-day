@@ -1,4 +1,4 @@
-// UI: focus mode — the per-goal fullscreen session.
+// UI: focus mode — the fullscreen session, on a Top 5 task or anything else.
 //
 // DOM. Not portable; a native build rebuilds these screens.
 //
@@ -26,6 +26,7 @@ import { growthLine } from './garden/plot-words.js';
 import * as Sessions from '../core/sessions.js';
 import { splitHours, evenPercents, rebalancePercents } from '../core/shared-time.js';
 import { attentionCheck, canAdvanceCheckpoint, trimToCheckpoint, confirmedMinutes } from '../core/checkpoints.js';
+import { doneEntryFor } from '../core/done-today.js';
 import { hintWhenShown } from './hints.js';
 import { genId } from '../core/store.js';
 import { dayRecord } from '../core/history.js';
@@ -123,6 +124,17 @@ export function startFocus(goal) {
   openFullFocusMode(goal, index, cat ? cat.color : DEFAULT_AREA_COLOR, cat);
 }
 
+// Into a session on something that isn't in the Top 5: a life area and a name
+// (js/ui/focus-anything.js). It's worked on, saved and recovered like any
+// other; its hours go to an entry in Done today, never to a Top 5 task
+// (maintainer, 2026-12-28).
+export function startFocusOnAnything({ name, category }) {
+  const cat = ctx.getCategoryById(category);
+  openFullFocusMode({ name, category, quick: true }, -1, cat ? cat.color : DEFAULT_AREA_COLOR, cat);
+}
+
+// `goal`: the task, or { name, category, quick: true } for a session outside
+// the Top 5, whose `index` is -1.
 // `resume` (optional): a crash-recovery snapshot from FOCUS_SNAPSHOT_KEY —
 // { snap, toExit }. Restores session state and boots straight to the
 // ambient screen (or the exit screen when toExit is set).
@@ -199,6 +211,7 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       date: ctx.state.date,
       goalName: goal.name,
       category: goal.category || null,
+      ...(goal.quick ? { quick: true } : {}), // not the task that has the same name
       sessionStartTime, sessionIntention, sessionEntryTag, sessionEntryNote,
       sessionNotes, ultraFocus, sharedWith, lastCheckpoint,
       savedAt: Date.now(),
@@ -1078,7 +1091,8 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
     // area isn't in today's focus, or no time was focused.
     const growth = makeLabel('', 'focus-entry-sublabel focus-growth-line');
     // Tasks are found by name (the list may have changed since the session
-    // began); one that has since gone is undefined.
+    // began); one that has since gone is undefined, and so is the first when
+    // the session isn't on a Top 5 task.
     const sharedGoals = () => {
       const used = new Set([ctx.state.goals[index]]);
       return shareNames().map((name, i) => {
@@ -1099,11 +1113,12 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
         const each = sharePcts.length > 1 ? splitHours(focusedHours(), sharePcts) : [focusedHours()];
         const hours = {};
         goals.forEach((g, i) => { if (g) hours[ctx.state.goals.indexOf(g)] = each[i]; });
+        const areaOf = (g, i) => (i === 0 && goal.quick ? areaId : g ? (g.category || 'general') : null);
         const after = focusedHours() > 0 && gardenWithSession({
           startedAt: sessionStartTime || null, timestamp: Date.now(), category: areaId, totalMins,
           focusPct: parseInt(slider.value),
-          ...(goals.length > 1 ? { shares: goals.map(g => ({ category: g ? (g.category || 'general') : null })) } : {}),
-        }, hours);
+          ...(goals.length > 1 ? { shares: goals.map((g, i) => ({ category: areaOf(g, i) })) } : {}),
+        }, hours, goal.quick && each[0] > 0 ? { name: goal.name, category: areaId, hours: each[0] } : null);
         const area = ctx.getCategoryById(areaId);
         growth.textContent = after ? growthLine(plotIn(gardenBefore), plotIn(after), area ? area.name : 'General') : '';
       });
@@ -1169,6 +1184,16 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
       // goal, its own life area and the record take what it actually gained
       // (the cap may truncate it) — same rule as the time-add chips.
       const credit = (g, h) => ctx.addHours(g, 'task', h, 'timer', { sessionId });
+      // Outside the Top 5: the session's own part goes to its Done today entry.
+      // No focused time makes no entry, as nothing was done.
+      let doneId = null;
+      const creditDone = h => {
+        if (!(h > 0)) return 0;
+        const entry = doneEntryFor(ctx.state.quickDone, goal.name, goal.category);
+        const gain = ctx.addHours(entry, 'quick', h, 'timer', { sessionId });
+        doneId = entry.ledgerId;
+        return gain;
+      };
 
       // Shared with other tasks: each gets its share of the focused hours.
       // A task that has since gone is simply skipped.
@@ -1178,13 +1203,16 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
         const goals = sharedGoals();
         shares = shareNames().map((name, i) => {
           const g = goals[i];
+          if (i === 0 && goal.quick) return { goalName: name, category: goal.category, pct: sharePcts[0], hoursAdded: creditDone(hoursEach[0]) };
           return { goalName: name, category: g ? (g.category || 'general') : null, pct: sharePcts[i], hoursAdded: credit(g, hoursEach[i]) };
         });
       }
 
       // Log focus hours to the goal
       let goalHoursAdded = shares ? shares[0].hoursAdded : 0;
-      if (!shares && focusHours > 0 && ctx.state.goals[index]) {
+      if (!shares && goal.quick) {
+        goalHoursAdded = creditDone(focusHours);
+      } else if (!shares && focusHours > 0 && ctx.state.goals[index]) {
         goalHoursAdded = credit(ctx.state.goals[index], focusHours);
         // Sync the pill on the card
         const cardPill = ctx.goalsListEl.querySelector(`.goal-hours-pill[data-goal-index="${index}"]`);
@@ -1237,6 +1265,9 @@ export function openFullFocusMode(goal, index, catColor, cat, resume) {
         // Store only the category id; emoji/color are resolved live at render
         // so category edits reflect in the journal (no frozen snapshot).
         category: goal.category || 'general',
+        // Not on a Top 5 task: doneId is the ledgerId of the Done today entry
+        // that has its hours (absent when none were focused).
+        ...(goal.quick ? { quick: true, ...(doneId ? { doneId } : {}) } : {}),
         totalMins,
         focusPct,
         focusMins,
@@ -1385,10 +1416,11 @@ export function checkForCrashedFocusSession() {
 
   const catObj = ctx.getCategoryById(snap.category || 'general');
   const catColor = (catObj && catObj.color) || DEFAULT_AREA_COLOR;
-  const goalIdx = ctx.state.goals.findIndex(g => g.name === snap.goalName);
+  // A session outside the Top 5 is on no task, whatever a task is called.
+  const goalIdx = snap.quick ? -1 : ctx.state.goals.findIndex(g => g.name === snap.goalName);
   // Goal may have been completed/deleted since — a stub still lets the
   // session be logged (exit save guards state.goals[index] itself).
-  const goalObj = goalIdx !== -1 ? ctx.state.goals[goalIdx] : { name: snap.goalName, category: snap.category || null };
+  const goalObj = goalIdx !== -1 ? ctx.state.goals[goalIdx] : { name: snap.goalName, category: snap.category || null, ...(snap.quick ? { quick: true } : {}) };
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay focus-restore-overlay';

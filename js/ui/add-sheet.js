@@ -46,9 +46,8 @@ const ITEMS = [
     // Not an adding, but this is where a phone's thumb goes to begin something
     // (maintainer, 2026-12-27). Its own row, first.
     id: 'focus', label: 'Start focus', icon: 'play-fill', card: '#goals-section',
-    hint: () => (ctx.hasTasks() ? 'On one of your Top 5, starting now' : 'Add a task to Top 5 first'),
-    noField: true, // nothing to type next: no keyboard
-    disabled: () => !ctx.hasTasks(),
+    hint: () => (ctx.hasTasks() ? 'On your Top 5, or anything else' : 'On anything, in any life area'),
+    noField: true, // nothing has to be typed next: no keyboard
     run: () => ctx.startFocus(),
   },
   {

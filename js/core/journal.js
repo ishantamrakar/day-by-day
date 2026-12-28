@@ -38,10 +38,23 @@ export function sessionHoursOnGoal(session, goals) {
 // one goal (see sessionHoursOnGoal). A share is never handed back beyond what
 // its task still holds, and a task that's gone gets nothing (deleting a goal
 // already took its hours out).
-export function sessionReturns(session, goals) {
-  if (!session.shares || session.shares.length === 0) return [sessionHoursOnGoal(session, goals)];
+//
+// A session outside the Top 5 (`quick`, 2026-12-28) gave its own part to a Done
+// today entry, named by `doneId` (the entry's ledgerId, so a rename doesn't
+// lose it): that one comes back as { goalIndex: -1, doneIndex, hours }, never
+// as a task that happens to have the same name.
+export function sessionReturns(session, goals, quickDone = []) {
+  const onDone = gave => {
+    const doneIndex = session.doneId ? quickDone.findIndex(q => q && q.ledgerId === session.doneId) : -1;
+    const hours = doneIndex === -1 ? 0 : Math.max(0, Math.min(gave || 0, quickDone[doneIndex].hours || 0));
+    return { goalIndex: -1, doneIndex, hours };
+  };
+  if (!session.shares || session.shares.length === 0) {
+    return [session.quick ? onDone(session.goalHoursAdded) : sessionHoursOnGoal(session, goals)];
+  }
   const used = new Set();
   return session.shares.map((share, i) => {
+    if (i === 0 && session.quick) return onDone(share.hoursAdded);
     let goalIndex = -1;
     const hinted = goals[session.goalIndex];
     if (i === 0 && hinted && hinted.name === share.goalName) goalIndex = session.goalIndex;

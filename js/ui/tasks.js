@@ -92,11 +92,16 @@ export function openAddDistractionModal(name = '') {
   });
 }
 
-// The + sheet's Start focus: which task, unless there's only one.
+// The + sheet's Start focus: a Top 5 task, or anything else in any life area
+// (maintainer, 2026-12-28: adding a task to the Top 5 just to focus on it was
+// cumbersome). It asks even with one task; the row's own play button doesn't.
 export function chooseFocus() {
   const active = ctx.getActiveGoals();
-  if (active.length === 1) ctx.startFocus(active[0]);
-  else if (active.length) openActionSheet('Focus on', active.map(goal => ({ label: goal.name, onSelect: () => ctx.startFocus(goal) })));
+  if (!active.length) { ctx.chooseAnything(); return; }
+  openActionSheet('Focus on', [
+    ...active.map(goal => ({ label: goal.name, onSelect: () => ctx.startFocus(goal) })),
+    { label: 'Something else…', lead: true, onSelect: () => ctx.chooseAnything() },
+  ]);
 }
 
 export function renderGoals() {

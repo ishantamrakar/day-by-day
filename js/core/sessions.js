@@ -22,6 +22,7 @@
 import { HISTORY_KEY, FOCUS_SNAPSHOT_KEY } from './keys.js';
 import { getTodayString } from './day.js';
 import { genId } from './store.js';
+import { doneEntryFor } from './done-today.js';
 
 export const OVERNIGHT_CREDIT_HOURS = 1;
 
@@ -62,6 +63,7 @@ export function makeUnattendedSession(snap, hours) {
     startedAt: snap.sessionStartTime,
     goalName: snap.goalName,
     category: snap.category || 'general',
+    ...(snap.quick ? { quick: true } : {}),
     totalMins: Math.round(hours * 60),
     focusPct: 100,
     focusMins: Math.round(hours * 60),
@@ -82,14 +84,25 @@ export function makeUnattendedSession(snap, hours) {
 }
 
 // Credit the hours to the goal of that name on the given day. The adding is
-// the caller's `credit(goal, hours, { day, sessionId })`, which returns the
-// actual gain: app.js passes its hours door (logHours), so the change lands on
-// the goal, its life area and the hours record together, capped at 24h. Core
+// the caller's `credit(item, hours, { day, sessionId, kind })`, which returns
+// the actual gain: app.js passes its hours door (logHours), so the change lands
+// on the item, its life area and the hours record together, capped at 24h. Core
 // never writes hours itself (scripts/check-hours.mjs).
-function creditGoalHours(day, goalName, hours, credit, sessionId) {
-  const goal = (day.goals || []).find(g => g && g.name === goalName);
-  if (!goal || !credit) return 0;
-  return credit(goal, hours, { day: day.date, sessionId }) || 0;
+//
+// A session outside the Top 5 (`quick`) goes to its Done today entry instead,
+// even when a task has the same name: that task wasn't what was worked on.
+function creditSession(day, snap, hours, credit, session) {
+  if (!credit) return 0;
+  if (snap.quick) {
+    day.quickDone = day.quickDone || [];
+    const item = doneEntryFor(day.quickDone, snap.goalName, snap.category);
+    const gain = credit(item, hours, { day: day.date, sessionId: session.id, kind: 'quick' }) || 0;
+    session.doneId = item.ledgerId;
+    return gain;
+  }
+  const goal = (day.goals || []).find(g => g && g.name === snap.goalName);
+  if (!goal) return 0;
+  return credit(goal, hours, { day: day.date, sessionId: session.id, kind: 'task' }) || 0;
 }
 
 // Path 1: a snapshot older than the open day (the open day is normally held
@@ -110,7 +123,7 @@ export function retireStaleFocusSession(snap, { loadHistory, credit }, now = Dat
     if (!day) return 0;
 
     const session = makeUnattendedSession(snap, hours);
-    const gain = creditGoalHours(day, snap.goalName, hours, credit, session.id);
+    const gain = creditSession(day, snap, hours, credit, session);
     day.focusSessions = day.focusSessions || [];
     day.focusSessions.push(session);
     storageSet(HISTORY_KEY, JSON.stringify(h));
@@ -130,7 +143,7 @@ export function retireSessionIntoDay(prevDay, snap, { credit }, now = Date.now()
   const hours = unattendedHours(snap, now);
   if (hours <= 0) return 0;
   const session = makeUnattendedSession(snap, hours);
-  const gain = creditGoalHours(prevDay, snap.goalName, hours, credit, session.id);
+  const gain = creditSession(prevDay, snap, hours, credit, session);
   prevDay.focusSessions = prevDay.focusSessions || [];
   prevDay.focusSessions.push(session);
   return gain;

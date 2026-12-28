@@ -24,3 +24,19 @@ export function collapsedCounts(total, expanded, limit) {
 export function makeQuickDone(name, hours, categoryId) {
   return { name, hours: hours || 0, category: categoryId || null };
 }
+
+const sameName = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+
+// The entry in a day's `list` that a focus session outside the Top 5 adds its
+// hours to (maintainer, 2026-12-28): the one of that name and area, so several
+// sessions on the same thing don't pile up, else a new one, put in the list.
+// `fromFocus` marks an entry only a session made: once its sessions are
+// deleted and no time is left, it goes too (js/ui/journal.js). One the user
+// logged stays, with or without time.
+export function doneEntryFor(list, name, categoryId) {
+  const hit = list.find(q => q && sameName(q.name, name) && (q.category || 'general') === (categoryId || 'general'));
+  if (hit) return hit;
+  const made = { ...makeQuickDone(name, 0, categoryId), fromFocus: true };
+  list.push(made);
+  return made;
+}

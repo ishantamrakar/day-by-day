@@ -44,14 +44,16 @@ export function choose(action) {
 }
 
 // The same with a session that isn't saved yet: what it would do. hours: what
-// each of today's goals would gain, by its place in the list. Nothing is
-// changed or stored.
-export function gardenWithSession(session, hours) {
+// each of today's goals would gain, by its place in the list. done: the Done
+// today entry it would add to, { name, category, hours }, for a session outside
+// the Top 5. Nothing is changed or stored.
+export function gardenWithSession(session, hours, done = null) {
   if (!ctx) return null;
   const today = ctx.getState();
   return gardenOf({
     ...today,
     goals: today.goals.map((g, i) => (hours[i] ? { ...g, hours: Math.min(24, (g.hours || 0) + hours[i]) } : g)),
+    ...(done ? { quickDone: [...(today.quickDone || []), done] } : {}),
     focusSessions: [...(today.focusSessions || []), session],
   });
 }

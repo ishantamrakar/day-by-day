@@ -42,13 +42,14 @@ function choices(rec, getCategoryById) {
     const ses = s.session;
     const name = ses.goalName || 'Focus session';
     const category = ses.category || 'general';
-    // The task the session's time went to, if it's on that day.
-    const task = rec.tasks.find(t => t.name === name) || null;
+    // What the session's time went to, if it's on that day: its task, or its
+    // Done Today entry when it wasn't on a Top 5 task.
+    const task = (ses.quick ? rec.quick.find(q => q.ledgerId && q.ledgerId === ses.doneId) : rec.tasks.find(t => t.name === name)) || null;
     const item = task || { name, category, ledgerId: null };
     out.push({
       id: `session:${s.key}`,
       label: label({ name, category }, ' (auto-closed session)'),
-      kind: 'task', item, task, sessionKey: s.key, current: s.minutes / 60,
+      kind: ses.quick ? 'quick' : 'task', item, task, sessionKey: s.key, current: s.minutes / 60,
     });
   });
   return out;

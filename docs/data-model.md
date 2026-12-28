@@ -33,7 +33,7 @@ One shape for all task-like things, discriminated by `type`:
 }
 ```
 - `goal`: uses `progress`, `repeatable`, optional `prevHours`/`fromBacklog`/`completedAt`.
-- `distraction` / `quickDone`: `name`, `category`, `hours`.
+- `distraction` / `quickDone`: `name`, `category`, `hours`. A `quickDone` made by a focus session outside the Top 5 has `fromFocus: true` (since 2026-12-28): it goes when its last session is deleted and no time is left. One the user logged never does.
 - `backlog`: `name`, `category`, `repeatable`, `progress`, optional `prevHours` (no day membership — tracked by `backlogIds`). `hours` is carried generically for every entity type; `progress` and `prevHours` are persisted so a demoted or rescued goal keeps its bar and its "Xh prev" history.
 
 ### Session
@@ -45,9 +45,11 @@ One shape for all task-like things, discriminated by `type`:
   goalHoursAdded? /* since 2026-11: what the goal actually gained */,
   shares? /* since 2026-11, only when time was shared: [{ goalName, category, pct, hoursAdded }], main task first */,
   confirmedMins? /* since 2026-11: start → last checkpoint */, unattended? /* closed automatically overnight */,
+  quick?, doneId? /* since 2026-12-28: not on a Top 5 task, see below */,
   intention?, entryTag?, entryNote?, midNotes[], exitTag?, exitNote?
 }
 ```
+- `quick: true` is a session on something **outside the Top 5**. `goalIndex` is -1, `goalName` the name it was given (its area's, if none), and its hours are on the Done today entry whose `ledgerId` is `doneId` (absent when nothing was focused). Never look its task up by name: a Top 5 task may have the same one. With `shares`, only the first share is the entry's; the rest are Top 5 tasks.
 - `goalHoursAdded` is the goal's real gain after the 24h/day cap, so deleting the session can hand back exactly that (`sessionHoursOnGoal` in `js/core/journal.js`). Older records lack it and fall back to `focusMins / 60`.
 - `shares` is present only when the session's time was **shared** across tasks. Each entry records its percent and the hours it actually added (after the cap) to that task, credited to that task's own life area. Percents total 100, and the hours total exactly the session's focused hours (`splitHours` in `js/core/shared-time.js`). Deleting the session hands every share back (`sessionReturns` in `js/core/journal.js`). `goalHoursAdded` still equals the main task's share.
 - `confirmedMins` is the time the session's **checkpoints** confirm (`js/core/checkpoints.js`): start to the last click, key press or scroll. On live sessions it's for reference; the logged time is still the session × focus %. On `unattended` records (closed automatically overnight) it *is* the logged time: the session is counted up to its last checkpoint. `unattended` records without it come from snapshots before checkpoints and hold a capped 1h estimate.

@@ -32,9 +32,9 @@ export const RELEASES = [
     items: [
       { kind: 'new', text: 'A garden across the top of Today, grown from the time you give, under the real sun and moon (set your city in Settings), with visitors, some rare.' },
       { kind: 'new', text: 'A Garden page: a plot for every life area, yours to arrange. How you work decides what grows. Tap a plant for its story, and collect every kind.' },
-      { kind: 'better', text: 'Add time one way: tap the hours, pick how long, and drag the strip to say when. Forgot something? Add it to any past day in History, right on its timeline.' },
+      { kind: 'better', text: 'Add time one way: tap the hours, then move the time bar or pull its ends. Forgot something? Add it to any past day in History, right on its timeline.' },
       { kind: 'better', text: 'Focus on anything: play on any Top 5 task, or + then Start focus for any life area. Your plants grow along the bottom, and the ending shows what grew.' },
-      { kind: 'better', text: 'Simpler life areas: their old 24-hour plants gave way to the garden. On phones, Garden is in the bottom bar and Settings is at the top of Areas.' },
+      { kind: 'better', text: 'A tidier Today: fold any card, Top 5 too, with its small arrow. Life areas lose their old 24-hour plants. Phones: Garden is in the bottom bar.' },
       { kind: 'fixed', text: 'The good-spell glow at the top now matches your life area. Grey areas used to glow blue.' },
     ],
   },

@@ -233,7 +233,7 @@ function addCollapse(overlay, sheet, anchor, close) {
 
 // Desktop: the sheet floats beside the rail, level with the + that opened
 // it. Phones: CSS makes it a bottom sheet and ignores `top`.
-function placeBeside(sheet, anchor) {
+export function placeBeside(sheet, anchor) {
   if (!anchor) return;
   const r = anchor.getBoundingClientRect();
   const h = sheet.offsetHeight;

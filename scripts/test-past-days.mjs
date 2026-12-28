@@ -6,7 +6,7 @@
 // inventing one, must go again without a trace in the totals, and the app's own
 // guess of when must stay "about" until the user says. Dragging must never move
 // anything exact, nor get in the way of scrolling on a phone.
-import { runSuite, booted, newContext, markOnboarded, settled, pickTime, addGoal, getGoals, getCategoryHours } from './harness.mjs';
+import { runSuite, booted, newContext, markOnboarded, settled, pickTime, pickArea, addGoal, getGoals, getCategoryHours } from './harness.mjs';
 
 await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   const dates = await page.evaluate(() => {
@@ -85,7 +85,7 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   await page.click('.history-add-btn');
   check('no reason is asked, and no Add without a time', [await page.locator('.quick-add-modal textarea').count(), await page.isDisabled('.quick-add-actions .btn-primary')], [0, true]);
   await page.fill('.quick-add-input', 'Long walk');
-  await page.click('.quick-add-dest-chip[data-cat="fitness"]');
+  await pickArea(page, 'fitness');
   await pickTime(page, 60);
   check('the guess is mid-morning, not midnight, and nothing says "just now"', [await strip(), await texts('.day-strip-btn'), (await texts('.day-strip-hours span'))[0]], ['About 10:00 AM – 11:00 AM', ['That\'s right'], '12 AM']);
   await page.click('.quick-add-actions .btn-primary');
@@ -135,14 +135,14 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   const lines = () => page.evaluate(() => window.DayByDayApp.getLedger().length);
   before = await lines();
   await page.click('.history-session:has-text("Long walk")');
-  check('a tap opens it filled in, still a guess', [await field(), await texts('.time-picker-amount'), await strip(), await texts('.quick-add-dest-chip.active')], ['Long walk', ['1h'], 'About 10:00 AM – 11:00 AM', ['Fitness']]);
+  check('a tap opens it filled in, still a guess', [await field(), await texts('.time-picker-amount'), await strip(), await texts('.quick-add-area-btn')], ['Long walk', ['1h'], 'About 10:00 AM – 11:00 AM', ['Fitness']]);
   await save();
   check('saved untouched, nothing is written', [await lines() - before, await noWindow()], [0, true]);
   await page.click('.history-session:has-text("Long walk")');
   await pickTime(page, 30);
   check('a shorter guess stays where it was', await strip(), 'About 10:00 AM – 10:30 AM');
   await page.fill('.quick-add-input', 'Short walk');
-  await page.click('.quick-add-dest-chip[data-cat="career"]');
+  await pickArea(page, 'career');
   await save();
   check('name, area and length all change', [await texts('.history-session .history-session-name'), (await texts('.history-session .history-session-meta'))[0], await sum(), await texts('.history-day-total'), await clean()],
     [['Short walk', 'Cooked'], 'About 10:00 AM–10:30 AM · 30m', 0, ['2h across 2 life areas'], []]);
@@ -206,6 +206,10 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   before = await page.evaluate(() => window.DayByDayApp.getLedger().length);
   await drag(14, 15.9);
   check('today: up to now, not into the future', await strip(), '2:00 PM – 3:00 PM');
+  check('the areas and tasks wait behind a pill each', [await page.locator('.quick-add-dest-row:visible').count(), await texts('.quick-add-pill')], [0, ['General', 'A Top 5 task']]);
+  await page.click('.quick-add-area-btn');
+  await page.click('.quick-add-task-btn');
+  check('…one list open at a time', [await page.isVisible('.quick-add-task-row'), await page.locator('.quick-add-dest-row:visible').count()], [true, 1]);
   await page.click('.quick-add-task-row .quick-add-dest-chip:has-text("Plan the week")');
   check('one of today\'s tasks can take the time: its name is held', [await page.inputValue('.quick-add-input'), await page.isDisabled('.quick-add-input')], ['Plan the week', true]);
   await page.click('.quick-add-actions .btn-primary');
@@ -221,7 +225,7 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   const quick = () => page.evaluate(() => window.DayByDayApp.getState().quickDone.map((q) => [q.name, q.hours, q.category]));
   await page.click('.history-session:has-text("Lunch run")');
   await page.fill('.quick-add-input', 'Lunch swim');
-  await page.click('.quick-add-dest-chip[data-cat="fitness"]');
+  await pickArea(page, 'fitness');
   await pickTime(page, 45);
   await save();
   check('today: the item itself changes', [await quick(), await texts('.history-session .history-session-meta'), await clean()], [[['Lunch swim', 0.75, 'fitness']], ['12:00 PM–12:45 PM · 45m', '2:00 PM–3:00 PM · 1h'], []]);

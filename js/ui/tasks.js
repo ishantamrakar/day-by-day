@@ -21,6 +21,7 @@ import { isDragging } from './drag.js';
 import { makeRowMenuButton, openActionSheet } from './row-menu.js';
 import { moveOne } from '../core/order.js';
 import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
 import { syncFold } from './card-fold.js';
 
 let _ctx = null;
@@ -99,9 +100,12 @@ export function chooseFocus() {
   const active = ctx.getActiveGoals();
   if (!active.length) { ctx.chooseAnything(); return; }
   openActionSheet('Focus on', [
-    ...active.map(goal => ({ label: goal.name, onSelect: () => ctx.startFocus(goal) })),
-    { label: 'Something else…', lead: true, onSelect: () => ctx.chooseAnything() },
-  ]);
+    ...active.map(goal => {
+      const area = ctx.getCategoryById(goal.category || 'general');
+      return { label: goal.name, icon: areaIcon(area, 18), color: area.color, onSelect: () => ctx.startFocus(goal) };
+    }),
+    { label: 'Something else…', icon: icon('dots-three', 18), lead: true, onSelect: () => ctx.chooseAnything() },
+  ], null, { beside: document.querySelector('#dock-rail-group [data-add-sheet]') });
 }
 
 export function renderGoals() {

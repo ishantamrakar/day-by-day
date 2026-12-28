@@ -195,6 +195,11 @@ await runSuite('Focus on anything', 8363, async ({ page, check }) => {
   await seed(page, { tasks: [task('Reading'), task('Email', 'chores')] });
   await openStart();
   check('with tasks it asks: each one, then something else', await page.locator('.row-menu-action').allTextContents(), ['Reading', 'Email', 'Something else…']);
+  // A phone's bottom sheet on a computer looked out of place (maintainer, 2026-12-28).
+  await settled(page);
+  const box = (p) => p.evaluate(() => { const r = document.querySelector('.row-menu-sheet').getBoundingClientRect(), b = [...document.querySelectorAll('[data-add-sheet]')].find((x) => x.offsetParent || x.getClientRects().length).getBoundingClientRect(); return { beside: r.left > b.right && r.left - b.right < 40 && Math.abs(r.top - b.top) < 60, bottom: Math.round(innerHeight - r.bottom) }; });
+  const at = await box(page);
+  check('…in a panel beside the +, not at the foot of the screen', [at.beside, at.bottom > 100, await page.isVisible('.row-menu-cancel'), await page.isVisible('.row-menu-x')], [true, true, false, true]);
   await page.click('.row-menu-action:text-is("Something else…")');
   await pickAndStart('career', 'Reading');
   // Mid-session, the tab dies.
@@ -285,6 +290,8 @@ await runSuite('Focus on anything', 8363, async ({ page, check }) => {
   await seed(p, { tasks: [task('Email', 'chores')] });
   await p.tap('#dock-bar .dock-bar-add');
   await p.tap('.add-sheet-item[data-add="focus"]');
+  await settled(p);
+  check('…at the foot of a phone, in reach', [(await box(p)).bottom, await p.isVisible('.row-menu-cancel'), await p.isVisible('.row-menu-x')], [0, true, false]);
   await p.tap('.row-menu-action:text-is("Something else…")');
   await p.waitForSelector('.focus-anything');
   await settled(p);

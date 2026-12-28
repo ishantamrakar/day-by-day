@@ -48,7 +48,7 @@
   question. Also in the + sheet, the ⋯ menu and the Add time window ("Doing it now?"). In front rather than at the end,
   where it took the name's room. In a narrow column a row's controls drop to a second line.
 - **Focus on anything** (maintainer, 2026-12-28; `js/ui/focus-anything.js`): the + sheet's Start focus offers the unfinished Top 5
-  tasks, then "Something else…" (straight there with none). Pick a life area (today's focus first, none picked beforehand), name it if
+  tasks, then "Something else…" (straight there with none); on a computer in a panel beside the +, on a phone as a bottom sheet. Pick a life area (today's focus first, none picked beforehand), name it if
   you like, Start; without a name it's called after the area. The session is like any other (checkpoints, shared time, crash recovery,
   midnight), but on Save its hours go to a **Done today** entry, never the Top 5; the same name and area that day adds to one entry.
   Nothing focused makes no entry. Deleting the session takes its hours back out, and the entry too if only sessions made it and no time
@@ -196,7 +196,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
   - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
     30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
 - **Adding what was forgotten** (2026-12-28, `js/ui/history/timeline.js`, `timeline-drag.js`): "Add something you did" on History → Day,
-  opened that day or not: a name, an area and the time picker, no reason asked. On a past day it is a `past` entry in the hours record,
+  opened that day or not: a name, the time picker, and a pill each for the area and (today) "A Top 5 task", whose lists open one at a time (all
+  open at once made the window too long; maintainer, 2026-12-28). No reason asked. On a past day it is a `past` entry in the hours record,
   shown under Done Today with an × (and Undo); the archive is never touched. On today it is an ordinary Done today item, or time on one
   of today's tasks. Dragging across empty hours opens the same window with that exact span; a finger holds first, so scrolling still
   works. Folded gaps and the earlier and later hours open when tapped. An "about" block can be dragged to when it was: exact from then

@@ -1008,10 +1008,40 @@ export function openLogDoneModal(opts = {}) {
     chip.className = 'quick-add-dest-chip' + (cat.id === selectedCatId ? ' active' : '');
     chip.dataset.cat = cat.id;
     chip.innerHTML = `${areaIcon(cat, 14)}<span>${cat.name}</span>`;
-    chip.addEventListener('click', () => { selectedCatId = cat.id; paintCats(selectedCatId); });
+    chip.addEventListener('click', () => { selectedCatId = cat.id; paintCats(selectedCatId); showList(null); });
     catRow.appendChild(chip);
   });
-  function paintCats(id) { catRow.querySelectorAll('.quick-add-dest-chip').forEach(c => c.classList.toggle('active', c.dataset.cat === id)); }
+
+  // The area and the Top 5 are a pill each, and their lists open one at a time:
+  // all of them at once made the window longer than a phone (maintainer,
+  // 2026-12-28).
+  const pills = document.createElement('div');
+  pills.className = 'quick-add-pills';
+  const pill = (className, list) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `quick-add-dest-chip quick-add-pill ${className}`;
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => showList(list.hidden ? list : null));
+    b._list = list;
+    list.hidden = true;
+    pills.append(b);
+    return b;
+  };
+  const areaPill = pill('quick-add-area-btn', catRow);
+  function showList(list) {
+    const had = [...pills.children].find(b => !b._list.hidden);
+    [...pills.children].forEach(b => { b._list.hidden = b._list !== list; b.setAttribute('aria-expanded', String(b._list === list)); });
+    if (!list && had) had.focus({ preventScroll: true }); // the chip that had focus is gone
+  }
+  function paintCats(id) {
+    catRow.querySelectorAll('.quick-add-dest-chip').forEach(c => c.classList.toggle('active', c.dataset.cat === id));
+    const cat = ctx.getCategoryById(id);
+    areaPill.innerHTML = `${areaIcon(cat, 14)}<span></span>${icon('caret-down', 11)}`;
+    areaPill.children[1].textContent = cat.name;
+    areaPill.setAttribute('aria-label', `Life area: ${cat.name}`);
+  }
+  paintCats(selectedCatId);
 
   // One of today's tasks instead: its name and area show, held still, so
   // nothing in the window moves.
@@ -1023,13 +1053,15 @@ export function openLogDoneModal(opts = {}) {
     task = t;
     taskInput.value = t ? t.name : typed;
     taskInput.disabled = !!t;
-    catRow.inert = !!t;
+    areaPill.disabled = !!t;
+    taskPill.classList.toggle('active', !!t);
     paintCats(t ? t.category || 'general' : selectedCatId);
     [...taskRow.children].forEach(c => c.setAttribute('aria-pressed', String(c._task === t)));
     [...taskRow.children].forEach(c => c.classList.toggle('active', c._task === t));
     picker.refresh();
   };
-  const tasks = opts.tasks || [];
+  const tasks = opts.tasks || [], taskPill = tasks.length ? pill('quick-add-task-btn', taskRow) : null;
+  if (taskPill) taskPill.innerHTML = `${icon('target-bold', 14)}<span>A Top 5 task</span>${icon('caret-down', 11)}`;
   if (tasks.length) [null, ...tasks].forEach(t => {
     const chip = document.createElement('button');
     chip.type = 'button';
@@ -1039,7 +1071,7 @@ export function openLogDoneModal(opts = {}) {
     label.textContent = t ? t.name : 'Something new';
     if (t) chip.innerHTML = areaIcon(ctx.getCategoryById(t.category || 'general'), 14);
     chip.append(label);
-    chip.addEventListener('click', () => pickTask(t));
+    chip.addEventListener('click', () => { pickTask(t); showList(null); });
     taskRow.append(chip);
   });
 
@@ -1088,10 +1120,11 @@ export function openLogDoneModal(opts = {}) {
     actions.prepend(del);
   }
   // A task's own name and area: they show, held still, as when picking one.
-  if (edit && edit.held) { taskInput.disabled = true; catRow.inert = true; }
+  if (edit && edit.held) { taskInput.disabled = true; areaPill.disabled = true; }
 
-  if (tasks.length) { modal.append(header, taskRow, inputRow); pickTask(null); } else modal.append(header, inputRow);
-  modal.append(catRow, picker.el, actions);
+  modal.append(header, inputRow, pills, catRow);
+  if (tasks.length) { modal.append(taskRow); pickTask(null); }
+  modal.append(picker.el, actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });

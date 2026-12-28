@@ -1094,7 +1094,7 @@ if (tab.active) (function () {
     get backlog() { return backlog; },
     goalInputEl, addGoalBtn, distractionInputEl, addDistractionBtn,
     goalsListEl, distractionsListEl, undoStack,
-    saveState, saveBacklog, render, renderSidebar, renderSummary,
+    saveState, saveBacklog, render, renderSidebar, renderSummary, getCategoryById,
     getActiveGoals, openTaskDetailModal, permanentlyDeleteGoal, startFocus,
     chooseAnything: () => openFocusAnything({
       areas: activeCategories(), focusIds: state.focusCategoryIds || [], onStart: startFocusOnAnything,

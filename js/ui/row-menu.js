@@ -18,13 +18,15 @@
 // `modal-overlay` class, appended to body, closed by removing it.
 
 import { icon } from './icons.js';
+import { placeBeside } from './add-sheet.js';
 
 const DOTS = icon('dots-three', 18);
 
 // A ⋯ button for a row. `getActions()` is called on each open, so the menu
 // reflects the row's state at that moment (e.g. "Move up" on the first row).
-// Each action: { label, onSelect, danger?, disabled?, lead? } (lead: leads on
-// to another choice rather than being one).
+// Each action: { label, onSelect, danger?, disabled?, lead?, icon?, color? }
+// (lead: leads on to another choice rather than being one; icon: its svg,
+// shown only beside the rail).
 export function makeRowMenuButton(title, getActions) {
   const btn = document.createElement('button');
   btn.className = 'row-menu-btn';
@@ -39,8 +41,10 @@ export function makeRowMenuButton(title, getActions) {
   return btn;
 }
 
-// The sheet by itself, for any short list of choices.
-export function openActionSheet(title, actions, returnFocusTo) {
+// The sheet by itself, for any short list of choices. beside: the rail button it
+// belongs to. On a computer it then opens there as a panel, like the + sheet it
+// comes from: a phone's bottom sheet looked out of place (maintainer, 2026-12-28).
+export function openActionSheet(title, actions, returnFocusTo, { beside = null } = {}) {
   document.querySelectorAll('.row-menu-overlay').forEach(el => el.remove());
 
   const overlay = document.createElement('div');
@@ -56,6 +60,16 @@ export function openActionSheet(title, actions, returnFocusTo) {
   heading.className = 'row-menu-title';
   heading.textContent = title;
   sheet.appendChild(heading);
+  if (beside) {
+    sheet.classList.add('row-menu-sheet--beside');
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'cat-modal-close row-menu-x';
+    x.setAttribute('aria-label', 'Close');
+    x.innerHTML = icon('x', 14);
+    x.addEventListener('click', () => close());
+    sheet.appendChild(x);
+  }
 
   const close = () => {
     overlay.remove();
@@ -74,6 +88,14 @@ export function openActionSheet(title, actions, returnFocusTo) {
     b.type = 'button';
     b.className = 'row-menu-action' + (a.danger ? ' row-menu-action--danger' : '') + (a.lead ? ' row-menu-action--lead' : '');
     b.textContent = a.label;
+    if (beside && a.icon) {
+      const tile = document.createElement('span');
+      tile.className = 'row-menu-icon';
+      tile.setAttribute('aria-hidden', 'true');
+      tile.style.setProperty('--cat-color', a.color || 'var(--primary)');
+      tile.innerHTML = a.icon;
+      b.prepend(tile);
+    }
     b.disabled = !!a.disabled;
     // Close first: the action usually re-renders the row this sheet belongs to.
     b.addEventListener('click', () => { close(); a.onSelect(); });
@@ -93,6 +115,7 @@ export function openActionSheet(title, actions, returnFocusTo) {
 
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
+  if (beside) placeBeside(sheet, beside);
   const first = list.querySelector('button:not(:disabled)') || cancel;
   first.focus({ preventScroll: true });
 }

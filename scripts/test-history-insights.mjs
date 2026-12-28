@@ -269,7 +269,7 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   await page.clock.fastForward(6 * 60000);
   check('…and once the break runs out, the glow fades by itself', await glow(), [false, '']);
 
-  // Hours logged by hand today: a tick on today's timeline.
+  // Hours logged by hand today: a block where the window put it.
   await page.fill('#quick-input', 'Tidied the desk');
   await page.press('#quick-input', 'Enter');
   await page.waitForSelector('.time-picker');
@@ -280,8 +280,8 @@ await runSuite('Day insights: the page', 8337, async ({ page, check }) => {
   await page.fill('.history-day-pick', '2026-12-10');
   await page.dispatchEvent('.history-day-pick', 'change');
   await page.waitForFunction(() => document.querySelector('.history-day-title')?.textContent.includes('December 10'));
-  check('an hour logged by hand and the journal entry: ticks on the timeline, not blocks', await page.evaluate(() => [
+  check('an hour logged by hand is a block, no longer a dot; the journal entry is a dot', await page.evaluate(() => [
     document.querySelectorAll('.history-log-tick:not(.journal)').length, document.querySelectorAll('.history-log-tick.journal').length,
     document.querySelectorAll('.history-session').length,
-  ]), [1, 1, 3]);
+  ]), [0, 1, 4]);
 });

@@ -7,7 +7,7 @@
 // DOM. Not portable. What a day holds is worked out in js/core/history.js;
 // this file only draws it. docs/features.md § History.
 
-import { dayRecord, recordedDays, stepDay, timelineStretches, dayStartMs } from '../../core/history.js';
+import { dayRecord, recordedDays, stepDay, timelineStretches, sideBySide, dayStartMs } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
 import { goodSpells } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
@@ -217,17 +217,17 @@ function buildSummary(rec) {
   return box;
 }
 
-// Focus sessions as blocks on an hour scale: one stretch per cluster of
-// sessions, with long empty gaps between them folded into a line.
+// Focus sessions, and time added by hand that says when, as blocks on an hour
+// scale: one stretch per cluster, with long empty gaps folded into a line.
 function buildTimeline(rec) {
   const wrap = el('section', 'history-day-section history-col-main');
-  wrap.appendChild(el('h4', 'history-day-section-title', 'Focus sessions'));
-  // Hours logged by hand and journal entries are ticks (H7b): they join the
-  // stretches so the timeline reaches them, as zero-length items.
+  wrap.appendChild(el('h4', 'history-day-section-title', 'Timeline'));
+  // Hours that don't say when, and journal entries, are ticks (H7b): they join
+  // the stretches so the timeline reaches them, as zero-length items.
   const ticks = (rec.logs || []).map(l => ({ tick: true, log: l, startMin: l.atMin, endMin: l.atMin }));
-  const stretches = timelineStretches([...rec.sessions, ...ticks]);
+  const stretches = timelineStretches([...rec.sessions, ...rec.placed, ...ticks]);
   if (!stretches.length) {
-    wrap.appendChild(el('p', 'history-day-none', 'No focus sessions this day.'));
+    wrap.appendChild(el('p', 'history-day-none', 'Nothing with a time on it this day.'));
     return wrap;
   }
   const dayStart = dayStartMs(rec.date);
@@ -235,7 +235,7 @@ function buildTimeline(rec) {
   stretches.forEach((r, i) => {
     if (i > 0) {
       const gap = r.fromHour - stretches[i - 1].toHour;
-      wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between sessions`));
+      wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between`));
     }
     wrap.appendChild(buildStretch(r, dayStart, spells));
   });
@@ -266,11 +266,17 @@ function buildStretch(r, dayStart, spells = []) {
     line.appendChild(el('span', 'history-timeline-hour-label', label));
     tl.appendChild(line);
   }
-  r.sessions.forEach(s => tl.appendChild(s.tick ? logTick(s.log, r.fromHour) : sessionBlock(s, r.fromHour)));
+  const blocks = r.sessions.filter(s => !s.tick), lanes = sideBySide(blocks, (MIN_BLOCK_PX / HOUR_PX) * 60);
+  r.sessions.filter(s => s.tick).forEach(s => tl.appendChild(logTick(s.log, r.fromHour)));
+  blocks.forEach(s => {
+    const block = s.session ? sessionBlock(s, r.fromHour) : placedBlock(s, r.fromHour), { lane, lanes: of } = lanes.get(s);
+    if (of > 1) { block.style.setProperty('--lane', lane); block.style.setProperty('--lanes', of); }
+    tl.appendChild(block);
+  });
   return tl;
 }
 
-// Hours logged by hand, or a journal entry: a small mark at that moment at
+// Hours that don't say when, or a journal entry: a small mark at that moment at
 // the timeline's edge, saying what on hover/focus.
 function logTick(log, fromHour) {
   const tick = el('span', 'history-log-tick');
@@ -286,24 +292,43 @@ function logTick(log, fromHour) {
   return tick;
 }
 
-function sessionBlock(s, fromHour) {
-  const ses = s.session;
-  const cat = ctx.getCategoryById(ses.category || 'general');
+// A block at its place on the hour scale, in its area's colour.
+function blockAt(s, cat, fromHour) {
   const block = el('div', 'history-session');
-  if (s.approximate) block.classList.add('approximate');
-  if (ses.unattended) block.classList.add('auto-closed');
-  if (s.needsReview) block.classList.add('needs-review');
-  block.dataset.session = s.key || '';
   block.style.setProperty('--cat-color', cat.color);
   block.style.top = `${(s.startMin / 60 - fromHour) * HOUR_PX}px`;
   const height = Math.max(MIN_BLOCK_PX, ((s.endMin - s.startMin) / 60) * HOUR_PX);
   block.style.height = `${height}px`;
   if (height < TWO_LINE_PX) block.classList.add('compact');
+  return block;
+}
+const spanWords = s => `${clock(s.start)}–${clock(s.end)}${s.crossesMidnight ? ' +1' : ''} · ${formatHours(s.minutes / 60, '0m')}`;
+
+// Time added by hand. Fainter with "About" when nobody said when it was: the
+// app's own guess must not look like a fact (js/core/hand-times.js).
+function placedBlock(s, fromHour) {
+  const cat = ctx.getCategoryById(s.category);
+  const block = blockAt(s, cat, fromHour);
+  block.classList.add('by-hand');
+  if (s.about) block.classList.add('about');
+  const name = s.name || 'A task', when = `${s.about ? 'About ' : ''}${spanWords(s)}`;
+  block.append(areaLabel(cat, name, 13, 'history-session-name'), el('span', 'history-session-meta', when));
+  block.title = `${name}, ${when}. Added by hand.`;
+  return block;
+}
+
+function sessionBlock(s, fromHour) {
+  const ses = s.session;
+  const cat = ctx.getCategoryById(ses.category || 'general');
+  const block = blockAt(s, cat, fromHour);
+  if (s.approximate) block.classList.add('approximate');
+  if (ses.unattended) block.classList.add('auto-closed');
+  if (s.needsReview) block.classList.add('needs-review');
+  block.dataset.session = s.key || '';
 
   const shared = ses.shares && ses.shares.length > 1 ? ` + ${ses.shares.length - 1} more` : '';
   block.appendChild(areaLabel(cat, `${ses.goalName || 'Focus'}${shared}`, 13, 'history-session-name'));
-  const mins = s.minutes;
-  let meta = `${clock(s.start)}–${clock(s.end)}${s.crossesMidnight ? ' +1' : ''} · ${formatHours(mins / 60, '0m')}`;
+  let meta = spanWords(s);
   if (!ses.unattended && ses.focusPct != null) meta += ` · ${ses.focusPct}% focused`;
   block.appendChild(el('span', 'history-session-meta', meta));
   const notes = [];

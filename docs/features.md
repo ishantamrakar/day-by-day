@@ -180,9 +180,12 @@ The app has two views in `#main-content`, and a dock to move between them and to
     before 2026-12-10 have no recorded start: they're placed from their end and length, drawn dashed and marked
     "approx." (maintainer, 2026-12-10). A session closed automatically says so. A session past midnight runs past
     the "Midnight" line (it counts on the day it began). Sessions under 3 hours apart share a stretch of the hour
-    scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
+    scale; a longer empty gap folds into one line ("12 hours between") instead of hours of blank grid.
   - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
-  - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+  - **Time added by hand** is a block too, where it says it happened (`rec.placed`, 2026-12-28): solid when the user
+    said when, faint with "About" when the app guessed. Time from before starts and ends were kept has no place, so it
+    stays a small dot at the moment it was logged (`rec.logs`). Neither counts toward focus %, good spells or best hours.
+  - Short blocks close together stand side by side (`sideBySide`): at their least height they would cover each other.
   - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
     30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
 - **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
@@ -236,7 +239,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
     (logged when typed, not worked), approximate and auto-closed sessions. Replaced H7a's "strong stretch" (50 of
     any 60 minutes), which the maintainer found too short to call a good spell.
   - **In History → Day:** "A good spell: 9:00 AM–11:55 AM, 2h 20m focused." in the summary, one warm band behind the
-    whole spell (breaks included), and small dots at the timeline's edge for hours logged by hand and journal
+    whole spell (breaks included), and small dots at the timeline's edge for hours that don't say when and journal
     entries (`rec.logs`).
   - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
     was no more than the break limit ago), a neon line glows across the full width of the top of the screen, its

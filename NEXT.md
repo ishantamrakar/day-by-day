@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*
 
 ## Where things stand
 
@@ -118,9 +118,10 @@
      **Then `feature/drag-time`** (on top of the garden; merge after the garden and after 2027-01-01, as it adds optional
      fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then
      the day strip). 2: focus you can see, built 2026-12-27
-     (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3, next: blocks
-     on History → Day (faint for "about"), today only: drag an empty stretch to add, drag an "about" block to correct it (a
-     0h `placed` entry); exact blocks count in the garden's kinds, never in focus %, good spells, best hours.
+     (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3: blocks on
+     History → Day (faint for "about"), built 2026-12-28. Next, once the maintainer has gone through the plan
+     (`~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`): grips on the time bar and cards that fold, focus on anything,
+     adding forgotten work to past days, then livelier animals and the garden as one landscape (mock-ups first); exact blocks count in the garden's kinds, never in focus %, good spells, best hours.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

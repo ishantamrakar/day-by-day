@@ -8192,8 +8192,10 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 .history-session {
   position: absolute;
-  left: 6px;
-  right: 6px;
+  /* Side by side when short and close together (sideBySide, js/core/history.js). */
+  --wide: calc((100% - 12px) / var(--lanes, 1));
+  left: calc(6px + var(--wide) * var(--lane, 0));
+  width: calc(var(--wide) - 2px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -8212,6 +8214,12 @@ html:not([data-view="history"]) #history-view { display: none; }
   border: 1px dashed color-mix(in srgb, var(--cat-color, var(--primary)) 60%, var(--surface-solid));
   border-left: 4px dashed var(--cat-color, var(--primary));
   background: color-mix(in srgb, var(--cat-color, var(--primary)) 7%, var(--surface-solid));
+}
+/* Added by hand, and nobody said when: the app's guess, so it stays faint. */
+.history-session.about {
+  border-left-color: color-mix(in srgb, var(--cat-color, var(--primary)) 45%, var(--surface-solid));
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 6%, var(--surface-solid));
+  box-shadow: none;
 }
 .history-session-name {
   font-size: var(--fs-small);
@@ -8390,7 +8398,7 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 .history-best-hour.peak { background: rgba(var(--secondary-rgb), calc(0.35 + 0.5 * var(--level, 0))); }
 .history-best-hours .history-day-insight { margin: 0 0 10px; }
-/* An hour logged by hand, or a journal entry: a small dot in the gap
+/* Hours that don't say when, or a journal entry: a small dot in the gap
    between the hour labels and the timeline. */
 .history-log-tick {
   position: absolute;

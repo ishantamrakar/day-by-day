@@ -6,6 +6,7 @@
 // overlap, nor change how much was added.
 import { runSuite, booted, getGoals, newContext, markOnboarded, settled, pickTime } from './harness.mjs';
 import { MIN, latestSpan, nearestSpan, stepSpan, stretchSpan, handSpans, itemTimes } from '../js/core/hand-times.js';
+import { dayRecord, sideBySide } from '../js/core/history.js';
 
 const at = (h, m = 0) => (h * 60 + m) * MIN;
 const span = (a, b) => ({ start: a, end: b });
@@ -45,6 +46,21 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
     sum(nine, two), sum(nine, two, e(-150, 'edit')), sum(nine, two, e(-100, 'delete', { of: two.id }), e(-30, 'edit')),
     sum(nine, e(-40, 'correction', { noItem: true })), sum(nine, e(-100, 'delete', { of: nine.id }), two, e(-100, 'delete'), e(100, 'undo')),
   ], [200, 50, 70, 100, 100]);
+
+  // ── On History's timeline ──
+  const past = { date: '2026-12-10', goals: [{ name: 'X', category: 'career', hours: 2.5 }] }, noon = new Date('2026-12-10T12:00:00').getTime();
+  const on = (extra) => e(100, 'hand', { day: past.date, at: noon + at(5), ...extra });
+  const rec = (...l) => dayRecord(past.date, { history: [past], ledger: l });
+  const said = on({ startedAt: noon, endedAt: noon + at(1) }), silent = on({});
+  const both = rec(said, silent);
+  check('a past day: time that says when is a block there and no dot; time that doesn\'t keeps its dot', [
+    both.placed.map((x) => [x.startMin, x.endMin, x.minutes, x.about]), both.logs.map((l) => l.atMin), both.sessions.length,
+  ], [[[720, 780, 60, false]], [1020], 0]);
+  check('…taken back, it leaves neither', [rec(said, on({ delta100: -100, source: 'delete', of: said.id }))].map((r) => [r.placed.length, r.logs.length]), [[0, 0]]);
+  const lanes = (...l) => { const m = sideBySide(l.map(([startMin, endMin]) => ({ startMin, endMin })), 24); return [...m.values()].map((x) => `${x.lane + 1}/${x.lanes}`); };
+  check('short blocks close together stand side by side; the rest have the whole width', [
+    lanes([0, 10], [10, 20], [24, 60], [60, 120]), lanes([0, 5], [5, 10], [10, 15]), lanes([0, 60], [60, 90]),
+  ], [['1/2', '2/2', '1/2', '1/1'], ['1/3', '2/3', '3/3'], ['1/1', '1/1']]);
 
   // ── In the app, at 3pm, with a session from 1 to 2 ──
   const setUp = async (p) => {
@@ -156,6 +172,23 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   await open(page);
   check('a reload keeps the hours, and the strip shows every time placed', [await hours(), (await pickTime(page, 10), await page.locator('.day-strip-busy').count())], [2.42, 4]);
   await page.click('.focus-modal-close');
+
+  // The same times on History → Day, beside the session.
+  await page.click('.dock-rail [data-view-link="history"]');
+  await page.click('#history-tab-day');
+  const drawn = await page.evaluate(() => [...document.querySelectorAll('.history-session')].map((b) => {
+    const r = b.getBoundingClientRect(), t = b.closest('.history-timeline').getBoundingClientRect();
+    return { name: b.querySelector('.history-session-name').textContent.trim(), meta: b.querySelector('.history-session-meta').textContent.replace(/\s/g, ' '), hand: b.classList.contains('by-hand'), about: b.classList.contains('about'), top: r.top - t.top, h: r.height, box: [r.left, r.top, r.right, r.bottom] };
+  }));
+  check('History draws each one where it happened, "About" only on the guess', drawn.map((b) => [b.name, b.meta, b.hand, b.about]), [
+    ['Write the report', '9:55 AM–11:50 AM · 1h 55m', true, false], ['Call', '1:00 PM–2:00 PM · 1h · 80% focused', false, false],
+    ['Watered the plants', '2:15 PM–2:25 PM · 10m', true, false], ['Write the report', 'About 2:30 PM–3:00 PM · 30m', true, true],
+  ]);
+  // Against the session's own scale: one hour long, from 1 PM.
+  const px = drawn[1].h;
+  check('…at the right height on the hour scale, as long as it took', [drawn[0].top - drawn[1].top, drawn[0].h].map((x) => Math.round((x / px) * 60)), [-185, 115]);
+  check('…none over another, and no dots', [drawn.some((a, i) => drawn.some((b, j) => j > i && a.box[0] < b.box[2] - 0.5 && b.box[0] < a.box[2] - 0.5 && a.box[1] < b.box[3] - 0.5 && b.box[1] < a.box[3] - 0.5)), await page.locator('.history-log-tick').count()], [false, 0]);
+  await page.click('.dock-rail [data-view-link="today"]');
 
   // Two ways into a session: the row's play button, and this window's Start focus.
   const asks = () => page.locator('.focus-skip-btn:text-is("Skip intention")').waitFor().then(() => page.locator('.focus-modal').count());

@@ -110,7 +110,7 @@ await runSuite('History day: the page', 8329, async ({ page, check }) => {
   check('History opens on today', [await title(), await page.isVisible('.history-day-today')], [await longDate(dates.today), true]);
   check('…read live: today\'s task is listed', await page.evaluate(() =>
     [...document.querySelectorAll('[data-list="Top 5"] .history-day-item-name')].map((e) => e.textContent.trim())), ['Today\'s task']);
-  check('…with no sessions yet', await page.evaluate(() => document.querySelector('.history-day-none')?.textContent), 'No focus sessions this day.');
+  check('…with no sessions yet', await page.evaluate(() => document.querySelector('.history-day-none')?.textContent), 'Nothing with a time on it this day.');
   check('the later-day arrow is off on the newest day', await page.isDisabled('[data-step="next"]'), true);
 
   // ‹ to yesterday.
@@ -124,7 +124,7 @@ await runSuite('History day: the page', 8329, async ({ page, check }) => {
   const y1Blocks = await blocks();
   check('two sessions, placed by their times within their stretch (one hour = 56px)', y1Blocks.map((b) => [b.top, b.height]), [[0, 84], [28, 42]]);
   check('the 12 empty hours between them are folded into one line', await page.evaluate(() =>
-    [...document.querySelectorAll('.history-timeline-fold')].map((f) => f.textContent)), ['12 hours between sessions']);
+    [...document.querySelectorAll('.history-timeline-fold')].map((f) => f.textContent)), ['12 hours between']);
   check('the session past midnight says it ends the next day', y1Blocks[1].meta.includes('+1'), true);
   check('neither is marked approximate', y1Blocks.map((b) => b.approx), [false, false]);
   check('the timeline runs past midnight, the turn of the day marked', await page.evaluate(() =>

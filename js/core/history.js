@@ -10,6 +10,7 @@
 // day stays exactly as it was archived.
 
 import { dayIntentionsOutcome } from './intentions.js';
+import { handSpans } from './hand-times.js';
 
 // Where a focus session sits in time.
 //   start, end   ms timestamps
@@ -147,11 +148,22 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
   const givenByArea = Object.fromEntries(Object.entries(given100).map(([k, v]) => [k, v / 100]));
   const intentions = dayIntentionsOutcome(raw.focusIntentions, givenByArea);
 
-  // Hours logged by hand or set on a pill that day (task and quick win, not
-  // drift): ticks on the timeline at the moment they were logged (H7b). Not
-  // placed as blocks: when they were typed isn't when the work happened.
+  // Time added by hand that says when it happened (js/core/hand-times.js):
+  // blocks on the timeline, beside the sessions. Kept apart from `sessions`,
+  // which feed focus %, good spells and best hours: this has no focus score.
+  const placed = handSpans(ledger, date).map(p => ({
+    ...p,
+    minutes: (p.end - p.start) / 60000,
+    startMin: (p.start - dayStart) / 60000,
+    endMin: (p.end - dayStart) / 60000,
+    crossesMidnight: p.end > dayStart + 24 * 3600e3,
+  }));
+
+  // The rest of the hours logged by hand or set on a pill that day (task and
+  // quick win, not drift): ticks at the moment they were logged (H7b). Not
+  // blocks: when they were typed isn't when the work happened.
   const logs = (ledger || [])
-    .filter(e => e && e.day === date && (e.source === 'hand' || e.source === 'edit') && e.delta100 > 0
+    .filter(e => e && e.day === date && (e.source === 'hand' || e.source === 'edit') && e.delta100 > 0 && !e.startedAt
       && (e.kind === 'task' || e.kind === 'quick') && Number.isFinite(e.at))
     .map(e => ({ at: e.at, atMin: (e.at - dayStart) / 60000, hours: e.delta100 / 100, name: e.name || '', kind: e.kind, category: e.category || 'general' }));
   // Journal entries, when they were written (recorded since 2026-12-11):
@@ -174,6 +186,7 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
     totalHours: total100 / 100,
     driftedHours: drifted100 / 100,
     intentions, // null (none set) or { set, met, counted }
+    placed,
     logs,
     marks, // journal entry times, for goodSpells
     empty: !sessions.length && !tasks.length && !quick.length && !distractions.length
@@ -215,6 +228,26 @@ export function stepDay(days, date, dir) {
     for (let i = 0; i < days.length; i++) if (days[i] > date) return days[i];
   }
   return null;
+}
+
+// Blocks drawn at least `leastMins` tall would cover each other when they are
+// short and close together (two 10-minute ones in a row), so those stand side
+// by side. Each block → { lane, lanes }: which column, out of how many.
+export function sideBySide(blocks, leastMins) {
+  const out = new Map();
+  let group = [], ends = [], until = -Infinity;
+  const close = () => { group.forEach(b => { out.get(b).lanes = ends.length; }); group = []; ends = []; };
+  [...blocks].sort((a, b) => a.startMin - b.startMin).forEach(b => {
+    if (b.startMin >= until) close();
+    const end = Math.max(b.endMin, b.startMin + leastMins), free = ends.findIndex(e => e <= b.startMin);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = end;
+    until = Math.max(until, end);
+    group.push(b);
+    out.set(b, { lane, lanes: 1 });
+  });
+  close();
+  return out;
 }
 
 // The stretches of the day the timeline draws. Whole hours around each

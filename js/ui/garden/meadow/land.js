@@ -85,5 +85,5 @@ export function makeView({ W, H, spots, phone }) {
     }
     return camera(0, 80);
   }
-  return { W, H, F, horizon, crest, front, reach, mid, camera, fit };
+  return { W, H, F, spots, horizon, crest, front, reach, mid, camera, fit };
 }

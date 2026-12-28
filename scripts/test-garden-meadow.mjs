@@ -5,9 +5,11 @@
 // Why this exists: the maintainer's rules for the page (2026-12-28), each easy
 // to lose while tuning the look. Areas are spread out, never strung in a line;
 // a new area moves nobody, so you learn where things are; the meadow always
-// fills the screen; and a small plant never looks as big as a tree.
+// fills the screen; a small plant never looks as big as a tree; and moving about
+// is calm, the ground staying under the finger (the first trial leapt about).
 import { readFileSync } from 'node:fs';
 import { areaSpots, makeView, PATCH } from '../js/ui/garden/meadow/land.js';
+import { createHands } from '../js/ui/garden/meadow/hands.js';
 import { SIZE } from '../js/ui/garden/meadow/meadow.js';
 
 let failed = 0;
@@ -35,6 +37,36 @@ for (const phone of [false, true]) {
     }).concat(spots.filter((s) => { const x = all.X(s.x, s.z); return x < 0 || x > W; }).map((s) => [n, 'area out of sight', s.x]));
   });
   check(`${on}: near or far, the land fills the screen, and all the way out shows every area`, off.length === 0, off);
+}
+
+// Moving about by hand, at 60 frames a second.
+{
+  const W = 390, H = 844, spots = areaSpots(8, true), view = makeView({ W, H, spots, phone: true }), far = view.fit(), near = view.camera(spots[0].x, 700 / (W / 2.35), view.front);
+  const hand = () => { const h = createHands({ view, far, near }); let t = 0; const o = { h, cams: [], frame(n = 1) { for (let i = 0; i < n; i++) { t += 16; const c = h.step(16); if (c) o.cams.push(c); } return h.camera(); }, down(x, y) { h.down(1, x, y, t); }, move(x, y) { h.move(1, x, y, t); o.frame(); }, up() { return h.up(1, t); }, tap(x, y) { o.down(x, y); o.frame(4); const r = o.up(); o.frame(6); return r; } }; return o; };
+  const doubleSlide = (o, dy) => { o.tap(200, 600); o.down(200, 600); for (let i = 1; i <= 30; i++) o.move(200, 600 + dy * i / 30); o.frame(40); o.up(); o.frame(60); };
+
+  const a = hand();
+  check('one tap is a tap, and moves nothing', !!a.tap(200, 600) && a.cams.length === 0);
+  const b = hand(); doubleSlide(b, 200);
+  const into = b.h.zoomed(); doubleSlide(b, -400);
+  check('double tap, hold and slide: down comes nearer, up steps back', into > .4 && b.h.zoomed() === 0, [into, b.h.zoomed()]);
+  const c = hand(); c.tap(200, 600); c.tap(200, 600); c.frame(80);
+  check('a double tap alone comes one step nearer', Math.abs(c.h.zoomed() - .4) < .01, c.h.zoomed());
+
+  const d = hand(); doubleSlide(d, 200); d.frame(60);
+  d.down(200, 600); d.move(188, 600); // past the slop: held from here
+  const held = d.h.camera(), z = held.zAt(600), x = held.xAt(188, z);
+  for (let i = 1; i <= 20; i++) d.move(188 - i * 3, 600 + i);
+  d.frame(40);
+  const now = d.h.camera();
+  check('the ground stays under the finger', Math.abs(now.X(x, z) - 128) < 3 && Math.abs(now.Y(z) - 620) < 3, [now.X(x, z), now.Y(z)]);
+
+  const e = hand(); doubleSlide(e, 200); e.cams.length = 0;
+  e.down(300, 600); for (let i = 1; i <= 10; i++) e.move(300 - i * 20, 600);
+  e.up(); const let_go = e.h.camera(); e.frame(150);
+  const shift = e.cams.slice(1).map((k, i) => Math.abs(k.x - e.cams[i].x) * k.s(k.zAt(600)));
+  check('a hard flick never leaps: under 40px from one frame to the next', Math.max(...shift) < 40, Math.max(...shift));
+  check('…and it glides on a little, then stops', Math.abs(e.h.camera().x - let_go.x) > .05 && e.h.step(16) === null, [let_go.x, e.h.camera().x]);
 }
 
 // As they stand on the page, every kind.

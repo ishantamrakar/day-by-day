@@ -35,6 +35,7 @@ const el = (tag, className, text) => {
 // color: the area's. maxMins: the longest the caller can take.
 export function makeDayStrip({ day, color, maxMins, onLength }) {
   let mins = 0, span = null, about = true, shownFrom = null, drag = null;
+  let home = null; // where a guess goes back to, when it was opened with one
 
   const root = el('div', 'day-strip'), track = el('div', 'day-strip-track'), hours = el('div', 'day-strip-hours');
   // Everything on the time scale is in `plane`: narrower than the track, so a
@@ -59,7 +60,7 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
 
   // The day, its end snapped to a whole minute like every time shown.
   const today = () => { const d = day(); return { from: d.from, to: Math.floor(d.now / MIN) * MIN, busy: d.busy, usual: d.usual }; };
-  const guess = d => (d.usual == null ? latestSpan(d, mins) : nearestSpan(d, mins, d.usual));
+  const guess = d => (home !== null ? nearestSpan(d, mins, home) : d.usual == null ? latestSpan(d, mins) : nearestSpan(d, mins, d.usual));
   const isNow = (s, d) => d.usual == null && endsNow(s, d.to);
 
   function range(d) {
@@ -127,8 +128,9 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
   function place(next) {
     if (!next) return;
     const was = mins;
-    span = next;
-    about = false;
+    span = { start: next.start, end: next.end };
+    about = !!next.about;
+    if (about) home = span.start;
     mins = Math.round((span.end - span.start) / MIN);
     paint();
     if (mins !== was) onLength(mins);
@@ -199,6 +201,7 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
   slider(grips.end, 'End', dir => pull('end', dir));
 
   paint();
-  // place: a time already chosen elsewhere (a drag on History's timeline).
+  // place: a time already chosen elsewhere (a drag on History's timeline, or an
+  // entry being changed, which may still be `about`).
   return { el: root, setLength, place, getSpan: () => span && { ...span, about } };
 }

@@ -127,6 +127,40 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   await page.click('.undo-toast-btn');
   check('undone, it is the guess again', await texts('.history-session.about .history-session-meta'), ['About 10:00 AM–11:00 AM · 1h']);
 
+  // ── Changing what was added (maintainer, 2026-12-28) ──
+  const sum = async () => (await getCategoryHours(page, 'fitness')) - total;
+  const field = () => page.inputValue('.quick-add-input');
+  const save = () => page.click('.quick-add-actions .btn-primary');
+  const clean = () => page.evaluate(() => window.DayByDayApp.reconcileHours());
+  const lines = () => page.evaluate(() => window.DayByDayApp.getLedger().length);
+  before = await lines();
+  await page.click('.history-session:has-text("Long walk")');
+  check('a tap opens it filled in, still a guess', [await field(), await texts('.time-picker-amount'), await strip(), await texts('.quick-add-dest-chip.active')], ['Long walk', ['1h'], 'About 10:00 AM – 11:00 AM', ['Fitness']]);
+  await save();
+  check('saved untouched, nothing is written', [await lines() - before, await noWindow()], [0, true]);
+  await page.click('.history-session:has-text("Long walk")');
+  await pickTime(page, 30);
+  check('a shorter guess stays where it was', await strip(), 'About 10:00 AM – 10:30 AM');
+  await page.fill('.quick-add-input', 'Short walk');
+  await page.click('.quick-add-dest-chip[data-cat="career"]');
+  await save();
+  check('name, area and length all change', [await texts('.history-session .history-session-name'), (await texts('.history-session .history-session-meta'))[0], await sum(), await texts('.history-day-total'), await clean()],
+    [['Short walk', 'Cooked'], 'About 10:00 AM–10:30 AM · 30m', 0, ['2h across 2 life areas'], []]);
+  await page.click('.undo-toast-btn');
+  check('one undo puts all of it back', [await texts('.history-session .history-session-meta'), await sum(), await clean()], [['About 10:00 AM–11:00 AM · 1h', '12:00 PM–1:30 PM · 1h 30m'], 1, []]);
+  await drag(10.5, 9.5);
+  check('a drag isn\'t a tap', [await noWindow(), (await texts('.history-session .history-session-meta'))[0]], [true, '9:00 AM–10:00 AM · 1h']);
+  await page.click('.undo-toast-btn');
+  await page.focus('.history-session:has-text("Cooked")');
+  await page.keyboard.press('Enter');
+  check('from the keyboard too, and its own place is free to it', [await field(), await strip()], ['Cooked', '12:00 PM – 1:30 PM']);
+  await page.click('.quick-add-delete');
+  check('Delete takes it off the day', [await texts('.history-session .history-session-name'), await texts('.history-day-total'), await clean()], [['Long walk'], ['1h across 1 life area'], []]);
+  await page.click('.undo-toast-btn');
+  await page.click('.history-day-item-edit >> nth=0');
+  check('the list has a way in too', await field(), 'Long walk');
+  await page.keyboard.press('Escape');
+
   // ── The week, a backup, and taking it away ──
   await page.click('#history-tab-week');
   await page.click('.history-week-day.today');
@@ -182,6 +216,44 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   await page.click('.quick-add-actions .btn-primary');
   check('something new is an ordinary Done today item', [await page.evaluate(() => window.DayByDayApp.getState().quickDone.map((q) => [q.name, q.hours])), await last(), await texts('.history-session .history-session-name')],
     [[['Lunch run', 1]], [[dates.today, 'hand', 100, '12:00-13:00', false]], ['Lunch run', 'Plan the week']]);
+
+  // Changed and deleted there too: a Done today item whole, a task only its time.
+  const quick = () => page.evaluate(() => window.DayByDayApp.getState().quickDone.map((q) => [q.name, q.hours, q.category]));
+  await page.click('.history-session:has-text("Lunch run")');
+  await page.fill('.quick-add-input', 'Lunch swim');
+  await page.click('.quick-add-dest-chip[data-cat="fitness"]');
+  await pickTime(page, 45);
+  await save();
+  check('today: the item itself changes', [await quick(), await texts('.history-session .history-session-meta'), await clean()], [[['Lunch swim', 0.75, 'fitness']], ['12:00 PM–12:45 PM · 45m', '2:00 PM–3:00 PM · 1h'], []]);
+  await page.click('.undo-toast-btn');
+  check('…and undoes', [await quick(), await clean()], [[['Lunch run', 1, null]], []]);
+  await page.click('.history-session:has-text("Lunch run")');
+  await page.click('.quick-add-delete');
+  check('deleted: the item goes with its only time', [await quick(), await texts('.history-session .history-session-name'), await clean()], [[], ['Plan the week'], []]);
+  await page.click('.undo-toast-btn');
+  check('…and comes back', [await quick(), (await texts('.history-session .history-session-meta'))[0], await clean()], [[['Lunch run', 1, null]], '12:00 PM–1:00 PM · 1h', []]);
+  await page.click('.history-session:has-text("Plan the week")');
+  check('a task\'s name is held, and only its time can go', [await page.isDisabled('.quick-add-input'), await texts('.quick-add-delete')], [true, ['Delete this time']]);
+  await page.click('.quick-add-delete');
+  check('the task stays, without it', [await getGoals(page), await clean()], [[{ name: 'Plan the week', hours: 0, progress: 0 }], []]);
+  await page.click('.undo-toast-btn');
+  check('…and gets it back', [await getGoals(page), await clean()], [[{ name: 'Plan the week', hours: 1, progress: 0 }], []]);
+
+  // ── A day that was open then: archived, so a correction ──
+  await page.evaluate(({ y3 }) => {
+    const h = JSON.parse(localStorage.getItem('daybyday_history')), day = h.find((d) => d.date === y3);
+    day.quickDone.push({ name: 'Bike', category: 'fitness', hours: 1, ledgerId: 'bike' });
+    localStorage.setItem('daybyday_history', JSON.stringify(h));
+    const at = (n) => new Date(`${y3}T${n}:00:00`).getTime(), l = JSON.parse(localStorage.getItem('daybyday_ledger'));
+    l.push({ id: 'bike-1', at: at(17), day: y3, kind: 'quick', entity: 'bike', name: 'Bike', category: 'fitness', delta100: 100, source: 'hand', noArea: true, startedAt: at(16), endedAt: at(17) });
+    localStorage.setItem('daybyday_ledger', JSON.stringify(l));
+  }, dates);
+  await page.reload();
+  await booted(page);
+  await goTo(dates.y3);
+  await page.click('.history-session:has-text("Bike")');
+  check('it opens Correct hours, at that item', [await noWindow() ? 'none' : (await texts('.quick-add-title'))[0], await page.evaluate(() => { const s = document.querySelector('.history-correct select'); return s && s.selectedOptions[0].textContent; })], ['Correct hours', 'Bike (Done Today)']);
+  await page.keyboard.press('Escape');
 
   // ── A phone: a finger scrolls, unless it holds ──
   const ctx = await newContext(page.context().browser(), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

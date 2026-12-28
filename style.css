@@ -4333,6 +4333,8 @@ html.booting #main-content { transition: none !important; }
   justify-content: flex-end;
 }
 
+.quick-add-delete { margin-right: auto; color: var(--danger-deep); }
+
 /* === Log Done modal extras === */
 .add-quick-btn-wrap {
   position: relative;
@@ -8275,6 +8277,9 @@ html:not([data-view="history"]) #history-view { display: none; }
   -webkit-touch-callout: none;
 }
 .history-session { cursor: default; }
+.history-session[role="button"] { cursor: pointer; }
+.history-session[role="button"]:hover { filter: brightness(0.98); }
+.history-session[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .history-session.about { cursor: grab; }
 .history-timeline--dragging, .history-timeline--dragging .history-session { cursor: grabbing; }
 /* The block being drawn. Solid at once under a held finger: the hold took. */
@@ -8416,6 +8421,8 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 .history-day-item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .history-day-item-remove { flex-shrink: 0; margin: -4px -6px -4px -8px; }
+.history-day-item-edit { flex-shrink: 0; margin: -4px -4px -4px -8px; }
+.history-day-item-edit:hover { background: rgba(var(--ink-rgb), 0.06); color: var(--text); }
 .history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
 .history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
 .history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }

@@ -202,6 +202,12 @@ The app has two views in `#main-content`, and a dock to move between them and to
   works. Folded gaps and the earlier and later hours open when tapped. An "about" block can be dragged to when it was: exact from then
   on, its amount unchanged. Exact times count towards which plant grows, "about" ones only as hours and days; neither counts in focus %,
   good spells or best hours.
+- **Changing what was added** (maintainer, 2026-12-28; app.js `editableTime`, `editTime`, `deleteTime`): tapping a block added by hand (Enter
+  on the keyboard, or the pencil in a past day's Done Today list) opens the same window filled in, with Save and Delete, and one Undo. What
+  was added to a past day, and today's Done today items, change whole: name, area, length, when. For one of today's tasks only the time
+  changes, and "Delete this time" leaves the task. In the hours record a change is a `delete` naming the old entry and a new entry. A
+  guess stays "about" until its time is moved. A block from when a past day was open is archived: tapping it opens Correct hours at that
+  item, which asks for a reason as before.
 - **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
   it opens Today's slider (saved when let go) and **Mark done**. Only progress changes; the day's hours stay as they
   were. Marking a task done also takes its leftover out of the backlog (the copy with the same name and life area

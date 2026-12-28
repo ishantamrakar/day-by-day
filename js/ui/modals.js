@@ -947,7 +947,9 @@ export function openTaskDetailModal(initial, onConfirm) {
 //   day, span         as makeTimePicker
 //   needsTime         no Add without an amount
 //   tasks             goals the time may go to instead of something new
-//   onSave({ name, category, hours, span, task })
+//   onSave({ name, category, hours, mins, span, task })
+//   edit, onDelete()  changing one that's there: { name, category, hours,
+//                     maxHours, whole, held }, as app.js editableTime gives it
 export function openLogDoneModal(opts = {}) {
   closeQuickAdd();
   closeModal();
@@ -995,7 +997,9 @@ export function openLogDoneModal(opts = {}) {
   inputRow.appendChild(taskInput);
 
   // Category chips (same pill style as dest chips in quick-add modal)
-  let selectedCatId = 'general';
+  const edit = opts.edit || null;
+  if (edit) taskInput.value = edit.name;
+  let selectedCatId = edit ? edit.category : 'general';
   const catRow = document.createElement('div');
   catRow.className = 'quick-add-dest-row';
 
@@ -1042,10 +1046,10 @@ export function openLogDoneModal(opts = {}) {
   // How long it took, and when. Optional: a win without time is still a win.
   const addBtn = document.createElement('button');
   addBtn.className = 'btn btn-primary';
-  addBtn.textContent = opts.onSave ? 'Add' : 'Mark as done';
+  addBtn.textContent = edit ? 'Save' : opts.onSave ? 'Add' : 'Mark as done';
   const picker = makeTimePicker({
-    day: opts.day || ctx.dayTimes, span: opts.span,
-    maxMins: () => Math.max(0, Math.floor((24 - ((task && task.hours) || 0)) * 60)),
+    day: opts.day || ctx.dayTimes, span: opts.span, length: edit ? Math.round(edit.hours * 60) : 0,
+    maxMins: () => Math.max(0, Math.floor((edit ? edit.maxHours : 24 - ((task && task.hours) || 0)) * 60)),
     onChange: mins => { addBtn.disabled = !mins && !!(opts.needsTime || task); },
   });
 
@@ -1062,7 +1066,7 @@ export function openLogDoneModal(opts = {}) {
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
     // Records the hours too (js/ui/done-today.js addQuickDone).
-    if (opts.onSave) opts.onSave({ name, category: selectedCatId, hours: picker.getHours(), span: picker.getSpan(), task });
+    if (opts.onSave) opts.onSave({ name, mins: picker.getMins(), category: selectedCatId, hours: picker.getHours(), span: picker.getSpan(), task });
     else ctx.addQuickDone(name, picker.getHours(), selectedCatId !== 'general' ? selectedCatId : null, picker.getSpan());
     closeQuickAdd();
   }
@@ -1075,6 +1079,16 @@ export function openLogDoneModal(opts = {}) {
     else if (e.key === 'Escape') { e.preventDefault(); closeQuickAdd(); }
   });
   actions.append(cancelBtn, addBtn);
+  if (edit) {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn btn-ghost quick-add-delete';
+    del.textContent = edit.whole ? 'Delete' : 'Delete this time';
+    del.addEventListener('click', () => { opts.onDelete(); closeQuickAdd(); });
+    actions.prepend(del);
+  }
+  // A task's own name and area: they show, held still, as when picking one.
+  if (edit && edit.held) { taskInput.disabled = true; catRow.inert = true; }
 
   if (tasks.length) { modal.append(header, taskRow, inputRow); pickTask(null); } else modal.append(header, inputRow);
   modal.append(catRow, picker.el, actions);

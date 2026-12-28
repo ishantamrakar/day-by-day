@@ -38,7 +38,7 @@ import {
   configureColorSource as configureBlobColorSource,
 } from './js/ui/blobs.js';
 import * as AddTime from './js/ui/add-time.js';
-import { usualStart } from './js/core/hand-times.js';
+import { itemTimes, usualStart } from './js/core/hand-times.js';
 import { addDays, dayRecord, dayStartMs } from './js/core/history.js';
 import * as CoreBackup from './js/core/backup.js';
 import * as DayTransition from './js/ui/day-transition.js';
@@ -487,6 +487,93 @@ if (tab.active) (function () {
     say({ start: span.start, end: span.end });
     pushWithToast({ type: 'placed', back: () => say({ start: block.start, end: block.end, about: block.about }), label: 'Time moved' });
     render();
+  }
+
+  // What an entry on the day's timeline is, for the window that changes it
+  // (maintainer, 2026-12-28: what you just added can be changed or deleted
+  // where you see it). `entry`: its id, the hours record's.
+  //   whole   deleting it takes the thing itself away, not only its time
+  //   held    its name and area belong to a task, and are changed on Today
+  // null when it can't be changed here: on a past day only what was added
+  // afterwards can, the rest is archived and takes a correction, with a reason.
+  function editableTime(day, entry) {
+    const isToday = day === state.date;
+    const rec = dayRecord(day, { history: isToday ? [] : CoreState.loadHistory(), today: state, ledger });
+    const block = rec && rec.placed.find(p => p.id === entry);
+    const span = block ? { start: block.start, end: block.end, about: block.about } : null;
+    if (!isToday) {
+      const item = rec && rec.quick.find(q => q.added === entry);
+      return item ? { day, entry, name: item.name, category: item.category, hours: item.hours, span, whole: true, held: false, maxHours: 24, item } : null;
+    }
+    const live = block && liveHoursItems().find(x => x.kind === block.kind && x.item.ledgerId === block.entity);
+    const time = live && itemTimes(ledger, block.entity).find(t => t.id === entry);
+    if (!time) return null;
+    const { item, kind } = live, hours = time.hours100 / 100, quick = kind === 'quick';
+    return {
+      day, entry, name: item.name, category: item.category || 'general', hours, span, held: !quick,
+      whole: quick && CoreLedger.toHundredths(item.hours) === time.hours100, maxHours: 24 - (item.hours - hours), item, kind,
+    };
+  }
+
+  // Changed: the entry is taken away and a new one says it right, since the
+  // record is only appended to. `was`: from editableTime; what: { name,
+  // category, hours, span }. One undo for all of it.
+  function editTime(was, what) {
+    const now = editableTime(was.day, was.entry);
+    if (!now) return; // gone or archived behind the window: the day turned over
+    const { day, item } = now, kind = now.kind || 'quick', of = now.entry;
+    const lastId = () => ledger[ledger.length - 1].id;
+    let back;
+    if (day !== state.date) {
+      const old = { ...item };
+      logHours({ item: old, kind, delta: -item.hours, source: 'delete', day, of });
+      const next = { name: what.name, category: what.category, hours: 0 };
+      addHours(next, kind, what.hours, 'past', { day, span: what.span });
+      const id = lastId();
+      back = () => {
+        logHours({ item: next, kind, delta: -next.hours, source: 'delete', day, of: id });
+        logHours({ item: old, kind, delta: item.hours, source: 'undo', day, of });
+      };
+    } else {
+      const from = { name: item.name, category: item.category };
+      const refile = to => { moveHours(item, kind, item.category, to.category); item.name = to.name; item.category = to.category; };
+      // While it still has its hours: the move is what says its times go along.
+      if (!now.held) refile({ name: what.name, category: what.category === 'general' ? null : what.category });
+      logHours({ item, kind, delta: -now.hours, source: 'delete', of });
+      const added = addHours(item, kind, what.hours, 'hand', { span: what.span }), id = lastId();
+      back = () => {
+        logHours({ item, kind, delta: -added, source: 'delete', of: id });
+        logHours({ item, kind, delta: now.hours, source: 'undo', of });
+        if (!now.held) refile(from);
+        saveState();
+      };
+      saveState();
+    }
+    pushWithToast({ type: 'edited', back, label: 'Changed' });
+    render();
+  }
+
+  // Deleted from the timeline. A Done today item whose only time this was goes
+  // whole; a task only loses the time.
+  function deleteTime(was) {
+    const now = editableTime(was.day, was.entry);
+    if (!now) return;
+    const { day, item, hours, entry: of } = now, kind = now.kind || 'quick';
+    if (day !== state.date) { removeAddition(day, item); return; }
+    if (now.whole) {
+      const index = state.quickDone.indexOf(item);
+      logHours({ item, kind, delta: -hours, source: 'delete' });
+      state.quickDone.splice(index, 1);
+      pushWithToast({ type: 'edited', label: 'Deleted', back: () => {
+        logHours({ item, kind, delta: hours, source: 'undo' });
+        state.quickDone.splice(Math.min(index, state.quickDone.length), 0, item);
+        saveState();
+      } });
+    } else {
+      logHours({ item, kind, delta: -hours, source: 'delete', of });
+      pushWithToast({ type: 'time', item, kind, hoursTaken: hours, of, label: 'Time deleted' });
+    }
+    saveState(); render();
   }
 
   // An item filed under another life area takes its hours with it: out of the
@@ -1063,7 +1150,7 @@ if (tab.active) (function () {
     correctPastHours,
     recordReview,
     setPastProgress,
-    dayTimes, addDone, removeAddition, placeTime,
+    dayTimes, addDone, removeAddition, placeTime, editableTime, editTime, deleteTime,
     getGoals: () => state.goals,
     openLogDone: opts => openLogDoneModal(opts),
   });
@@ -1282,7 +1369,7 @@ if (tab.active) (function () {
     // Deletes that took hours away recorded what they took: exactly that goes
     // back, on the item and its area, recorded as an 'undo'.
     if (type === 'time') { undoTime(entry); return; }
-    if (type === 'placed') { entry.back(); render(); refreshHistory(); return; }
+    if (entry.back) { entry.back(); render(); refreshHistory(); return; }
     if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
     if (type === 'goal') {
       state.goals.splice(Math.min(index, state.goals.length), 0, item);

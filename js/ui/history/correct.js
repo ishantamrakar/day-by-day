@@ -55,7 +55,7 @@ function choices(rec, getCategoryById) {
   return out;
 }
 
-export function openCorrection({ rec, sessionKey = null, longDate, getCategoryById, onSave }) {
+export function openCorrection({ rec, sessionKey = null, entity = null, longDate, getCategoryById, onSave }) {
   const options = choices(rec, getCategoryById);
   if (!options.length) return;
 
@@ -194,10 +194,12 @@ export function openCorrection({ rec, sessionKey = null, longDate, getCategoryBy
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
 
-  what.value = (sessionKey && options.find(o => o.sessionKey === sessionKey)?.id) || options[0].id;
+  // Opened from a session, or from an item's time on the timeline (`entity`).
+  const asked = options.find(o => (sessionKey ? o.sessionKey === sessionKey : entity && !o.sessionKey && o.item.ledgerId === entity));
+  what.value = (asked || options[0]).id;
   setTime(chosen().current);
   update();
   document.body.appendChild(overlay);
   // preventScroll: focusing must not scroll the page behind (§ Modals).
-  (sessionKey ? hours : what).focus({ preventScroll: true });
+  (asked ? hours : what).focus({ preventScroll: true });
 }

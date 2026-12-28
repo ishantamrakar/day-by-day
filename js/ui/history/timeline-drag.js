@@ -21,7 +21,7 @@ const LEAST_MINS = 5;
 // opts: times, hourPx, fromHour, toHour, placedOf(id), words(span), onDraw(span),
 // onPlace(block, span). See ./timeline.js.
 export function makeDraggable(tl, opts) {
-  let g = null;
+  let g = null, dragged = false;
   const dayOf = t => ({ from: t.from, to: t.now, busy: t.busy }); // as js/core/hand-times.js takes it
 
   const msAt = y => g.day.from + (opts.fromHour + (y - tl.getBoundingClientRect().top) / opts.hourPx) * HOUR;
@@ -105,11 +105,14 @@ export function makeDraggable(tl, opts) {
   }
   tl.addEventListener('pointerup', e => {
     if (!g || e.pointerId !== g.id) return;
-    const { on, block, span } = stop();
+    const { on, moved, block, span } = stop();
+    // Dragged and let go on the same block: not a tap on it (./timeline.js).
+    if (on && moved) { dragged = true; setTimeout(() => { dragged = false; }); }
     if (!on || !span) return;
     if (block) { if (span.start !== block.start) opts.onPlace(block, span); }
     else if (span.end - span.start >= LEAST_MINS * MIN) opts.onDraw(span);
   });
+  tl.addEventListener('click', e => { if (dragged) e.stopPropagation(); }, true);
   tl.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) stop(); });
   function onKey(e) {
     if (e.key !== 'Escape' || !g.on) return;

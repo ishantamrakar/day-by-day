@@ -40,7 +40,8 @@ export const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric'
 // times() → { from, now, busy }: the day as app.js dayTimes gives it.
 // opened: hours opened so far, [{ fromHour, toHour }]; onOpen(range) adds one.
 // onDraw(span, range): a block was drawn, in that stretch. onPlace(block, span): an "about" one was moved.
-export function buildTimeline({ rec, date, times, opened, onOpen, onDraw, onPlace, getCategoryById }) {
+// onEdit(block): one added by hand was tapped.
+export function buildTimeline({ rec, date, times, opened, onOpen, onDraw, onPlace, onEdit, getCategoryById }) {
   categoryOf = getCategoryById;
   const box = el('div', 'history-timeline-all');
   // Hours that don't say when, and journal entries, are ticks (H7b): they join
@@ -74,7 +75,7 @@ export function buildTimeline({ rec, date, times, opened, onOpen, onDraw, onPlac
       const from = stretches[i - 1].toHour;
       box.appendChild(opener('history-timeline-fold', `${r.fromHour - from} hours between`, { fromHour: from, toHour: r.fromHour }));
     }
-    const tl = buildStretch(r, dayStart, spells);
+    const tl = buildStretch(r, dayStart, spells, onEdit);
     makeDraggable(tl, {
       times, hourPx: HOUR_PX, fromHour: r.fromHour, toHour: r.toHour,
       placedOf: id => placed.find(p => p.id === id),
@@ -87,7 +88,7 @@ export function buildTimeline({ rec, date, times, opened, onOpen, onDraw, onPlac
   return box;
 }
 
-function buildStretch(r, dayStart, spells = []) {
+function buildStretch(r, dayStart, spells, onEdit) {
   const tl = el('div', 'history-timeline');
   // Good spells (H7b) as one soft band behind their sessions, breaks
   // included, labelled at the top.
@@ -115,7 +116,7 @@ function buildStretch(r, dayStart, spells = []) {
   const blocks = r.sessions.filter(s => !s.tick), lanes = sideBySide(blocks, (MIN_BLOCK_PX / HOUR_PX) * 60);
   r.sessions.filter(s => s.tick).forEach(s => tl.appendChild(logTick(s.log, r.fromHour)));
   blocks.forEach(s => {
-    const block = s.session ? sessionBlock(s, r.fromHour) : placedBlock(s, r.fromHour), { lane, lanes: of } = lanes.get(s);
+    const block = s.session ? sessionBlock(s, r.fromHour) : placedBlock(s, r.fromHour, onEdit), { lane, lanes: of } = lanes.get(s);
     if (of > 1) { block.style.setProperty('--lane', lane); block.style.setProperty('--lanes', of); }
     tl.appendChild(block);
   });
@@ -152,14 +153,25 @@ export const spanWords = s => `${clock(s.start)}–${clock(s.end)}${s.crossesMid
 
 // Time added by hand. Fainter with "About" when nobody said when it was: the
 // app's own guess must not look like a fact (js/core/hand-times.js).
-function placedBlock(s, fromHour) {
+// Tapping it changes or deletes it (maintainer, 2026-12-28).
+function placedBlock(s, fromHour, onEdit) {
   const cat = categoryOf(s.category);
   const block = blockAt(s, cat, fromHour);
   block.classList.add('by-hand');
   if (s.about) { block.classList.add('about'); block.dataset.placed = s.id; }
   const name = s.name || 'A task', when = `${s.about ? 'About ' : ''}${spanWords(s)}`;
   block.append(areaLabel(cat, name, 13, 'history-session-name'), el('span', 'history-session-meta', when));
-  block.title = `${name}, ${when}. Added by hand.${s.about ? ' Drag it to when it really was.' : ''}`;
+  block.title = `${name}, ${when}. Added by hand. ${s.about ? 'Drag it to when it really was, or click to change it.' : 'Click to change it.'}`;
+  block.dataset.entry = s.id;
+  block.tabIndex = 0;
+  block.setAttribute('role', 'button');
+  block.setAttribute('aria-label', `${name}, ${when}. Change or delete`);
+  block.addEventListener('click', () => onEdit(s));
+  block.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    onEdit(s);
+  });
   return block;
 }
 

@@ -110,6 +110,7 @@ function timelineSection(rec, date) {
     // around the new block.
     onDraw: (span, range) => add(date, span, () => opened.ranges.push(range)),
     onPlace: (block, span) => { ctx.placeTime(date, block, span); rerender(); },
+    onEdit: block => edit(date, block.id, rec),
   }));
   return sec;
 }
@@ -134,10 +135,39 @@ function add(date, span, onAdded = () => {}) {
   });
 }
 
-function correct(rec, sessionKey) {
+// What was added, changed or deleted: the same window, filled in. On a past
+// day, time from when that day was open is archived: that takes a correction,
+// with its reason, as before.
+function edit(date, entry, rec) {
+  const was = ctx.editableTime(date, entry);
+  if (!was) {
+    const block = rec && !rec.isToday && rec.placed.find(p => p.id === entry);
+    if (block) correct(rec, null, block.entity);
+    return;
+  }
+  const { span, hours } = was, mins = Math.round(hours * 60);
+  ctx.openLogDone({
+    title: was.held ? 'Change this time' : 'Change what you added', subtitle: date === ctx.getState().date ? 'Today' : longDate(date),
+    // Its own place is free to it.
+    day: () => { const d = ctx.dayTimes(date); return { ...d, busy: d.busy.filter(b => b.id !== entry) }; },
+    span, needsTime: true, edit: was,
+    onSave: what => {
+      const s = what.span;
+      const sameTime = what.mins === mins && (s ? !!span && s.start === span.start && s.about === !!span.about : !span);
+      if (sameTime && (was.held || (what.name === was.name && what.category === was.category))) return;
+      // Hours are kept in hundredths: 10 minutes read back isn't exactly 0.17h.
+      ctx.editTime(was, { ...what, hours: what.mins === mins ? hours : what.hours });
+      rerender();
+    },
+    onDelete: () => { ctx.deleteTime(was); rerender(); },
+  });
+}
+
+function correct(rec, sessionKey, entity = null) {
   openCorrection({
     rec,
     sessionKey,
+    entity,
     longDate: longDate(rec.date),
     getCategoryById: ctx.getCategoryById,
     onSave: c => { ctx.correctPastHours(c); rerender(); },
@@ -296,16 +326,23 @@ function itemRow(x) {
   return li;
 }
 
-// Added to this day afterwards: the one kind of row here that can go again.
+// Added to this day afterwards: the one kind of row here that can be changed,
+// or go again.
 function addedRow(q, date) {
   const li = itemRow(q);
+  const pen = el('button', 'add-time-remove history-day-item-edit');
+  pen.type = 'button';
+  pen.innerHTML = icon('pencil-simple', 14);
+  pen.title = 'Change';
+  pen.setAttribute('aria-label', `Change ${q.name}`);
+  pen.addEventListener('click', () => edit(date, q.added, null));
   const x = el('button', 'add-time-remove history-day-item-remove');
   x.type = 'button';
   x.innerHTML = icon('x', 12);
   x.title = 'Remove';
   x.setAttribute('aria-label', `Remove ${q.name}`);
   x.addEventListener('click', () => { ctx.removeAddition(date, q); rerender(); });
-  li.appendChild(x);
+  li.append(pen, x);
   return li;
 }
 

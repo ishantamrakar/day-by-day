@@ -38,8 +38,8 @@ import {
   configureColorSource as configureBlobColorSource,
 } from './js/ui/blobs.js';
 import * as AddTime from './js/ui/add-time.js';
-import { handSpans } from './js/core/hand-times.js';
-import { dayRecord, dayStartMs } from './js/core/history.js';
+import { usualStart } from './js/core/hand-times.js';
+import { addDays, dayRecord, dayStartMs } from './js/core/history.js';
 import * as CoreBackup from './js/core/backup.js';
 import * as DayTransition from './js/ui/day-transition.js';
 import * as Drag from './js/ui/drag.js';
@@ -373,7 +373,8 @@ if (tab.active) (function () {
   // Returns the hours actually applied.
   function logHours({ item = null, kind, delta, delta100, source, day, category, sessionId, note, noArea, noItem, span, of }) {
     const d = delta100 != null ? delta100 : CoreLedger.toHundredths(delta);
-    if (!d) return 0;
+    // `of`: about an entry, not an amount, so it's written even at 0h.
+    if (!d && !of) return 0;
     // getCategoryById falls back to General for an unknown id, so the entry
     // names the area that really took the hours.
     const cat = getCategoryById(category || (item && item.category) || 'general');
@@ -400,19 +401,19 @@ if (tab.active) (function () {
     return logHours({ ...opts, span, item, kind, delta100, source });
   }
 
-  // Today so far, for saying when hand-added time happened (js/ui/day-strip.js):
-  // its focus sessions and the time already placed by hand.
-  function dayTimes() {
-    const from = dayStartMs(state.date), rec = dayRecord(state.date, { today: state });
-    const taken = (start, end, category, name) => ({ start, end, name, color: getCategoryById(category).color });
-    return {
-      from,
-      now: Math.max(from, Date.now()),
-      busy: [
-        ...rec.sessions.map(s => taken(s.start, s.end, s.session.category || 'general', s.session.goalName || 'Focus')),
-        ...handSpans(ledger, state.date).map(s => taken(s.start, s.end, s.category, s.name)),
-      ],
-    };
+  // A day, for saying when hand-added time happened (js/ui/day-strip.js): its
+  // focus sessions and the time already placed by hand. Today so far, or the
+  // whole of a past day.
+  function dayTimes(date = state.date) {
+    const past = date !== state.date, from = dayStartMs(date);
+    const rec = dayRecord(date, { history: past ? CoreState.loadHistory() : [], today: state, ledger });
+    const taken = (s, category, name) => ({ id: s.id, start: s.start, end: s.end, name, color: getCategoryById(category).color });
+    const busy = rec ? [
+      ...rec.sessions.map(s => taken(s, s.session.category || 'general', s.session.goalName || 'Focus')),
+      ...rec.placed.map(s => taken(s, s.category, s.name)),
+    ] : [];
+    if (past) return { from, now: dayStartMs(addDays(date, 1)), busy, usual: usualStart({ from, busy }) };
+    return { from, now: Math.max(from, Date.now()), busy };
   }
 
   // The Add time window (js/ui/add-time.js).
@@ -435,9 +436,56 @@ if (tab.active) (function () {
       undoTime(entry);
     };
   }
-  function undoTime({ item, kind, hoursTaken, of }) {
-    logHours({ item, kind, delta: hoursTaken, source: 'undo', of });
-    saveState(); render();
+  // day: on a past day's addition; otherwise the open day.
+  function undoTime({ item, kind, hoursTaken, of, day }) {
+    logHours({ item, kind, delta: hoursTaken, source: 'undo', of, day });
+    saveState(); render(); refreshHistory();
+  }
+
+  // ── From History → Day (2026-12-28) ──
+  // Undo can be a tap everywhere there, not only on touch: what changed may
+  // have been scrolled past.
+  function pushWithToast(entry) {
+    undoStack.push(entry);
+    if (!isTouchScreen()) showUndoToast(entry, { undo: () => undoLast(), isTop: e => undoStack[undoStack.length - 1] === e });
+  }
+
+  // Something done and never logged. Today's goes where it always does (a task
+  // of today's, or Done today). A past day's is an entry on that day and
+  // nothing else: the archive stays as it was (js/core/additions.js).
+  function addDone({ day, name, category, hours, span, task }) {
+    if (day > state.date) return;
+    if (day === state.date) {
+      if (task && isLiveItem(task)) addTime('task', task, hours, span);
+      else addQuickDone(name, hours, category === 'general' ? null : category, span);
+      return;
+    }
+    // The day may have turned over behind the window, taking `task` with it: it
+    // is then something done on the day that was open.
+    addHours({ name, category: task ? task.category || 'general' : category, hours: 0 }, 'quick', hours, 'past', { day, span });
+    render();
+  }
+
+  // An addition taken back. Its hours as they are now: a correction since then
+  // goes with it. `item`: as dayRecord lists it.
+  function removeAddition(day, item) {
+    const standIn = { name: item.name, category: item.category, ledgerId: item.ledgerId, hours: item.hours };
+    const hoursTaken = -logHours({ item: standIn, kind: 'quick', delta: -item.hours, source: 'delete', day, of: item.added });
+    pushWithToast({ type: 'time', item: standIn, kind: 'quick', hoursTaken, of: item.added, day, label: 'Removed' });
+    render();
+  }
+
+  // An "about" time dragged to when it was (`block`: from rec.placed): exact
+  // from now on, its amount untouched. The record is only appended to, so this
+  // is an entry pointing at the first, and so is going back.
+  function placeTime(day, block, span) {
+    const say = s => logHours({
+      item: { name: block.name, category: block.category, ledgerId: block.entity }, kind: block.kind,
+      delta100: 0, source: 'placed', day, of: block.id, span: s, noArea: true,
+    });
+    say({ start: span.start, end: span.end });
+    pushWithToast({ type: 'placed', back: () => say({ start: block.start, end: block.end, about: block.about }), label: 'Time moved' });
+    render();
   }
 
   // An item filed under another life area takes its hours with it: out of the
@@ -1001,7 +1049,8 @@ if (tab.active) (function () {
     isPhone: () => Sidebar.isMobileLayout(),
     addOnPhone: id => AddSheet.runChoice({ distractions: 'distraction', journal: 'win', backlog: 'backlog' }[id]),
   });
-  // History → Day reads the archive and the open day; it never writes.
+  // History → Day reads the archive and the open day. What it changes goes
+  // through the hours record, never into the archive's hours.
   configureDay({
     getState: () => state,
     loadHistory: CoreState.loadHistory,
@@ -1010,6 +1059,9 @@ if (tab.active) (function () {
     correctPastHours,
     recordReview,
     setPastProgress,
+    dayTimes, addDone, removeAddition, placeTime,
+    getGoals: () => state.goals,
+    openLogDone: opts => openLogDoneModal(opts),
   });
   configureWeek({
     getState: () => state,
@@ -1226,6 +1278,7 @@ if (tab.active) (function () {
     // Deletes that took hours away recorded what they took: exactly that goes
     // back, on the item and its area, recorded as an 'undo'.
     if (type === 'time') { undoTime(entry); return; }
+    if (type === 'placed') { entry.back(); render(); refreshHistory(); return; }
     if (hoursTaken) logHours({ item, kind, delta: hoursTaken, source: 'undo' });
     if (type === 'goal') {
       state.goals.splice(Math.min(index, state.goals.length), 0, item);

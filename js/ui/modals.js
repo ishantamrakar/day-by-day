@@ -941,7 +941,14 @@ export function openTaskDetailModal(initial, onConfirm) {
   focusFirstField(overlay, taskInput, 60, () => taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length));
 }
 
-export function openLogDoneModal() {
+// Something finished: today's (the + sheet, Done today), or, with `opts`, one
+// added from History (js/ui/history/day.js):
+//   title, subtitle   what the window says it is
+//   day, span         as makeTimePicker
+//   needsTime         no Add without an amount
+//   tasks             goals the time may go to instead of something new
+//   onSave({ name, category, hours, span, task })
+export function openLogDoneModal(opts = {}) {
   closeQuickAdd();
   closeModal();
 
@@ -962,7 +969,9 @@ export function openLogDoneModal() {
   badge.style.background = 'rgba(var(--accent-rgb),0.15)';
   badge.style.border = '1.5px solid rgba(var(--accent-rgb),0.35)';
   const titleBlock = document.createElement('div');
-  titleBlock.innerHTML = '<div class="quick-add-title">Log completed task</div><div class="quick-add-subtitle">Something you already finished today</div>';
+  titleBlock.innerHTML = '<div class="quick-add-title"></div><div class="quick-add-subtitle"></div>';
+  titleBlock.firstChild.textContent = opts.title || 'Log completed task';
+  titleBlock.lastChild.textContent = opts.subtitle || 'Something you already finished today';
   const closeBtn = document.createElement('button');
   closeBtn.className = 'cat-modal-close';
   closeBtn.style.marginLeft = 'auto';
@@ -979,7 +988,7 @@ export function openLogDoneModal() {
   taskInput.placeholder = 'What did you get done?';
   taskInput.maxLength = 100;
   // Pre-fill from the text input if something was typed there
-  if (ctx.quickInputEl && ctx.quickInputEl.value.trim()) {
+  if (!opts.onSave && ctx.quickInputEl && ctx.quickInputEl.value.trim()) {
     taskInput.value = ctx.quickInputEl.value.trim();
     ctx.quickInputEl.value = '';
   }
@@ -993,17 +1002,52 @@ export function openLogDoneModal() {
   ctx.activeCategories().forEach(cat => {
     const chip = document.createElement('button');
     chip.className = 'quick-add-dest-chip' + (cat.id === selectedCatId ? ' active' : '');
+    chip.dataset.cat = cat.id;
     chip.innerHTML = `${areaIcon(cat, 14)}<span>${cat.name}</span>`;
-    chip.addEventListener('click', () => {
-      selectedCatId = cat.id;
-      catRow.querySelectorAll('.quick-add-dest-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-    });
+    chip.addEventListener('click', () => { selectedCatId = cat.id; paintCats(selectedCatId); });
     catRow.appendChild(chip);
+  });
+  function paintCats(id) { catRow.querySelectorAll('.quick-add-dest-chip').forEach(c => c.classList.toggle('active', c.dataset.cat === id)); }
+
+  // One of today's tasks instead: its name and area show, held still, so
+  // nothing in the window moves.
+  let task = null, typed = '';
+  const taskRow = document.createElement('div');
+  taskRow.className = 'quick-add-dest-row quick-add-task-row';
+  const pickTask = t => {
+    if (!task) typed = taskInput.value;
+    task = t;
+    taskInput.value = t ? t.name : typed;
+    taskInput.disabled = !!t;
+    catRow.inert = !!t;
+    paintCats(t ? t.category || 'general' : selectedCatId);
+    [...taskRow.children].forEach(c => c.setAttribute('aria-pressed', String(c._task === t)));
+    [...taskRow.children].forEach(c => c.classList.toggle('active', c._task === t));
+    picker.refresh();
+  };
+  const tasks = opts.tasks || [];
+  if (tasks.length) [null, ...tasks].forEach(t => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'quick-add-dest-chip';
+    chip._task = t;
+    const label = document.createElement('span');
+    label.textContent = t ? t.name : 'Something new';
+    if (t) chip.innerHTML = areaIcon(ctx.getCategoryById(t.category || 'general'), 14);
+    chip.append(label);
+    chip.addEventListener('click', () => pickTask(t));
+    taskRow.append(chip);
   });
 
   // How long it took, and when. Optional: a win without time is still a win.
-  const picker = makeTimePicker({ day: ctx.dayTimes, maxMins: () => 24 * 60 });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'btn btn-primary';
+  addBtn.textContent = opts.onSave ? 'Add' : 'Mark as done';
+  const picker = makeTimePicker({
+    day: opts.day || ctx.dayTimes, span: opts.span,
+    maxMins: () => Math.max(0, Math.floor((24 - ((task && task.hours) || 0)) * 60)),
+    onChange: mins => { addBtn.disabled = !mins && !!(opts.needsTime || task); },
+  });
 
   // Actions
   const actions = document.createElement('div');
@@ -1012,23 +1056,28 @@ export function openLogDoneModal() {
   cancelBtn.className = 'btn btn-ghost';
   cancelBtn.textContent = 'Cancel';
   cancelBtn.addEventListener('click', closeQuickAdd);
-  const addBtn = document.createElement('button');
-  addBtn.className = 'btn btn-primary';
-  addBtn.textContent = 'Mark as done';
 
   function confirmLog() {
+    if (addBtn.disabled) return;
     const name = taskInput.value.trim();
     if (!name) { taskInput.focus({ preventScroll: true }); return; }
     // Records the hours too (js/ui/done-today.js addQuickDone).
-    ctx.addQuickDone(name, picker.getHours(), selectedCatId !== 'general' ? selectedCatId : null, picker.getSpan());
+    if (opts.onSave) opts.onSave({ name, category: selectedCatId, hours: picker.getHours(), span: picker.getSpan(), task });
+    else ctx.addQuickDone(name, picker.getHours(), selectedCatId !== 'general' ? selectedCatId : null, picker.getSpan());
     closeQuickAdd();
   }
 
   addBtn.addEventListener('click', confirmLog);
-  taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmLog(); } if (e.key === 'Escape') closeQuickAdd(); });
+  taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmLog(); } });
+  // Wherever the focus is: the name can be held still, and then has none.
+  document.addEventListener('keydown', function onKey(e) {
+    if (!overlay.isConnected) document.removeEventListener('keydown', onKey);
+    else if (e.key === 'Escape') { e.preventDefault(); closeQuickAdd(); }
+  });
   actions.append(cancelBtn, addBtn);
 
-  modal.append(header, inputRow, catRow, picker.el, actions);
+  if (tasks.length) { modal.append(header, taskRow, inputRow); pickTask(null); } else modal.append(header, inputRow);
+  modal.append(catRow, picker.el, actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) closeQuickAdd(); });

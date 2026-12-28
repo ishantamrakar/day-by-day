@@ -468,10 +468,9 @@ function areaDays({ history, today, ledger }) {
   });
   const todayDate = today && today.date;
   const days = new Map(); // dayNum → { hours100: {area: n}, sessions: {area: [...]} }
-  recordedDays(history, todayDate).forEach(date => {
-    const rec = date === todayDate
-      ? dayRecord(date, { today })
-      : dayRecord(date, { history: [byDate.get(date)], ledger: ledgerByDay.get(date) || [] });
+  recordedDays(history, todayDate, ledger).forEach(date => {
+    const entries = ledgerByDay.get(date) || [];
+    const rec = dayRecord(date, date === todayDate ? { today, ledger: entries } : { history: [byDate.get(date)], ledger: entries });
     if (!rec) return;
     const hours100 = {};
     rec.areas.forEach(a => { if (a.hours > 0) hours100[a.category] = Math.round(a.hours * 100); });
@@ -493,6 +492,13 @@ function areaDays({ history, today, ledger }) {
         shared: areas.size > 1,
       };
       areas.forEach(a => { (sessions[a] = sessions[a] || []).push(ev); });
+    });
+    // Time added by hand says how you work too, but only where the user said
+    // when it was: an "about" is the app's own guess (maintainer, 2026-12-28).
+    // No one rated its focus, so it has none.
+    rec.placed.forEach(p => {
+      if (p.about || !(p.minutes > 0)) return;
+      (sessions[p.category] = sessions[p.category] || []).push({ startHour: new Date(p.start).getHours(), minutes: p.minutes, focusPct: null, shared: false });
     });
     days.set(dayNum(date), { hours100, sessions });
   });

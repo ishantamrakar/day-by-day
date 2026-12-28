@@ -40,6 +40,8 @@ export const SOURCES = [
   // entry here, never an edit of the archive (maintainer).
   'correction',  // hours on a past day corrected, with the user's reason (note)
   'review',      // an auto-closed session looked at and kept as is (0h)
+  'past',        // something done on a past day, added on History afterwards (2026-12-28, js/core/additions.js)
+  'placed',      // when an 'about' time really happened (0h; `of`: its entry, js/core/hand-times.js)
 ];
 
 // What an entry is about. 'area' is only the opening balance of a life area:
@@ -81,7 +83,7 @@ export function makeEntry({ at = Date.now(), day, kind, entity = null, name = ''
   if (note) e.note = note;
   if (noArea) e.noArea = true;
   if (noItem) e.noItem = true;
-  if (of) e.of = of; // the entry a 'delete' takes away, or its 'undo' puts back
+  if (of) e.of = of; // the entry a 'delete' takes away, its 'undo' puts back, or a 'placed' says when
   // When hand-added time happened, if it's known (js/core/hand-times.js).
   if (span) {
     e.startedAt = span.start;

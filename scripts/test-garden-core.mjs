@@ -526,11 +526,34 @@ console.log('\nGarden: the archive keeps each day\'s focus areas');
   check('(history lives under its key)', mem.has(HISTORY_KEY), true);
 }
 
+// --- Time added by hand --------------------------------------------------------
+// Exact times say how you work; the app's own guess ("about") must not, or a
+// whole day logged at 9pm makes an evening plant (maintainer, 2026-12-28).
+console.log('\nGarden: time added by hand');
+{
+  const hand = (i, hm, extra = {}) => ({ id: `h${i}`, day: d(i), kind: 'task', entity: `t${i}`, name: 'career work', category: 'career', delta100: 100, source: 'hand', startedAt: at(i, hm), endedAt: at(i, hm) + 3600e3, ...extra });
+  const worked = run(0, 5, i => day(i, { hours: { career: 1 }, focus: ['career'] }));
+  const kind = ledger => plot(garden(worked, 5, { ledger })).plants[0].species;
+  check('exact mornings → Dawnpane; "about" ones, or no times at all, don\'t',
+    [kind(run(0, 5, i => hand(i, '09:00'))), kind(run(0, 5, i => hand(i, '09:00', { about: true }))), kind([])], ['dawnpane', 'evenleaf', 'evenleaf']);
+  check('…and one said afterwards when it was counts from there',
+    kind(run(0, 5, i => [hand(i, '09:00', { about: true }), { ...hand(i, '20:00'), id: `p${i}`, delta100: 0, source: 'placed', of: `h${i}`, noArea: true }]).flat()), 'lanternbell');
+  const facts = plot(garden(worked, 5, { ledger: run(0, 5, i => hand(i, '09:00')) })).plants[0].facts;
+  check('…with no focus % made up for it', [facts.sessions, facts.focusPct], [5, null]);
+
+  const openDay = { date: d(4), goals: [{ name: 'career work', category: 'career', hours: 1 }], quickDone: [], distractions: [], focusSessions: [], focusCategoryIds: ['career'] };
+  const today = garden(worked.slice(0, 4), 4, { today: openDay, ledger: run(0, 5, i => hand(i, '09:00')) });
+  check('today\'s count too', plot(today).plants.map(p => [p.species, p.facts.sessions]), [['dawnpane', 5]]);
+
+  const added = { ...hand(6, '09:00'), kind: 'quick', source: 'past' };
+  check('a day that is only in the hours record counts', [plot(garden(worked, 7)).lastTendedDay, plot(garden(worked, 7, { ledger: [added] })).lastTendedDay], [d(4), d(6)]);
+}
+
 // --- Deterministic and fast --------------------------------------------------
 console.log('\nGarden: deterministic and fast');
 {
-  // Two years, eight areas, three sessions a day, a correction every ten
-  // days; a7 and a8 are left alone after the first year, so their plants are
+  // Two years, eight areas, three sessions a day, time by hand, a correction every
+  // ten days; a7 and a8 are left alone after the first year, so their plants are
   // lost and can be replanted. Pinned randomness (an LCG), so every run builds the same history.
   let seed = 42;
   const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -551,6 +574,9 @@ console.log('\nGarden: deterministic and fast');
     }
     history.push(day(i, { hours, focus, sessions }));
     if (i % 10 === 0) ledger.push({ day: d(i), kind: 'task', name: `${Object.keys(hours)[0]} work`, category: Object.keys(hours)[0], delta100: 10, source: 'correction', noItem: true });
+    // Time added by hand most days, and something forgotten now and then.
+    ledger.push({ id: `h${i}`, day: d(i), kind: 'task', entity: `t${i}`, name: 'By hand', category: active[i % active.length], delta100: 50, source: 'hand', startedAt: at(i, '08:00'), endedAt: at(i, '08:30') });
+    if (i % 7 === 0) ledger.push({ id: `p${i}`, day: d(i), kind: 'quick', entity: `q${i}`, name: 'Forgotten', category: active[0], delta100: 50, source: 'past' });
   }
   const input = JSON.stringify({ history, ledger, cats });
   const a = garden(history, 730, { categories: cats, ledger });

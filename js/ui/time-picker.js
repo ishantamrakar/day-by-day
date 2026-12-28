@@ -19,8 +19,9 @@ const PRESETS = [[10, '10m'], [15, '15m'], [30, '30m'], [60, '1h'], [120, '2h']]
 // day, color, maxMins: as makeDayStrip. empty (optional): what shows where the
 // strip goes while there's no amount; the room is kept, so nothing moves under
 // the finger when one is picked.
+// span (optional): the time it opens with, as said, not a guess.
 // Returns { el, getMins, getHours, getSpan, refresh }; refresh: the day changed.
-export function makeTimePicker({ day, color, maxMins, empty = null, onChange = () => {} }) {
+export function makeTimePicker({ day, color, maxMins, empty = null, span = null, onChange = () => {} }) {
   let mins = 0;
 
   const el = document.createElement('div');
@@ -82,5 +83,6 @@ export function makeTimePicker({ day, color, maxMins, empty = null, onChange = (
   }
 
   paint();
+  if (span) strip.place(span);
   return { el, getMins: () => mins, getHours: () => mins / 60, getSpan: strip.getSpan, refresh: () => set(mins) };
 }

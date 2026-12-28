@@ -49,7 +49,7 @@ export function renderMonth(panel, { goToDay } = {}) {
 
   panel.innerHTML = '';
   const root = el('div', 'history-month');
-  root.appendChild(buildNav(start, isThisMonth, recordedDays(history, state.date)));
+  root.appendChild(buildNav(start, isThisMonth, recordedDays(history, state.date, ctx.getLedger())));
 
   if (mo.empty) {
     const quiet = el('div', 'history-day-quiet');

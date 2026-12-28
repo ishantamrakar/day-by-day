@@ -5,7 +5,7 @@
 // logs a whole day at 9pm becomes an evening worker. And times must never
 // overlap, nor change how much was added.
 import { runSuite, booted, getGoals, newContext, markOnboarded, settled, pickTime } from './harness.mjs';
-import { MIN, latestSpan, nearestSpan, stepSpan, stretchSpan, handSpans, itemTimes } from '../js/core/hand-times.js';
+import { MIN, latestSpan, nearestSpan, stepSpan, stretchSpan, dragSpan, usualStart, handSpans, itemTimes } from '../js/core/hand-times.js';
 import { dayRecord, sideBySide } from '../js/core/history.js';
 
 const at = (h, m = 0) => (h * 60 + m) * MIN;
@@ -41,6 +41,27 @@ await runSuite('When hand-added time happened', 8352, async ({ page, check }) =>
   check('one entry taken back: that one goes, not the newest; undone, it returns', [
     blocks(nine, two, e(-100, 'delete', { of: nine.id })), blocks(nine, two, e(-100, 'delete', { of: nine.id }), e(100, 'undo', { of: nine.id })),
   ], [['14:00-15:00'], ['9:00-10:00', '14:00-15:00']]);
+  // An "about" one said afterwards when it was (dragged on History's timeline).
+  const said3 = (of, a, extra = {}) => e(0, 'placed', { of: of.id, startedAt: a, endedAt: a + 60 * MIN, noArea: true, ...extra });
+  const placedAt = (...entries) => handSpans(entries, 'd').map((b) => [show(b), b.about]);
+  const moved = said3(two, at(16));
+  check('placed: there from then on, exact; the last word holds, and a word taken back is "about" again', [
+    placedAt(two, moved), placedAt(two, moved, said3(two, at(8))), placedAt(two, moved, said3(two, at(14), { about: true })),
+  ], [[['16:00-17:00', false]], [['8:00-9:00', false]], [['14:00-15:00', true]]]);
+  check('…taken away it goes, undone it is back where it was said to be, and it shortens like any other', [
+    placedAt(two, moved, e(-100, 'delete', { of: two.id })), placedAt(two, moved, e(-100, 'delete', { of: two.id }), e(100, 'undo', { of: two.id })),
+    placedAt(two, moved, e(-50, 'edit')),
+  ], [[], [['16:00-17:00', false]], [['16:00-16:30', false]]]);
+  check('…and its amount is what it was', itemTimes([two, moved], 'x').map((t) => [t.hours100, show(t), t.about]), [[100, '16:00-17:00', false]]);
+
+  check('a drag: on the 5 minutes, either way, stopping at what is beside it, nowhere on what is taken', [
+    show(dragSpan(day, at(10, 2), at(10, 33))), show(dragSpan(day, at(10, 30), at(10, 10))), show(dragSpan(day, at(8), at(9, 40))), dragSpan(day, at(9, 30), at(11)),
+  ], ['10:00-10:35', '10:10-10:30', '8:00-9:00', null]);
+  const usual = (...busy) => { const m = usualStart({ from: 0, busy }) / MIN; return `${Math.floor(m / 60)}:${m % 60}`; };
+  check('a past day\'s guess: after its last thing, else mid-morning; never late at night', [
+    usual(), usual(span(at(9), at(14, 15)), span(at(7), at(8))), usual(span(at(21), at(23))),
+  ], ['10:0', '14:15', '10:0']);
+
   const sum = (...l) => itemTimes(l, 'x').reduce((t, x) => t + x.hours100, 0);
   check('an item\'s times add up to its hours, whatever happened to them', [
     sum(nine, two), sum(nine, two, e(-150, 'edit')), sum(nine, two, e(-100, 'delete', { of: two.id }), e(-30, 'edit')),

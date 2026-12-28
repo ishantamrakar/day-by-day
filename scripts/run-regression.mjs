@@ -47,6 +47,7 @@ const SUITES = [
   'scripts/test-garden-page.mjs',    //   9s (local, 2026-12-25)
   'scripts/test-rollover.mjs',       //   5s
   'scripts/test-hand-times.mjs',     //   5s (local, 2026-12-26)
+  'scripts/test-past-days.mjs',      //   6s (local, 2026-12-28)
   'scripts/test-sidebar.mjs',        //   3s (local, 2026-12-26)
   'scripts/test-quiet-today.mjs',    //   9s (local, 2026-12-16)
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)

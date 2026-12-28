@@ -4218,6 +4218,13 @@ html.booting #main-content { transition: none !important; }
   color: var(--primary);
 }
 
+/* Something new, or one of today's tasks (History's add window). */
+.quick-add-modal:has(.time-picker) { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.quick-add-task-row .quick-add-dest-chip { max-width: 100%; }
+.quick-add-task-row .quick-add-dest-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-add-input:disabled { opacity: 0.6; }
+.quick-add-dest-row[inert] { opacity: 0.6; }
+
 /* Repeatable toggle row */
 .quick-add-repeat-row {
   display: flex;
@@ -8162,10 +8169,46 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* The timeline: hour lines with a label column, sessions placed absolutely
    (top and height from js, one hour = HOUR_PX in day.js). */
+.history-timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.history-timeline-head .history-day-section-title { margin-bottom: 0; }
+.history-add-btn { min-height: 40px; padding: 8px 14px; color: var(--primary); }
+.history-day-quiet .history-add-btn { margin-top: 20px; }
 .history-timeline {
   position: relative;
   margin-left: 64px;
+  /* Dragging adds or moves (js/ui/history/timeline-drag.js). A finger still
+     scrolls: it has to hold first. */
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
+.history-session { cursor: default; }
+.history-session.about { cursor: grab; }
+.history-timeline--dragging, .history-timeline--dragging .history-session { cursor: grabbing; }
+/* The block being drawn. Solid at once under a held finger: the hold took. */
+.history-draft {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-height: 2px;
+  padding: 0 12px;
+  overflow: visible;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 22%, var(--surface-solid));
+  box-shadow: inset 0 0 0 1.5px var(--primary), 0 4px 14px rgba(var(--shadow-rgb), 0.14);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+  pointer-events: none;
+}
+.history-timeline-hint { font-size: var(--fs-small); color: var(--text-muted); margin-bottom: 18px; }
 .history-timeline-hour {
   position: absolute;
   left: 0;
@@ -8181,15 +8224,30 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text-muted);
 }
 /* A long empty gap between stretches, folded into one quiet line. */
-.history-timeline-fold {
+.history-timeline-fold, .history-timeline-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 64px);
+  min-height: 32px;
   margin: 14px 0 14px 64px;
   padding: 6px 12px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  cursor: pointer;
   border-top: 1px dashed rgba(var(--ink-rgb), 0.12);
   border-bottom: 1px dashed rgba(var(--ink-rgb), 0.12);
   font-size: var(--fs-label);
   color: var(--text-muted);
   text-align: center;
 }
+/* Before the first stretch and after the last: quieter, no lines. */
+.history-timeline-more { border-color: transparent; }
+.history-timeline-more.earlier svg { transform: rotate(180deg); }
+:is(.history-timeline-fold, .history-timeline-more):hover { color: var(--primary); }
+:is(.history-timeline-fold, .history-timeline-more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .history-session {
   position: absolute;
   /* Side by side when short and close together (sideBySide, js/core/history.js). */
@@ -8220,6 +8278,14 @@ html:not([data-view="history"]) #history-view { display: none; }
   border-left-color: color-mix(in srgb, var(--cat-color, var(--primary)) 45%, var(--surface-solid));
   background: color-mix(in srgb, var(--cat-color, var(--primary)) 6%, var(--surface-solid));
   box-shadow: none;
+}
+/* …while it's dragged to when it was: lifted, over its neighbours. */
+.history-session.placing {
+  z-index: 2;
+  --lane: 0 !important;
+  --lanes: 1 !important;
+  box-shadow: inset 0 0 0 1.5px var(--cat-color, var(--primary)), 0 4px 14px rgba(var(--shadow-rgb), 0.14);
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 18%, var(--surface-solid));
 }
 .history-session-name {
   font-size: var(--fs-small);
@@ -8259,6 +8325,7 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text);
 }
 .history-day-item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.history-day-item-remove { flex-shrink: 0; margin: -4px -6px -4px -8px; }
 .history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
 .history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
 .history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }
@@ -8769,7 +8836,7 @@ html.no-spell-glow .spell-glow { display: none; }
   .history-day-heading { flex-basis: calc(100% - 92px); }
   .history-day-pick { width: 100%; }
   .history-timeline { margin-left: 56px; }
-  .history-timeline-fold { margin-left: 56px; }
+  .history-timeline-fold, .history-timeline-more { margin-left: 56px; width: calc(100% - 56px); min-height: 40px; }
   .history-week-chart { gap: 2px; }
   .history-session { left: 2px; right: 0; }
 }

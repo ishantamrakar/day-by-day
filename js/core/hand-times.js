@@ -72,6 +72,27 @@ export function stretchSpan(day, span, edge, t, maxMins) {
   return { start: span.start, end: Math.min(room.end, span.start + most, Math.max(span.start + least, t)) };
 }
 
+// Where time added to a past day goes until someone says: after the last thing
+// that day, or mid-morning when that's empty or already late. "Just now", today's
+// rule, would put every forgotten hour at 11pm (maintainer, 2026-12-28).
+const MID_MORNING_HOURS = 10, LATE_HOURS = 20;
+export function usualStart({ from, busy = [] }) {
+  const last = Math.max(0, ...busy.map(b => b.end));
+  return last > from && last <= from + LATE_HOURS * 60 * MIN ? Math.ceil(last / MIN) * MIN : from + MID_MORNING_HOURS * 60 * MIN;
+}
+
+export const snap = t => Math.round(t / (STEP_MIN * MIN)) * STEP_MIN * MIN;
+
+// From where a drag began to where it is now, both on the 5 minutes, inside
+// the free stretch it began in: it stops at what's beside it. null when that
+// spot is taken.
+export function dragSpan(day, from, to) {
+  const room = freeStretches(day).find(s => s.start <= from && from <= s.end);
+  if (!room) return null;
+  const [a, b] = [from, to].map(t => Math.min(room.end, Math.max(room.start, snap(t))));
+  return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+
 export const endsNow = (span, now) => now - span.end < JUST_NOW_MS;
 
 // What's left of the time each item was given, from the hours record alone:
@@ -90,6 +111,14 @@ function replay(entries) {
     const it = items.get(key);
     // Filed under another area: its times go along (app.js moveHours).
     if (e.source === 'move') { if (e.delta100 > 0) it.category = e.category; return; }
+    // Said afterwards when it was: the latest one holds. `left`: how much the
+    // time was then, so what's taken off later shortens this as it would the
+    // first one.
+    if (e.source === 'placed') {
+      const c = it.chunks.find(x => x.entry.id === e.of);
+      if (c) c.placed = { startedAt: e.startedAt, endedAt: e.endedAt, about: e.about, delta100: c.left };
+      return;
+    }
     if (e.source === 'undo' && e.of) {
       const was = it.one.get(e.of);
       if (was) it.chunks.splice(was.i, 0, was.c); // back where it was
@@ -117,7 +146,8 @@ function replay(entries) {
 }
 
 // When a chunk happened, or null when nobody knows.
-function chunkSpan({ left, entry: e }) {
+function chunkSpan({ left, entry, placed }) {
+  const e = placed || entry;
   if (!Number.isFinite(e.startedAt) || !(e.endedAt > e.startedAt)) return null;
   const end = left >= e.delta100 ? e.endedAt : e.startedAt + Math.round((e.endedAt - e.startedAt) * left / e.delta100);
   return { start: e.startedAt, end, about: !!e.about };

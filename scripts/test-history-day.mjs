@@ -11,7 +11,7 @@
 // were kept (approximate), one closed automatically, a quiet day, today live,
 // and moving between days with the arrows and the date field.
 import { runSuite, booted, addGoal } from './harness.mjs';
-import { sessionSpan, dayRecord, recordedDays, stepDay, timelineStretches } from '../js/core/history.js';
+import { sessionSpan, dayRecord, recordedDays, earliestDay, stepDay, timelineStretches, withOpened, weekRecord } from '../js/core/history.js';
 
 const MIN = 60 * 1000;
 
@@ -47,9 +47,36 @@ await runSuite('History day: the rules', 8328, async ({ check }) => {
   check('recorded days, oldest first, the open day included', days, ['2026-03-01', '2026-03-04', '2026-03-10']);
   check('the arrows step over days with nothing recorded', [stepDay(days, '2026-03-10', -1), stepDay(days, '2026-03-04', 1), stepDay(days, '2026-03-01', -1)],
     ['2026-03-04', '2026-03-10', null]);
+  // Added afterwards: a day of its own in the hours record, never in the archive.
+  const past = (id, date, extra = {}) => ({ id, day: date, kind: 'quick', entity: `x${id}`, name: `Thing ${id}`, category: 'chores', delta100: 150, source: 'past', ...extra });
+  const nine = new Date('2026-03-05T09:00:00').getTime();
+  const ledger = [past('a', '2026-03-05', { startedAt: nine, endedAt: nine + 90 * MIN }), past('b', '2026-03-04')];
+  const fifth = dayRecord('2026-03-05', { history: [], ledger });
+  check('added to a day the app was never opened: that day has it, as something done, with its hours and its block',
+    [fifth.empty, fifth.quick.map((q) => [q.name, q.hours, q.added]), fifth.areas, fifth.placed.map((p) => [p.startMin, p.minutes])],
+    [false, [['Thing a', 1.5, 'a']], [{ category: 'chores', hours: 1.5 }], [[540, 90]]]);
+  const archived = [{ date: '2026-03-04', quickDone: [{ name: 'Dishes', category: 'chores', hours: 0.5 }] }];
+  const asStored = JSON.stringify(archived);
+  const fourth = dayRecord('2026-03-04', { history: archived, ledger });
+  check('added to an archived day: beside what it had, and the archive is untouched',
+    [fourth.quick.map((q) => q.name), fourth.totalHours, fourth.logs.length, JSON.stringify(archived) === asStored], [['Dishes', 'Thing b'], 2, 0, true]);
+  const off = { id: 'c', day: '2026-03-05', kind: 'quick', entity: 'xa', delta100: -150, source: 'delete', of: 'a' };
+  const back = { ...off, id: 'd', delta100: 150, source: 'undo' };
+  check('taken away again: the day holds nothing, and isn\'t a recorded day; undone: both', [
+    dayRecord('2026-03-05', { history: [], ledger: [...ledger, off] }), recordedDays([], '2026-03-10', [...ledger, off]),
+    dayRecord('2026-03-05', { history: [], ledger: [...ledger, off, back] }).totalHours, recordedDays([], '2026-03-10', [...ledger, off, back]),
+  ], [null, ['2026-03-04', '2026-03-10'], 1.5, ['2026-03-04', '2026-03-05', '2026-03-10']]);
+  const fix = { id: 'e', day: '2026-03-05', kind: 'quick', entity: 'xa', name: 'Thing a', category: 'chores', delta100: -50, source: 'correction', noItem: true };
+  check('corrected like anything else on a past day', dayRecord('2026-03-05', { history: [], ledger: [...ledger, fix] }).quick[0].hours, 1);
+  const wk = weekRecord('2026-03-02', { history: archived, ledger });
+  check('the week has them', [wk.totalHours, wk.tasksDone, wk.daysWithHours], [3.5, 3, 2]);
+  check('a day can be opened a year back, or to the first recorded day', [earliestDay(['2026-03-01'], '2026-03-10'), earliestDay(['2024-01-01'], '2026-03-10')], ['2025-03-10', '2024-01-01']);
+
   const stretch = (list) => timelineStretches(list).map((r) => [r.fromHour, r.toHour, r.sessions.length]);
   check('sessions far apart: two stretches, the empty hours between them folded', stretch(rec.sessions), [[10, 12, 1], [23, 25, 1]]);
   check('sessions under 3 hours apart share one stretch', stretch([{ startMin: 600, endMin: 660 }, { startMin: 780, endMin: 840 }]), [[10, 14, 2]]);
+  const open = (...ranges) => withOpened(timelineStretches(rec.sessions), ranges.map(([fromHour, toHour]) => ({ fromHour, toHour }))).map((r) => [r.fromHour, r.toHour, r.sessions.length]);
+  check('hours opened join what they touch: the gap between makes one stretch, earlier hours lengthen the first', [open([12, 23]), open([6, 10])], [[[10, 25, 2]], [[6, 12, 1], [23, 25, 1]]]);
   check('a short session still gets a 2-hour stretch', stretch([{ startMin: 600, endMin: 630 }]), [[10, 12, 1]]);
 });
 

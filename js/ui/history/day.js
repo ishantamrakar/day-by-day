@@ -1,29 +1,23 @@
-// UI: History → Day. Any recorded day: its focus sessions on a timeline,
-// what got done, and its hours by life area. A past day can't be edited; its
-// hours change only through a correction or a review (H4b, 2026-12-10), both
-// entries in the hours record (window: ./correct.js). Today is edited on the
-// Today page, as always.
+// UI: History → Day. Any day: its focus sessions on a timeline
+// (./timeline.js), what got done, and its hours by life area. A past day's
+// record can't be edited: what changes it is an entry in the hours record, a
+// correction or a review (window: ./correct.js), or something forgotten added
+// afterwards (2026-12-28). Today's rows are edited on the Today page.
 //
 // DOM. Not portable. What a day holds is worked out in js/core/history.js;
 // this file only draws it. docs/features.md § History.
 
-import { dayRecord, recordedDays, stepDay, timelineStretches, sideBySide, dayStartMs } from '../../core/history.js';
+import { addDays, dayRecord, earliestDay, recordedDays, stepDay } from '../../core/history.js';
 import { formatHours } from '../../core/format.js';
 import { goodSpells } from '../../core/insights.js';
 import { openCorrection } from './correct.js';
+import { buildTimeline, clock } from './timeline.js';
 import { icon } from '../icons.js';
 import { areaLabel } from '../area-icon.js';
 
-// Height of one hour on the timeline. A 15-minute session is then 14px, still
-// a visible block; shorter ones get MIN_BLOCK_PX.
-const HOUR_PX = 56;
-const MIN_BLOCK_PX = 22;
-// Below this a block can't hold its name above its times (two lines), so it
-// puts them on one line: a 30-minute session used to show half its name.
-const TWO_LINE_PX = 40;
-
 let ctx = null;
 let selected = null; // YYYY-MM-DD, or null for the open day
+let opened = { date: null, ranges: [] }; // empty hours opened on the day shown
 
 // Phosphor CaretLeft / CaretRight (regular).
 const CARET_LEFT = icon('caret-left', 18);
@@ -44,15 +38,14 @@ const el = (tag, cls, text) => {
 };
 
 const longDate = date => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
-const hourLabel = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric' });
-const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // Draws the chosen day into `panel` (History's one tab panel).
 export function renderDay(panel) {
   const state = ctx.getState();
   const history = ctx.loadHistory();
-  const days = recordedDays(history, state.date);
+  const days = recordedDays(history, state.date, ctx.getLedger());
   const date = selectedDay();
+  if (opened.date !== date) opened = { date, ranges: [] };
   const rec = dayRecord(date, { history, today: state, ledger: ctx.getLedger() });
 
   panel.innerHTML = '';
@@ -65,7 +58,8 @@ export function renderDay(panel) {
     quiet.appendChild(el('p', 'history-day-quiet-text', rec && rec.isToday
       ? 'What you work on today will show up here as you go.'
       : 'Nothing was recorded on this day. Rest counts too.'));
-    root.appendChild(quiet);
+    quiet.appendChild(addButton(date));
+    root.append(quiet, timelineSection(rec, date));
     panel.appendChild(root);
     return;
   }
@@ -73,10 +67,10 @@ export function renderDay(panel) {
   root.appendChild(buildSummary(rec));
   const toReview = rec.sessions.filter(s => s.needsReview);
   if (toReview.length) root.appendChild(buildReview(rec, toReview));
-  root.appendChild(buildTimeline(rec));
+  root.appendChild(timelineSection(rec, date));
   const lists = el('div', 'history-day-lists history-col-side');
   addList(lists, 'Top 5', rec.tasks, (t, i) => taskRow(t, i, rec));
-  addList(lists, 'Done Today', rec.quick, q => itemRow(q));
+  addList(lists, 'Done Today', rec.quick, q => (q.added ? addedRow(q, date) : itemRow(q)));
   addList(lists, '5 to Avoid', rec.distractions, d => itemRow(d));
   addList(lists, 'Wins', rec.wins, w => textRow(w));
   addList(lists, 'Lessons', rec.lessons, l => textRow(l));
@@ -93,6 +87,51 @@ export function renderDay(panel) {
     root.appendChild(foot);
   }
   panel.appendChild(root);
+}
+
+// The timeline under its title, with the way to add to the day beside it (on
+// an empty day that's in the middle of the page instead).
+function timelineSection(rec, date) {
+  const empty = !rec || rec.empty;
+  const sec = el('section', `history-day-section history-timeline-section${empty ? '' : ' history-col-main'}`);
+  const head = el('div', 'history-timeline-head');
+  head.appendChild(el('h4', 'history-day-section-title', 'Timeline'));
+  if (!empty) head.appendChild(addButton(date));
+  sec.append(head, buildTimeline({
+    rec, date, times: () => ctx.dayTimes(date), opened: opened.ranges, getCategoryById: ctx.getCategoryById,
+    onOpen: (range, byKeyboard) => {
+      opened.ranges.push(range);
+      rerender();
+      // The button is gone: leave the keyboard where it was on the page.
+      const next = byKeyboard && document.querySelector('.history-timeline-more, .history-timeline-fold, .history-add-btn');
+      if (next) next.focus({ preventScroll: true });
+    },
+    // The hours it was drawn in stay in view, or the timeline would shrink
+    // around the new block.
+    onDraw: (span, range) => add(date, span, () => opened.ranges.push(range)),
+    onPlace: (block, span) => { ctx.placeTime(date, block, span); rerender(); },
+  }));
+  return sec;
+}
+
+function addButton(date) {
+  const b = el('button', 'btn btn-ghost history-add-btn');
+  b.type = 'button';
+  b.innerHTML = `${icon('plus-bold', 13)}<span>Add something you did</span>`;
+  b.addEventListener('click', () => add(date, null));
+  return b;
+}
+
+// Something done and never logged. No reason asked (maintainer, 2026-12-28):
+// it adds to the day, where a correction changes what the day said.
+function add(date, span, onAdded = () => {}) {
+  const isToday = date === ctx.getState().date;
+  ctx.openLogDone({
+    title: 'Add something you did', subtitle: isToday ? 'Today' : longDate(date),
+    day: () => ctx.dayTimes(date), span, needsTime: !isToday,
+    tasks: isToday ? ctx.getGoals() : [],
+    onSave: what => { ctx.addDone({ day: date, ...what }); onAdded(); rerender(); },
+  });
 }
 
 function correct(rec, sessionKey) {
@@ -144,8 +183,12 @@ function rerender() {
 // ‹ date › and a date field to jump to any day.
 function buildNav(date, days) {
   const nav = el('div', 'history-day-nav');
-  const prev = stepDay(days, date, -1);
-  const next = stepDay(days, date, 1);
+  // Yesterday is always a stop, recorded or not: it's the day you find you
+  // forgot (maintainer, 2026-12-28).
+  const today = ctx.getState().date;
+  const stops = [...new Set([...days, addDays(today, -1)])].sort();
+  const prev = stepDay(stops, date, -1);
+  const next = stepDay(stops, date, 1);
 
   const arrow = (dir, target, label, svg) => {
     const b = el('button', 'history-day-step');
@@ -163,18 +206,34 @@ function buildNav(date, days) {
   const title = el('h3', 'history-day-title', longDate(date));
   title.id = 'history-day-title';
   heading.appendChild(title);
-  if (date === ctx.getState().date) heading.appendChild(el('span', 'history-day-today', 'Today'));
+  if (date === today) heading.appendChild(el('span', 'history-day-today', 'Today'));
 
   const pick = el('input', 'history-day-pick');
   pick.type = 'date';
   pick.value = date;
-  if (days.length) { pick.min = days[0]; pick.max = days[days.length - 1]; }
+  pick.min = earliestDay(days, today);
+  pick.max = today;
   pick.setAttribute('aria-label', 'Go to a day');
-  pick.addEventListener('change', () => {
-    if (!pick.value) return;
+  // A date typed digit by digit is a date after each one, and going there would
+  // take the field away mid-typing: typed, it waits for Enter or leaving.
+  let key = false, waiting = false;
+  const go = () => {
+    waiting = false;
+    if (pick.value === date) return;
+    if (!pick.value || pick.value < pick.min || pick.value > pick.max) { pick.value = date; return; }
     selected = pick.value;
     rerender();
+  };
+  pick.addEventListener('keydown', e => {
+    if (e.key === 'Enter') go();
+    else if (/^(\d|ArrowUp|ArrowDown|Backspace|Delete)$/.test(e.key)) key = true;
   });
+  pick.addEventListener('change', () => {
+    if (key) waiting = true; else go();
+    key = false;
+  });
+  pick.addEventListener('keyup', () => { key = false; });
+  pick.addEventListener('blur', () => { if (waiting) go(); });
 
   nav.append(arrow('prev', prev, 'Earlier day', CARET_LEFT), heading, arrow('next', next, 'Later day', CARET_RIGHT), pick);
   return nav;
@@ -217,130 +276,6 @@ function buildSummary(rec) {
   return box;
 }
 
-// Focus sessions, and time added by hand that says when, as blocks on an hour
-// scale: one stretch per cluster, with long empty gaps folded into a line.
-function buildTimeline(rec) {
-  const wrap = el('section', 'history-day-section history-col-main');
-  wrap.appendChild(el('h4', 'history-day-section-title', 'Timeline'));
-  // Hours that don't say when, and journal entries, are ticks (H7b): they join
-  // the stretches so the timeline reaches them, as zero-length items.
-  const ticks = (rec.logs || []).map(l => ({ tick: true, log: l, startMin: l.atMin, endMin: l.atMin }));
-  const stretches = timelineStretches([...rec.sessions, ...rec.placed, ...ticks]);
-  if (!stretches.length) {
-    wrap.appendChild(el('p', 'history-day-none', 'Nothing with a time on it this day.'));
-    return wrap;
-  }
-  const dayStart = dayStartMs(rec.date);
-  const spells = goodSpells(rec.sessions, rec.marks);
-  stretches.forEach((r, i) => {
-    if (i > 0) {
-      const gap = r.fromHour - stretches[i - 1].toHour;
-      wrap.appendChild(el('div', 'history-timeline-fold', `${gap} hours between`));
-    }
-    wrap.appendChild(buildStretch(r, dayStart, spells));
-  });
-  return wrap;
-}
-
-function buildStretch(r, dayStart, spells = []) {
-  const tl = el('div', 'history-timeline');
-  // Good spells (H7b) as one soft band behind their sessions, breaks
-  // included, labelled at the top.
-  const hourOf = ms => (ms - dayStart) / 3600e3;
-  spells.forEach(sp => {
-    const from = Math.max(r.fromHour, hourOf(sp.start)), to = Math.min(r.toHour, hourOf(sp.end));
-    if (to <= from) return;
-    const band = el('div', 'history-spell-band');
-    band.style.top = `${(from - r.fromHour) * HOUR_PX}px`;
-    band.style.height = `${(to - from) * HOUR_PX}px`;
-    band.title = `A good spell: ${clock(sp.start)}–${clock(sp.end)}`;
-    tl.appendChild(band);
-  });
-  tl.style.height = `${(r.toHour - r.fromHour) * HOUR_PX}px`;
-  for (let h = r.fromHour; h <= r.toHour; h++) {
-    const line = el('div', 'history-timeline-hour');
-    line.style.top = `${(h - r.fromHour) * HOUR_PX}px`;
-    // Hours only ("9 AM"), and the line where the day turns says so: a
-    // "12:00 AM +1" label didn't fit the phone's label column (2026-12-10).
-    const label = h === 24 || h === 0 ? 'Midnight' : hourLabel(dayStart + h * 3600e3);
-    line.appendChild(el('span', 'history-timeline-hour-label', label));
-    tl.appendChild(line);
-  }
-  const blocks = r.sessions.filter(s => !s.tick), lanes = sideBySide(blocks, (MIN_BLOCK_PX / HOUR_PX) * 60);
-  r.sessions.filter(s => s.tick).forEach(s => tl.appendChild(logTick(s.log, r.fromHour)));
-  blocks.forEach(s => {
-    const block = s.session ? sessionBlock(s, r.fromHour) : placedBlock(s, r.fromHour), { lane, lanes: of } = lanes.get(s);
-    if (of > 1) { block.style.setProperty('--lane', lane); block.style.setProperty('--lanes', of); }
-    tl.appendChild(block);
-  });
-  return tl;
-}
-
-// Hours that don't say when, or a journal entry: a small mark at that moment at
-// the timeline's edge, saying what on hover/focus.
-function logTick(log, fromHour) {
-  const tick = el('span', 'history-log-tick');
-  if (log.kind === 'journal') tick.classList.add('journal');
-  else tick.style.setProperty('--cat-color', ctx.getCategoryById(log.category).color);
-  tick.style.top = `${(log.atMin / 60 - fromHour) * HOUR_PX}px`;
-  const label = log.kind === 'journal'
-    ? `Journal entry at ${clock(log.at)}`
-    : `${formatHours(log.hours, '0m')} logged for ${log.name || 'a task'} at ${clock(log.at)}`;
-  tick.title = label;
-  tick.setAttribute('aria-label', label);
-  tick.setAttribute('role', 'img');
-  return tick;
-}
-
-// A block at its place on the hour scale, in its area's colour.
-function blockAt(s, cat, fromHour) {
-  const block = el('div', 'history-session');
-  block.style.setProperty('--cat-color', cat.color);
-  block.style.top = `${(s.startMin / 60 - fromHour) * HOUR_PX}px`;
-  const height = Math.max(MIN_BLOCK_PX, ((s.endMin - s.startMin) / 60) * HOUR_PX);
-  block.style.height = `${height}px`;
-  if (height < TWO_LINE_PX) block.classList.add('compact');
-  return block;
-}
-const spanWords = s => `${clock(s.start)}–${clock(s.end)}${s.crossesMidnight ? ' +1' : ''} · ${formatHours(s.minutes / 60, '0m')}`;
-
-// Time added by hand. Fainter with "About" when nobody said when it was: the
-// app's own guess must not look like a fact (js/core/hand-times.js).
-function placedBlock(s, fromHour) {
-  const cat = ctx.getCategoryById(s.category);
-  const block = blockAt(s, cat, fromHour);
-  block.classList.add('by-hand');
-  if (s.about) block.classList.add('about');
-  const name = s.name || 'A task', when = `${s.about ? 'About ' : ''}${spanWords(s)}`;
-  block.append(areaLabel(cat, name, 13, 'history-session-name'), el('span', 'history-session-meta', when));
-  block.title = `${name}, ${when}. Added by hand.`;
-  return block;
-}
-
-function sessionBlock(s, fromHour) {
-  const ses = s.session;
-  const cat = ctx.getCategoryById(ses.category || 'general');
-  const block = blockAt(s, cat, fromHour);
-  if (s.approximate) block.classList.add('approximate');
-  if (ses.unattended) block.classList.add('auto-closed');
-  if (s.needsReview) block.classList.add('needs-review');
-  block.dataset.session = s.key || '';
-
-  const shared = ses.shares && ses.shares.length > 1 ? ` + ${ses.shares.length - 1} more` : '';
-  block.appendChild(areaLabel(cat, `${ses.goalName || 'Focus'}${shared}`, 13, 'history-session-name'));
-  let meta = spanWords(s);
-  if (!ses.unattended && ses.focusPct != null) meta += ` · ${ses.focusPct}% focused`;
-  block.appendChild(el('span', 'history-session-meta', meta));
-  const notes = [];
-  if (s.approximate) notes.push('approx.');
-  if (ses.unattended) notes.push(s.needsReview ? 'closed automatically · needs a look' : 'closed automatically');
-  if (notes.length) block.appendChild(el('span', 'history-session-note', notes.join(' · ')));
-  block.title = s.approximate
-    ? 'Recorded before start times were kept: placed from when it ended and how long it ran.'
-    : ses.unattended ? 'Left running and closed automatically, counted up to your last activity.' : '';
-  return block;
-}
-
 function addList(parent, title, items, row) {
   if (!items.length) return;
   const sec = el('section', 'history-day-section');
@@ -358,6 +293,19 @@ function itemRow(x) {
   li.style.setProperty('--cat-color', cat.color);
   li.append(areaLabel(cat, x.name, 14, 'history-day-item-name'),
     el('span', 'history-day-item-hours', x.hours > 0 ? formatHours(x.hours, '') : ''));
+  return li;
+}
+
+// Added to this day afterwards: the one kind of row here that can go again.
+function addedRow(q, date) {
+  const li = itemRow(q);
+  const x = el('button', 'add-time-remove history-day-item-remove');
+  x.type = 'button';
+  x.innerHTML = icon('x', 12);
+  x.title = 'Remove';
+  x.setAttribute('aria-label', `Remove ${q.name}`);
+  x.addEventListener('click', () => { ctx.removeAddition(date, q); rerender(); });
+  li.appendChild(x);
   return li;
 }
 

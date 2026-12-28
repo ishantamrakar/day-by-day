@@ -9,7 +9,7 @@
 // (setLength); it tells the caller when an edge changes that (onLength). The
 // length itself is picked in js/ui/time-picker.js.
 
-import { MIN, STEP_MIN, endsNow, latestSpan, nearestSpan, stepSpan, stretchSpan } from '../core/hand-times.js';
+import { MIN, STEP_MIN, endsNow, latestSpan, nearestSpan, snap, stepSpan, stretchSpan } from '../core/hand-times.js';
 
 const HOUR = 60 * MIN;
 const SHOWN_HOURS = 6;     // at least this much of the day is on the strip
@@ -27,6 +27,8 @@ const el = (tag, className, text) => {
 };
 
 // day() → { from, now, busy: [{ start, end, color, name }] }, times in ms.
+// On a past day `now` is its midnight, and `usual` is where the block goes until
+// it's placed: the whole day shows, and nothing there is "just now".
 // color: the area's. maxMins: the longest the caller can take.
 export function makeDayStrip({ day, color, maxMins, onLength }) {
   let mins = 0, span = null, about = true, shownFrom = null, drag = null;
@@ -42,9 +44,12 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
   root.append(track, hours, foot);
 
   // The day, its end snapped to a whole minute like every time shown.
-  const today = () => { const d = day(); return { from: d.from, to: Math.floor(d.now / MIN) * MIN, busy: d.busy }; };
+  const today = () => { const d = day(); return { from: d.from, to: Math.floor(d.now / MIN) * MIN, busy: d.busy, usual: d.usual }; };
+  const guess = d => (d.usual == null ? latestSpan(d, mins) : nearestSpan(d, mins, d.usual));
+  const isNow = (s, d) => d.usual == null && endsNow(s, d.to);
 
   function range(d) {
+    if (d.usual != null) return { from: d.from, to: d.to };
     if (shownFrom === null) {
       const first = Math.min(d.to - SHOWN_HOURS * HOUR, ...d.busy.map(b => b.start - HOUR), ...(span ? [span.start] : []));
       shownFrom = first;
@@ -75,9 +80,9 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
     }
     const when = span && `${clock(span.start)} – ${clock(span.end)}`;
     root.classList.toggle('day-strip--about', about);
-    words.textContent = !mins ? 'Your day so far' : span ? (about ? `About ${when}` : when) : 'No free stretch that long today. It saves without a time.';
+    words.textContent = !mins ? (d.usual == null ? 'Your day so far' : 'That day') : span ? (about ? `About ${when}` : when) : `No free stretch that long ${d.usual == null ? 'today' : 'that day'}. It saves without a time.`;
     button.hidden = !span;
-    button.textContent = !about ? 'Not sure when' : span && endsNow(span, d.to) ? 'Just now' : 'That\'s right';
+    button.textContent = !about ? 'Not sure when' : span && isNow(span, d) ? 'Just now' : 'That\'s right';
     block.setAttribute('aria-valuetext', when ? `${about ? 'about ' : ''}${clock(span.start)} to ${clock(span.end)}` : '');
     if (span) block.setAttribute('aria-valuenow', String(Math.round((span.start - d.from) / MIN)));
     block.setAttribute('aria-valuemax', String(Math.round((d.to - d.from) / MIN)));
@@ -89,8 +94,8 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
     mins = Math.round(next);
     const d = today();
     if (!mins) { span = null; about = true; }
-    else if (about || !span) { span = latestSpan(d, mins); about = true; }
-    else span = nearestSpan(d, mins, endsNow(span, d.to) ? span.end - mins * MIN : span.start);
+    else if (about || !span) { span = guess(d); about = true; }
+    else span = nearestSpan(d, mins, isNow(span, d) ? span.end - mins * MIN : span.start);
     if (!span) about = true;
     paint();
   }
@@ -107,7 +112,7 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
 
   button.addEventListener('click', () => {
     if (about) about = false;
-    else { about = true; span = latestSpan(today(), mins); }
+    else { about = true; span = guess(today()); }
     paint();
   });
 
@@ -116,7 +121,6 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
   // on the strip and the block goes there. Under a finger a short block is a
   // few pixels, so both reach past what's drawn.
   const at = e => { const b = track.getBoundingClientRect(), r = range(today()); return { px: e.clientX - b.left, perMs: b.width / (r.to - r.from), from: r.from }; };
-  const snap = t => Math.round(t / (STEP_MIN * MIN)) * STEP_MIN * MIN;
   track.addEventListener('pointerdown', e => {
     if (!span || e.button || !e.isPrimary) return;
     e.preventDefault();
@@ -163,5 +167,6 @@ export function makeDayStrip({ day, color, maxMins, onLength }) {
   });
 
   paint();
-  return { el: root, setLength, getSpan: () => span && { ...span, about } };
+  // place: a time already chosen elsewhere (a drag on History's timeline).
+  return { el: root, setLength, place, getSpan: () => span && { ...span, about } };
 }

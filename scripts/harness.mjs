@@ -72,6 +72,20 @@ export function noonToday() {
   return d.getTime();
 }
 
+// On a Mac the pages are drawn by its graphics chip. Headless Chromium draws on
+// the processor otherwise, and Today's garden and soft background then cost a
+// whole core for a page doing nothing (105% against 22%, measured 2026-12-28):
+// four suites at once had the maintainer's fans at full speed. CI's machines
+// have no graphics chip, so they draw as before.
+const GPU = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : [];
+
+// Picks a life area in the "something you did" window: its list opens from a
+// pill (js/ui/modals.js openLogDoneModal).
+export async function pickArea(page, id) {
+  await page.click('.quick-add-area-btn');
+  await page.click(`.quick-add-dest-chip[data-cat="${id}"]`);
+}
+
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
   // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).
@@ -86,7 +100,7 @@ export async function withApp(port, fn) {
   const failures = [];
   try {
     await waitForServer(url);
-    browser = await chromium.launch();
+    browser = await chromium.launch({ args: GPU });
     const context = await newContext(browser, { viewport: { width: 1400, height: 1000 } });
     const page = await context.newPage();
     await markOnboarded(page);

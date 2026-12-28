@@ -9,7 +9,7 @@
 // nothing is shared. Each suite's output is held back and printed whole when
 // it finishes, so the log stays readable.
 //
-// How many at once: half the cores, at most 4. Each suite is a whole
+// How many at once (CI; a Mac takes 2, below): half the cores, at most 4. Each suite is a whole
 // Chromium; with one per core (8 on a MacBook) they fought for the CPU, ran
 // slower than 4 (90s vs 70s) and pinned the machine at 99%. Override with
 // REGRESSION_JOBS=1 (one at a time) up to whatever the machine can take.
@@ -70,13 +70,19 @@ for (const suite of SUITES) {
   }
 }
 
-const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));
+// On a Mac, which someone is using meanwhile: two at a time, and as "utility"
+// work, which macOS keeps mostly on its efficient cores. Four at full priority
+// had the fans at full speed (maintainer, 2026-12-28). Pages are drawn by the
+// graphics chip there too (harness.mjs GPU), which saves far more.
+const MAC = process.platform === 'darwin';
+const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || (MAC ? 2 : Math.min(4, Math.floor(cpus().length / 2))));
+const quietly = (cmd, args) => (MAC ? ['taskpolicy', ['-c', 'utility', cmd, ...args]] : [cmd, args]);
 
 function run(suite) {
   return new Promise((resolve) => {
     const started = Date.now();
     let out = '';
-    const child = spawn(process.execPath, [suite], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(...quietly(process.execPath, [suite]), { stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {

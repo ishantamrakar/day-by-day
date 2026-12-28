@@ -11,11 +11,12 @@
 // on top. Shapes: docs/data-model.md § Garden; every number is GARDEN_RULES.
 //
 // How a garden grows, day by day from the garden's startDate:
-//   1. Tend. Any hours logged to an area that day (focus or not) tend its plot
-//      and feed its replanted seedlings.
-//   2. Feed. If the area was in that day's focus, its hours feed all three of
-//      its nursery plants at once: a small, a shrub and a tree. Each matures
-//      on its own tier (hours AND fed days AND span), joins the plot that day,
+//   1. Tend. Any hours logged to an area that day tend its plot and feed its
+//      replanted seedlings.
+//   2. Feed. The same hours feed all three of its nursery plants at once,
+//      whatever the day's focus was: focus only sets intentions (maintainer,
+//      2026-12-28; before, only areas in focus grew): a small, a shrub and a
+//      tree. Each matures on its own tier (hours AND fed days AND span), joins the plot that day,
 //      and restarts empty; the others keep growing.
 //   3. Choices. That day's actions from the log, in log order.
 //   4. Neglect. Each plant's species has a hardiness (wilt / wither / dead, in
@@ -33,7 +34,9 @@ export const GARDEN_RULES = Object.freeze({
   // 2: sizes grow in parallel, points, choices, layout (2026-12-16).
   // 3: only an area's first small is quick; the later ones take longer
   //    (2026-12-25, before any garden was released).
-  version: 3,
+  // 4: any hours feed, not only those of the day's focus areas (2026-12-28,
+  //    before any garden was released).
+  version: 4,
 
   // What a nursery plant needs to mature: hours AND distinct days it was fed
   // AND (shrub, tree) a span from its first to its last feeding day, both
@@ -162,21 +165,6 @@ const dayStr = n => new Date(n * 864e5).toISOString().slice(0, 10);
 // 1970-01-01 was a Thursday: (n + 4) % 7 is 0 on Sundays, 6 on Saturdays.
 const isWeekend = n => { const w = (n + 4) % 7; return w === 0 || w === 6; };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-// --- Focus by day --------------------------------------------------------
-// { 'YYYY-MM-DD': [areaIds] } from each archived day's focusCategoryIds
-// (archived since 2026-12-22) plus today's. Days without it contribute no
-// nursery growth: they predate the garden, or no focus was set.
-export function focusByDayFrom(history = [], today = null) {
-  const out = {};
-  (history || []).forEach(d => {
-    if (d && d.date && Array.isArray(d.focusCategoryIds) && d.focusCategoryIds.length) out[d.date] = [...d.focusCategoryIds];
-  });
-  if (today && today.date && Array.isArray(today.focusCategoryIds) && today.focusCategoryIds.length) {
-    out[today.date] = [...today.focusCategoryIds];
-  }
-  return out;
-}
 
 // --- Species ------------------------------------------------------------
 // Decides a matured plant's species from what fed it. First match wins:
@@ -519,7 +507,6 @@ function areaDays({ history, today, ledger }) {
 //   categories   life areas. A deleted one has no plot in the result, but still
 //                grows and replays: points already earned from it, and plants
 //                already collected, are the user's to keep (2026-12-22)
-//   focusByDay   { date: [areaIds] } (focusByDayFrom)
 //   startDate    the day the garden began (YYYY-MM-DD)
 //   asOf         optional, defaults to today.date
 // choices: the `daybyday_garden` log, { v, actions } (readChoices); optional.
@@ -527,7 +514,7 @@ function areaDays({ history, today, ledger }) {
 // Returns {
 //   rulesVersion,
 //   points: { earned, spent, balance },
-//   plots: [{ areaId, archived, inFocus, plants: [Plant], seedlings: [Seedling],
+//   plots: [{ areaId, archived, plants: [Plant], seedlings: [Seedling],
 //             nursery: { small, shrub, tree } | null, lastTendedDay, daysUntended }],
 //   collection: [{ species, name, rarity, size, found, count, alive, lost, converted, lostOn,
 //                  plants: [{ id, areaId, plantedOn, lostOn, converted, convertedOn, points? }] }],
@@ -539,7 +526,7 @@ function areaDays({ history, today, ledger }) {
 // Nursery size: { hours, needHours, days, needDays, spanDays, needSpanDays, startedOn, leaning }
 // Seedling: { id, areaId, species, seedling: true, size: 'small', plantedOn, pos,
 //             hours, needHours, days, needDays, spanDays, needSpanDays }
-export function computeGarden({ history = [], today = null, ledger = [], categories = [], focusByDay = {}, startDate, asOf } = {}, choices = null) {
+export function computeGarden({ history = [], today = null, ledger = [], categories = [], startDate, asOf } = {}, choices = null) {
   const endDate = asOf || (today && today.date);
   const areas = (categories || []).filter(c => c && c.id);
   const empty = { rulesVersion: GARDEN_RULES.version, points: { earned: 0, spent: 0, balance: 0 }, plots: [], collection: [], skipped: [] };
@@ -724,35 +711,32 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
       const id = st.areaId;
       const h = d ? d.hours100[id] || 0 : 0;
       if (h > 0) {
-        // 1. Tend (any hours, focus or not), and feed the seedlings.
+        // 1. Tend, and feed the seedlings.
         const gap = st.lastTend !== null ? n - st.lastTend : 0;
         st.lastTend = n;
         st.clock = n;
         [...st.seedlings].forEach(s => feedSeedling(st, s, n, h));
-        // 2. Feed all three nursery plants on a focus day.
-        const ids = focusByDay[dayStr(n)];
-        if (Array.isArray(ids) && ids.includes(id)) {
-          const daySessions = d.sessions[id] || [];
-          for (const size of SIZES) {
-            const tier = tierFor(size, st.counts);
-            const nur = st.nursery[size];
-            if (gap >= tier.comebackGapDays) nur.comeback = true;
-            nur.feedDays.push(n);
-            nur.hours100 += h;
-            if (isWeekend(n)) nur.weekend100 += h;
-            daySessions.forEach(s => nur.sessions.push(s));
-            const span = n - nur.feedDays[0] + 1;
-            if (nur.hours100 >= tier.hours * 100 && nur.feedDays.length >= tier.days && span >= tier.spanDays) {
-              const { species, facts } = decideSpecies(nur);
-              st.counts[size]++;
-              addPlant(st, {
-                id: `${id}#${size}${st.counts[size]}`, areaId: id, species, size, heritage: false, replanted: false,
-                plantedOn: dayStr(n), grownFrom: dayStr(nur.feedDays[0]), grownTo: dayStr(n),
-                hours: nur.hours100 / 100, days: nur.feedDays.length, spanDays: span, facts, lostOn: null, convertedOn: null,
-              });
-              // The day's hours all went to the plant that matured: no carry-over.
-              st.nursery[size] = newNursery();
-            }
+        // 2. Feed all three nursery plants.
+        const daySessions = d.sessions[id] || [];
+        for (const size of SIZES) {
+          const tier = tierFor(size, st.counts);
+          const nur = st.nursery[size];
+          if (gap >= tier.comebackGapDays) nur.comeback = true;
+          nur.feedDays.push(n);
+          nur.hours100 += h;
+          if (isWeekend(n)) nur.weekend100 += h;
+          daySessions.forEach(s => nur.sessions.push(s));
+          const span = n - nur.feedDays[0] + 1;
+          if (nur.hours100 >= tier.hours * 100 && nur.feedDays.length >= tier.days && span >= tier.spanDays) {
+            const { species, facts } = decideSpecies(nur);
+            st.counts[size]++;
+            addPlant(st, {
+              id: `${id}#${size}${st.counts[size]}`, areaId: id, species, size, heritage: false, replanted: false,
+              plantedOn: dayStr(n), grownFrom: dayStr(nur.feedDays[0]), grownTo: dayStr(n),
+              hours: nur.hours100 / 100, days: nur.feedDays.length, spanDays: span, facts, lostOn: null, convertedOn: null,
+            });
+            // The day's hours all went to the plant that matured: no carry-over.
+            st.nursery[size] = newNursery();
           }
         }
       }
@@ -812,8 +796,6 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
       days: s.feedDays.length, needDays: small.days,
       spanDays: s.feedDays.length ? s.feedDays[s.feedDays.length - 1] - s.feedDays[0] + 1 : 0, needSpanDays: small.spanDays,
     }));
-    const focusIds = focusByDay[dayStr(end)];
-    const inFocus = Array.isArray(focusIds) && focusIds.includes(id);
     const growing = SIZES.some(size => st.nursery[size].feedDays.length > 0);
     const nurseryOut = size => {
       const nur = st.nursery[size], tier = tierFor(size, st.counts), fed = nur.feedDays.length > 0;
@@ -828,10 +810,9 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
     return {
       areaId: id,
       archived: st.archived,
-      inFocus,
       plants,
       seedlings,
-      nursery: growing || inFocus ? { small: nurseryOut('small'), shrub: nurseryOut('shrub'), tree: nurseryOut('tree') } : null,
+      nursery: growing || !st.archived ? { small: nurseryOut('small'), shrub: nurseryOut('shrub'), tree: nurseryOut('tree') } : null,
       lastTendedDay: st.lastTend !== null ? dayStr(st.lastTend) : null,
       daysUntended: untended,
     };

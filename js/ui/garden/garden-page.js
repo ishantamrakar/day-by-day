@@ -296,7 +296,7 @@ function listPage(all) {
   const total = all.reduce((n, { plot }) => n + plot.plants.length, 0);
   const head = pageTop(total
     ? `${count(total, 'plant')}, growing since ${dayWords(gardenStartedOn(), openDay())}`
-    : 'Plants grow here from the time you give your focus areas.');
+    : 'Plants grow here from the time you give your life areas.');
   const list = asPanel(el('div', 'garden-plots'));
   const beds = all.map(({ plot, area }) => {
     const b = button('garden-plot', () => openPlot(area.id)), { wrap, canvas } = bedCanvas();
@@ -407,11 +407,7 @@ function plotPage({ plot, area }) {
     side.append(row);
     return { canvas: c, key: r.species ? `${r.species}-${{ small: 0, shrub: 1, tree: 2 }[r.size]}` : r.fed ? 'seedling' : 'seed', color: area.color };
   });
-  if (!plot.inFocus && (!rows.length || rows.some(r => !r.back))) {
-    side.append(el('p', 'garden-side-note', rows.length
-      ? `${rows.some(r => r.back) ? 'The others' : 'These'} wait while ${area.name} is out of today's focus.`
-      : `A seed starts here when ${area.name} is in today's focus.`));
-  } else if (lead) side.append(el('p', 'garden-side-note', 'Every hour here grows all three.'));
+  if (lead) side.append(el('p', 'garden-side-note', 'Every hour here grows all three.'));
 
   if (plot.plants.some(p => p.pos)) side.append(el('p', 'garden-side-note', 'Tap a plant for its story.'));
   const usual = editing ? editPanel(plot) : [...side.childNodes];

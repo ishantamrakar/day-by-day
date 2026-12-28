@@ -114,6 +114,7 @@
            the art's sources are in `scripts/art/` (rebuilds byte for byte).
         e. "Growing now" says the kind once, and none before 3 days and 3 sessions, or 5 days by hand (2026-12-26): the
            maintainer read Evenleaf on all three rows as a mistake. The kind is how you work, the size how much time.
+     **Any hours grow an area's plants, whatever the day's focus (2026-12-28, on `feature/drag-time`; GARDEN_RULES 4).**
      **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
      **Then `feature/drag-time`** (on top of the garden; merge after the garden and after 2027-01-01, as it adds optional
      fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then

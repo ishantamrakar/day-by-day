@@ -85,7 +85,7 @@ await runSuite('Focus screen: garden and wrap-up', 8350, async ({ page, check })
   check('an area just begun: only what\'s growing, not the other areas\' plants', (await garden()).plants, 1);
   await open('chores');
   const other = await garden();
-  check('an area that isn\'t in today\'s focus grows nothing, and says nothing', [other.plants, other.words], [0, '']);
+  check('an area that isn\'t in today\'s focus grows like any other', [other.plants, other.words], [1, 'a seedling']);
 
   console.log('  — what a session grew');
   const small = (hours, days, leaning = 'dawnpane') => ({ nursery: { small: { hours, days, leaning } }, plants: [] });
@@ -117,8 +117,8 @@ await runSuite('Focus screen: garden and wrap-up', 8350, async ({ page, check })
   check('no focused time: nothing said, and its room is kept', await saveTop(), gap);
   await open('chores');
   await wrapUp('.focus-done-btn');
-  await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-  check('an area that isn\'t in today\'s focus grows nothing', await line(), '');
+  await lineIs('^Your seed is a seedling now');
+  check('…and its session says so', await line(), 'Your seed is a seedling now.');
 
   console.log('  — the wrap-up');
   await open('career');

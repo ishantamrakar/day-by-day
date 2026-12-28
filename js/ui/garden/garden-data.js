@@ -7,7 +7,7 @@
 // screens can disagree about what has grown.
 
 import { GARDEN_KEY } from '../../core/keys.js';
-import { computeGarden, focusByDayFrom, readChoices, gardenStart, addChoice } from '../../core/garden.js';
+import { computeGarden, readChoices, gardenStart, addChoice } from '../../core/garden.js';
 import { storageGet, storageSet } from '../../platform/storage.js';
 
 let ctx = null;
@@ -58,9 +58,8 @@ export function gardenWithSession(session, hours) {
 
 function gardenOf(today) {
   const startDate = gardenStartedOn();
-  const history = ctx.loadHistory();
   return computeGarden({
-    history, today, ledger: ctx.getLedger(), categories: ctx.getCategories(),
-    startDate, focusByDay: focusByDayFrom(history, today),
+    history: ctx.loadHistory(), today, ledger: ctx.getLedger(), categories: ctx.getCategories(),
+    startDate,
   }, readChoices(storageGet(GARDEN_KEY)));
 }

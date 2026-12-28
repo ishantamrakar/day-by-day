@@ -72,13 +72,13 @@ reading the same data still has something to show; nothing reads it except that 
   date, goals, quickDone, distractions, successes, failures, focusSessions,
   focusIntentions? /* since 2026-12-11, only when set: { [catId]: hours } */,
   journalAt?       /* since 2026-12-11, only when set: [ms] */,
-  focusCategoryIds? /* since 2026-12-22, only when set: the day's focus areas */
+  focusCategoryIds? /* since 2026-12-22, only when set: the day's focus areas (intentions) */
 }
 ```
 Written once by `archiveDay` (`js/core/state.js`) and never edited (past hours change through the hours record,
 below). Optional fields are left out when empty, so an older version reading the archive sees the shape it knows.
-`focusCategoryIds` is what the garden needs: only a day an area was in focus feeds its nursery plant. Days archived
-before it have none, so the garden can't grow backwards.
+`focusCategoryIds` is kept as a record of what the day set out to. The garden used it until 2026-12-28; now any hours
+grow an area's plants, so nothing reads it yet.
 
 ### Garden: derived, then the choices applied
 `computeGarden(input, choices)` (`js/core/garden.js`) works in two layers (maintainer, 2026-12-16):
@@ -102,13 +102,13 @@ numbers for gardens already grown if that matters. Grid and footprints are `GRID
 {
   rulesVersion,
   points: { earned, spent, balance },
-  plots: [{ areaId, archived, inFocus, lastTendedDay, daysUntended,
+  plots: [{ areaId, archived, lastTendedDay, daysUntended,
             plants: [{ id, areaId, species, rarity, size, status /* healthy | wilting | withered */, points,
                        heritage, replanted, plantedOn, grownFrom, grownTo, hours, days, spanDays, facts,
                        pos: { x, y } | null /* null: the plot is full; it takes the next spot that frees */ }],
             seedlings: [{ id, areaId, species, seedling: true, size: 'small', plantedOn, pos,
                           hours, needHours, days, needDays, spanDays, needSpanDays }],
-            // One each, all fed by the same focus hours; null when nothing grows and the area isn't in focus.
+            // One each, all fed by the same hours; null for an archived area with nothing growing.
             nursery: { small, shrub, tree /* each { hours, needHours, days, needDays, spanDays, needSpanDays,
                                                     startedOn, leaning (null: too early to say) } */ } | null }],
   collection: [{ species, name, rarity, size, found, count, alive, lost, converted, lostOn,

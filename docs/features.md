@@ -172,8 +172,8 @@ The app has two views in `#main-content`, and a dock to move between them and to
   820px wide (a container query, so it follows the sidebar) each tab becomes two columns: `.history-col-main` (the
   timeline, chart or calendar, and best hours) beside `.history-col-side` (the day's lists, or where the week/month
   went); everything else spans both. Phones keep one column.
-- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
-  a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
+- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any day back to a year ago, or to the first recorded one. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
+  a week isn't seven taps), but ‹ from today always stops at yesterday; the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
     counts toward its area, as everywhere, and is also named ("15m of it drifted").
   - **The timeline:** each focus session as a block from its start to its end, tinted with its area. Sessions from
@@ -188,6 +188,13 @@ The app has two views in `#main-content`, and a dock to move between them and to
   - Short blocks close together stand side by side (`sideBySide`): at their least height they would cover each other.
   - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
     30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
+- **Adding what was forgotten** (2026-12-28, `js/ui/history/timeline.js`, `timeline-drag.js`): "Add something you did" on History → Day,
+  opened that day or not: a name, an area and the time picker, no reason asked. On a past day it is a `past` entry in the hours record,
+  shown under Done Today with an × (and Undo); the archive is never touched. On today it is an ordinary Done today item, or time on one
+  of today's tasks. Dragging across empty hours opens the same window with that exact span; a finger holds first, so scrolling still
+  works. Folded gaps and the earlier and later hours open when tapped. An "about" block can be dragged to when it was: exact from then
+  on, its amount unchanged. Exact times count towards which plant grows, "about" ones only as hours and days; neither counts in focus %,
+  good spells or best hours.
 - **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
   it opens Today's slider (saved when let go) and **Mark done**. Only progress changes; the day's hours stay as they
   were. Marking a task done also takes its leftover out of the backlog (the copy with the same name and life area
@@ -287,7 +294,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   opens the keyboard at once: the tap focuses a hidden stand-in field (`primeKeyboard`), since iPhone Safari opens
   the keyboard only for a field focused during the tap and the task windows focus theirs a moment later.
 - **Adding from History switches to Today first**, then opens the window over the card the item lands in (scrolled
-  into view if it isn't), so you see it arrive; Back returns to History. History is for looking back, not adding.
+  into view if it isn't), so you see it arrive; Back returns to History. Something forgotten on another day is added there, on its own day.
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task
   window pre-filled with what was typed; Done Today opens Log completed task (area and hours). Before, Enter filed the
   item under General without asking, and time logged on it went to the wrong area. Wins and lessons have no area, so

@@ -120,9 +120,13 @@
      fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then
      the day strip). 2: focus you can see, built 2026-12-27
      (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3: blocks on
-     History → Day (faint for "about"), built 2026-12-28. Next, once the maintainer has gone through the plan
-     (`~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`): grips on the time bar and cards that fold, focus on anything,
-     adding forgotten work to past days, then livelier animals and the garden as one landscape (mock-ups first); exact blocks count in the garden's kinds, never in focus %, good spells, best hours.
+     History → Day (faint for "about"), built 2026-12-28. 4: forgotten work added to past days, drawn on or dragged along
+     the timeline, built 2026-12-28 (to try on the real iPhone: press and hold on the timeline).
+     In parallel worktrees, coming onto this branch: `feature/time-bar-cards` (grips on the time bar, cards that fold),
+     `feature/focus-anything`. Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
+     **The Garden page as one meadow: mock-ups shown 2026-12-28 (`.claude/worktrees/garden6/`), waiting for the maintainer's
+     yes; build nothing before it.** Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. Drawing speed is the first
+     thing to solve: a still takes ~300 ms on a computer.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export const TYPES = ['feat', 'fix', 'refactor', 'style', 'chore', 'docs', 'test', 'perf', 'revert', 'ci', 'build'];
-export const SCOPES = ['tour', 'phone', 'sidebar', 'focus', 'ui', 'data'];
+export const SCOPES = ['tour', 'phone', 'sidebar', 'focus', 'garden', 'history', 'hours', 'ui', 'data'];
 export const MAX_SUBJECT = 72;
 
 // The commit that brought in this check (#42, 2026-12). Commits older than it

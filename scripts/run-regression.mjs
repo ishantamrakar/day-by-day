@@ -55,6 +55,7 @@ const SUITES = [
   'scripts/test-garden-core.mjs',    //  <1s, node only: no server, no browser (2026-12-16)
   'scripts/test-garden-today.mjs',   //   6s (local, 2026-12-23)
   'scripts/test-sky.mjs',            //  <1s (node only, no browser; 2026-12-16)
+  'scripts/test-garden-meadow.mjs',  //  <1s (node only, no browser; 2026-12-28)
 ];
 
 // Two suites on one port pass alone and kill each other's server when they

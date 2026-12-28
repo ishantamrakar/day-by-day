@@ -1,0 +1,403 @@
+// UI: the Garden page's painter: every life area in one wide meadow, the same
+// hills, grass and stream as Today's garden (maintainer, 2026-12-28).
+//
+// Two canvases, one over the other. `back` holds everything that keeps still:
+// sky, hills, ground, far plants. `front` holds what moves: the near plants in
+// the wind and the glints on the stream, with the grass between them, which is
+// painted once too, in strips. So a frame at rest draws a few dozen pictures
+// however many plants there are, and nothing at all when nobody looks (the
+// page stops asking for frames). Only moving the view paints it all again,
+// with the plants upright. Keep it that way: it's what keeps the page light on
+// a battery (maintainer, 2026-12-28).
+//
+// Colours are worked out from the areas' own and the light, so they aren't
+// design tokens. land.js says where things are, ground.js and small.js what
+// covers it.
+
+import { css, mix, hexRgb, toLch, fromLch } from '../color.js';
+import { harmonise, shadowFall } from '../scene.js';
+import { smooth } from '../clearing.js';
+import { stream, between } from '../rng.js';
+import { drawBent } from '../bend.js';
+import { PATCH, FLAT, areaSpots, brook, makeView, noise, rowEnd } from './land.js';
+import { makeGround, brookHalf } from './ground.js';
+import { scatter, TUFT } from './small.js';
+
+const WHITE = [255, 255, 255], TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
+
+// How large each size stands, against its bake. The bakes are 35, 61 and 100;
+// here a small is about a fifth of a tree and a shrub under half, or one near
+// you looks as big as a tree further off (maintainer, 2026-12-28).
+export const SIZE = [.63, .8, 1.12], SPROUT = .7;
+const SWAYING = 26;    // plants that move at once, at most: the nearest
+const LEAST_SWAY = 64; // px: a smaller one's sway can't be seen
+const STRIP = .3;      // trees: grass this close together in depth is one strip
+const GLINTS = 80;
+
+// sky: scene.js skyLight. areas: [{ color, plants: [{ id, key, z, x, y }], empty, poorly }]
+// in the order they were made; x, y: in the plot, as plot-words.js plotItems.
+// art: { sprite, tinted, glow } (tint.js). stop() → true: give up (null).
+export async function createMeadow({ back, front, W, H, phone, dark, sky, areas: given, wind, art, stop }) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), night = sky.night, gold = sky.gold, dim = night ? 1 : dark ? .72 : 0;
+  for (const c of [back, front]) {
+    c.width = Math.round(W * dpr);
+    c.height = Math.round(H * dpr);
+    c.style.width = `${W}px`;
+    c.style.height = `${H}px`;
+  }
+  const spots = areaSpots(given.length, phone), view = makeView({ W, H, spots, phone }), { F, horizon, crest, front: nearest, mid } = view;
+
+  // ── the light ──
+  const by = (day, eve, dusk, dark_) => (night ? dark_ : mix(mix(day, eve, gold), dusk, dark ? .85 * (1 - gold * .45) : 0));
+  const top = by([142, 190, 226], [122, 142, 200], [44, 66, 92], [9, 16, 32]), middle = by([198, 224, 236], [240, 170, 160], [70, 100, 118], [20, 36, 58]);
+  const low = by([240, 244, 232], [255, 216, 150], [118, 146, 146], [48, 76, 92]);
+  const near = night ? [26, 58, 50] : mix(mix([112, 170, 112], [116, 150, 104], gold), [48, 88, 74], dark ? .9 : 0);
+  const far = mix(night ? [38, 68, 70] : mix(mix([172, 208, 168], [190, 196, 142], gold), [78, 112, 104], dark ? .9 : 0), low, .18);
+  const tones = { near, far, low, dim, gold, dirt: dim ? [58, 52, 48] : [176, 156, 134], faded: [150, 150, 140] };
+  const lamp = (() => {
+    const alt = sky.body.altitude, up = 1 - (1 - clamp(alt / 62, 0, 1)) ** 2;
+    return { x: W * (.1 + .4 * (sky.side + 1)), y: horizon - 34 - (horizon - (phone ? 150 : 84)) * up + (alt < 3 ? (3 - alt) * 5 : 0), r: night ? (phone ? 13 : 20) : (phone ? 16 : 26) + 6 * sky.low, alt, on: alt > -5 };
+  })();
+
+  // ── what stands on it ──
+  const colors = given.map(a => harmonise(a.color, 0, sky.light, dim > .5));
+  const areas = given.map((a, i) => {
+    const [l, c, h] = toLch(colors[i]);
+    return { ...a, shade: hexRgb(colors[i]), soil: fromLch(dim ? [.4, Math.min(c, .1), h] : [.8 + (l - .68) * .3, Math.min(c * .8, .11), h]) };
+  });
+  const plants = areas.flatMap((a, i) => a.plants.map(p => {
+    const pic = art.sprite(p.key), s = spots[i];
+    if (!pic) return null;
+    const color = p.key.startsWith('braid') && areas.length > 1 ? [colors[i], colors[(i + 1) % areas.length]] : colors[i];
+    const k = pic.scale * (/^seed/.test(p.key) ? SPROUT : SIZE[p.z]) / 100;
+    return { ...p, area: i, plant: true, pic, k, x: s.x + p.x * PATCH * s.size, z: s.z - p.y * PATCH * FLAT * s.size, depth: p.z, img: art.tinted(p.key, color, dim > .5 ? 'dark' : 'light'), light: art.glow(p.key), rgb: hexRgb(colors[i]) };
+  })).filter(Boolean);
+  const shadeOf = (() => { // a plant's shadow: small, soft, fading outward
+    const made = new Map();
+    return p => {
+      if (made.has(p.img)) return made.get(p.img);
+      const k = 90 / p.img.height, c = canvasOf(p.img.width * k + 8, 98), g = c.getContext('2d');
+      g.filter = 'blur(1.6px)';
+      g.drawImage(p.img, 4, 4, p.img.width * k, 90);
+      g.filter = 'none';
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = dim > .5 ? css([0, 10, 14], .85) : css(mix([28, 70, 62], [92, 60, 70], gold), .8);
+      g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'destination-in';
+      const f = g.createLinearGradient(0, 0, 0, 98);
+      f.addColorStop(0, css([0, 0, 0], .12));
+      f.addColorStop(1, css([0, 0, 0]));
+      g.fillStyle = f;
+      g.fillRect(0, 0, c.width, c.height);
+      made.set(p.img, c);
+      return c;
+    };
+  })();
+
+  // How far the land must reach: whatever the furthest look sees at the crest.
+  const all = view.fit(), across = c => W / 2 / c.s(crest);
+  const half = Math.max(across(all), view.reach + across(view.camera(0, Math.min(all.dist, 8)))) + .6;
+  const land = await makeGround({ view, spots, areas, tones, half, sunSide: sky.side >= 0 ? .7 : -.7, stop });
+  if (!land) return null;
+  const small = scatter({ view, spots, areas, tones, half: Math.min(half, view.reach + 7) });
+  const standing = [...plants, ...small.filter(s => s.stone)].sort((a, b) => b.z - a.z), grass = small.filter(s => !s.stone);
+  const stars = night ? Array.from({ length: phone ? 60 : 170 }, (_, i) => { const q = stream(i * 13 + 8); return { x: q() * W, y: q() ** 1.3 * (horizon - 30), s: q() }; }) : [];
+
+  // ── the sky and the hills ──
+  const skyPic = canvasOf(W * dpr, (horizon + 40) * dpr);
+  {
+    const g = skyPic.getContext('2d');
+    g.scale(dpr, dpr);
+    const f = g.createLinearGradient(0, 0, 0, horizon + 10);
+    [[0, top], [.58, middle], [1, low]].forEach(([at, c]) => f.addColorStop(at, css(c)));
+    g.fillStyle = f;
+    g.fillRect(0, 0, W, horizon + 40);
+    const glow = (x, y, r, flat, color, a) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(1, flat);
+      const q = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      q.addColorStop(0, css(color, a));
+      q.addColorStop(.4, css(color, a * .4));
+      q.addColorStop(1, css(color, 0));
+      g.fillStyle = q;
+      g.fillRect(-r, -r, 2 * r, 2 * r);
+      g.restore();
+    };
+    stars.forEach(({ x, y, s }) => { g.fillStyle = css([222, 232, 255], (.2 + .7 * s * s) * (1 - y / horizon * .7)); g.beginPath(); g.arc(x, y, .4 + s * .9, 0, TAU); g.fill(); });
+    if (lamp.on) {
+      glow(lamp.x, lamp.y, W * (phone ? .8 : .42), .7, night ? [120, 150, 220] : mix(sky.light, WHITE, .3), night ? .3 : dark ? .4 : .75);
+      if (gold) { glow(lamp.x, horizon, W * .6, .22, [255, 176, 90], .7 * gold); glow(lamp.x, horizon * .6, W * .7, .16, [246, 130, 150], .4 * gold); }
+      glow(lamp.x, lamp.y, lamp.r * 3.4, 1, night ? [200, 214, 255] : [255, 250, 225], .7);
+      g.fillStyle = night ? css([241, 244, 255]) : css(mix([255, 252, 232], [255, 206, 120], gold * .8));
+      g.beginPath();
+      if (night) {
+        const lit = sky.moon.illumination, right = sky.moon.litRight;
+        g.arc(lamp.x, lamp.y, lamp.r, -Math.PI / 2, Math.PI / 2, !right);
+        g.ellipse(lamp.x, lamp.y, Math.abs(1 - 2 * lit) * lamp.r, lamp.r, 0, Math.PI / 2, -Math.PI / 2, (lit < .5) === right);
+      } else g.arc(lamp.x, lamp.y, lamp.r, 0, TAU);
+      g.fill();
+    }
+    const q = stream(21); // clouds: long soft veils
+    for (let i = 0; i < (phone ? 4 : 7); i++) {
+      const cx = q() * W, cy = horizon * between(q, .12, .72), wide = between(q, .09, .2) * Math.max(W, 700), color = night ? [92, 116, 158] : mix(WHITE, [255, 196, 178], gold * .8), a = night || dark ? .16 : .5;
+      for (let j = 0; j < 9; j++) {
+        const u = (j + q()) / 9 - .5, mid_ = 1 - Math.abs(u) * 2;
+        glow(cx + u * wide * 1.7, cy + (q() - .5) * 13 - mid_ * 8, wide * between(q, .2, .42), .13 + .1 * mid_, color, a * between(q, .4, 1));
+      }
+    }
+  }
+  // Further ones paler, and slower as the view moves.
+  const HILLS = [[.1, 58, .9], [.2, 38, .7], [.34, 18, .46]].map(([slow, up, pale], i) => {
+    const color = mix(night ? [24, 48, 56] : mix(mix([116, 164, 150], [150, 120, 140], gold), [50, 82, 88], dark ? .9 : 0), low, pale * (night ? .55 : .85));
+    return { slow, up, i, color, foot: mix(color, low, .55) };
+  });
+  function hills(g, cam) {
+    HILLS.forEach(({ slow, up, i, color, foot }) => {
+      g.beginPath();
+      g.moveTo(0, horizon + 40);
+      for (let x = 0; x <= W + 5; x += 5) {
+        const u = (x + cam.x * 240 * slow) / 1400, copse = i === 1 ? 0 : 9 * Math.max(0, noise(u * 9 + i * 30, 2) - .52) * 2 * (1 + .5 * Math.abs(Math.sin(u * 160 + i)));
+        g.lineTo(x, horizon - up * (phone ? .75 : 1) - 26 * Math.sin(u * 5.2 + i * 2.4) - 13 * Math.sin(u * 11.3 + i * 5) - 5 * Math.sin(u * 27 + i) - copse);
+      }
+      g.lineTo(W, horizon + 40);
+      const f = g.createLinearGradient(0, horizon - 90, 0, horizon + 16);
+      f.addColorStop(0, css(color));
+      f.addColorStop(1, css(foot));
+      g.fillStyle = f;
+      g.fill();
+    });
+  }
+
+  // ── the ground and what lies on it ──
+  const seen = (o, cam, room = 260) => {
+    if (o.z - cam.cz < .6) return false;
+    // Inside one area, nobody's plants stand between you and it.
+    if (cam.only != null && o.plant && o.area !== cam.only && o.z < spots[cam.only].z + .1) return false;
+    o.sx = cam.X(o.x, o.z);
+    return o.sx > -room && o.sx < W + room;
+  };
+  function ground(g, cam) {
+    g.save();
+    g.beginPath();
+    g.moveTo(0, H);
+    for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, horizon - 15 * Math.sin(x / W * 3.1 + 1 + cam.x * .12) - 8 * Math.sin(x / W * 8 + cam.x * .3));
+    g.lineTo(W, H);
+    g.clip();
+    land.lay(g, cam);
+    // The sun's side of it.
+    const lit = g.createLinearGradient(lamp.x - W * .6, 0, lamp.x + W * .6, 0), strength = (.16 + .24 * gold) * (night ? .5 : 1);
+    [[0, 0], [.25, .25], [.5, 1], [.75, .25], [1, 0]].forEach(([at, a]) => lit.addColorStop(at, css(sky.light, a * strength)));
+    g.fillStyle = lit;
+    g.fillRect(0, horizon - 30, W, H);
+    water(g, cam);
+    g.restore();
+    for (const p of plants) {
+      if (!seen(p, cam)) continue;
+      const s = cam.s(p.z), y = cam.Y(p.z), w = p.pic.w * p.k * s, h = p.pic.h * p.k * s;
+      if (y > H + h) continue;
+      g.save();
+      g.translate(p.sx, y);
+      g.scale(1, .3);
+      const pool = g.createRadialGradient(0, 0, 0, 0, 0, w * .8);
+      pool.addColorStop(0, css(p.rgb, dim ? .34 : .3));
+      pool.addColorStop(1, css(p.rgb, 0));
+      g.fillStyle = pool;
+      g.fillRect(-w, -w, 2 * w, 2 * w);
+      g.restore();
+      if (!lamp.on) continue;
+      const { dx, dy } = shadowFall({ x: p.sx - lamp.x, y: (y - horizon) * 1.6, altitude: lamp.alt }), pic = shadeOf(p), u = h / 90;
+      g.save();
+      g.globalAlpha = (dim ? .5 : .42) * (1 - smooth(5, 14, p.z - cam.cz) * .4);
+      g.transform(1, 0, -dx * .8, -dy * .55, p.sx, y);
+      g.drawImage(pic, -p.pic.baseX * p.k * s - 4 * u, -p.pic.baseY * p.k * s - 4 * u, pic.width * u, pic.height * u);
+      g.restore();
+    }
+  }
+  // The stream: the sky lying in the grass.
+  function water(g, cam) {
+    const left = [], right = [];
+    for (let y = horizon - 8; y <= H + 4; y += y < horizon + 80 ? 2 : 4) {
+      const z = cam.zAt(y), s = cam.s(z), x = cam.X(brook(z) - (noise(z * 5, 7) - .5) * .07, z), w = Math.max(.6, brookHalf(z) * s);
+      left.push([x - w - (noise(z * 13, 30) - .5) * .03 * s, y]);
+      right.push([x + w + (noise(z * 13, 50) - .5) * .03 * s, y]);
+    }
+    const deep = night ? [70, 112, 178] : [64, 128, 150], f = g.createLinearGradient(0, horizon, 0, H);
+    f.addColorStop(0, css(mix(low, middle, .5)));
+    f.addColorStop(.25, css(mix(middle, deep, dim ? .4 : .14)));
+    f.addColorStop(1, css(mix(mix(top, middle, .3), deep, dim ? .55 : .26)));
+    g.beginPath();
+    left.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    right.reverse().forEach(([x, y]) => g.lineTo(x, y));
+    g.closePath();
+    g.fillStyle = f;
+    g.fill();
+    g.lineWidth = 1.2;
+    g.strokeStyle = css(mix(near, [20, 60, 50], .4), .3);
+    g.stroke();
+    g.save();
+    g.clip();
+    // Ripples: short level strokes, lighter towards the sun.
+    for (let i = 0; i < 230; i++) {
+      const q = stream(i * 7 + 400), z = -2.4 + q() * (crest + 2), s = cam.s(z), y = cam.Y(z);
+      if (z - cam.cz < .6 || y > H + 5) continue;
+      const u = q() * 1.5 - .75, x = cam.X(brook(z) - (noise(z * 5, 7) - .5) * .07 + u * brookHalf(z), z);
+      if (x < -40 || x > W + 40) continue;
+      const bright = q() < .66, toSun = Math.exp(-(((x - lamp.x) / (W * .22)) ** 2));
+      g.fillStyle = bright ? css(WHITE, (.14 + .34 * toSun) * (night ? .6 : 1)) : css(mix(deep, [20, 50, 80], .4), .13);
+      g.beginPath();
+      g.ellipse(x, y, brookHalf(z) * s * between(q, .12, .42) * (1 - Math.abs(u)), Math.max(.4, s * .0045), 0, 0, TAU);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  // ── one of each thing ──
+  function drawGrass(g, o, cam) {
+    if (!seen(o, cam, 40)) return;
+    const s = cam.s(o.z), h = o.h * s, y = cam.Y(o.z);
+    if (h < 3 || y - h > H) return;
+    g.globalAlpha = o.a * (.22 + .72 * smooth(3, 17, h)) * (dim ? .72 : .85);
+    const w = h * TUFT.w / TUFT.h;
+    g.drawImage(o.pics[h * dpr > 40 ? 0 : 1], o.sx - w / 2, y - h * TUFT.foot / TUFT.h, w, h);
+    g.globalAlpha = 1;
+  }
+  function drawStone(g, o, cam) {
+    const w = o.w * cam.s(o.z), y = cam.Y(o.z);
+    if (w < 1.5 || y > H + 20) return;
+    const c = mix(dim ? [70, 92, 98] : [188, 196, 190], WHITE, o.t * .2), f = g.createLinearGradient(0, y - w * .6, 0, y + w * .2);
+    f.addColorStop(0, css(mix(c, sky.light, .5)));
+    f.addColorStop(1, css(mix(c, [40, 60, 60], .45)));
+    g.fillStyle = f;
+    g.beginPath();
+    g.ellipse(o.sx, y - w * .16, w * .62, w * .36, 0, 0, TAU);
+    g.fill();
+  }
+  const lights = p => (p.light ? sky.dusk * (dim ? .95 : .7) : 0);
+  function drawPlant(g, p, cam) {
+    const k = p.k * cam.s(p.z), y = cam.Y(p.z), h = p.pic.h * k;
+    if (y - h > H) return;
+    const at = [p.sx - p.pic.baseX * k, y - p.pic.baseY * k, p.pic.w * k, h];
+    g.drawImage(p.img, ...at);
+    if (lights(p) < .02) return;
+    g.globalAlpha = lights(p);
+    g.drawImage(p.light, ...at);
+    g.globalAlpha = 1;
+  }
+  // The air, thicker behind each row.
+  const rows = [...new Set(spots.map(s => s.row))].map(rowEnd).sort((a, b) => b - a);
+  function air(g, cam, z) {
+    const y = cam.Y(z) + 6, from = horizon - 130, f = g.createLinearGradient(0, from, 0, y), a = (dim ? .1 : .13) * smooth(3, 9, z - cam.cz + 1);
+    f.addColorStop(0, css(low, 0));
+    f.addColorStop(.55, css(low, a));
+    f.addColorStop(1, css(low, 0));
+    g.fillStyle = f;
+    g.fillRect(0, from, W, y - from);
+  }
+
+  // Everything between two depths, furthest first. swaying: left out, and
+  // `between` told where each one goes.
+  function paint(g, cam, from, to, swaying = null) {
+    let i = grass.findIndex(o => o.z <= from), r = 0;
+    if (i < 0) i = grass.length;
+    const upTo = z => { for (; i < grass.length && grass[i].z >= z && grass[i].z > to; i++) drawGrass(g, grass[i], cam); };
+    for (const o of standing) {
+      if (o.z > from || o.z <= to) continue;
+      while (r < rows.length && rows[r] >= o.z) { if (rows[r] <= from && rows[r] > to) { upTo(rows[r]); air(g, cam, rows[r]); } r++; }
+      upTo(o.z);
+      if ((swaying && swaying.has(o)) || !seen(o, cam)) continue;
+      if (o.stone) drawStone(g, o, cam); else drawPlant(g, o, cam);
+    }
+    upTo(-Infinity);
+  }
+
+  const gBack = back.getContext('2d', { alpha: false }), gFront = front.getContext('2d');
+  const reset = g => g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function scenery(g, cam) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(skyPic, 0, 0);
+    reset(g);
+    hills(g, cam);
+    ground(g, cam);
+  }
+
+  let still = null; // { cam, layers: [{ strip, y } | { plant, ... }] }
+  // While the view moves: all of it, plants upright.
+  function move(cam) {
+    if (still) { gFront.setTransform(1, 0, 0, 1, 0, 0); gFront.clearRect(0, 0, front.width, front.height); }
+    still = null;
+    scenery(gBack, cam);
+    paint(gBack, cam, Infinity, -Infinity);
+  }
+  // Once it rests: the far part to `back`, the near part taken apart into
+  // strips of grass and the plants that sway between them.
+  function rest(cam) {
+    const sway = plants.filter(p => seen(p, cam) && p.pic.h * p.k * cam.s(p.z) > LEAST_SWAY && cam.Y(p.z) - p.pic.h * p.k * cam.s(p.z) < H)
+      .sort((a, b) => a.z - b.z).slice(0, SWAYING).sort((a, b) => b.z - a.z);
+    const from = sway.length ? sway[0].z : -Infinity, moving = new Set(sway);
+    scenery(gBack, cam);
+    paint(gBack, cam, Infinity, from, moving);
+    const layers = [];
+    const strip = (z1, z0) => {
+      const ys = [...grass, ...standing].filter(o => o.z <= z1 && o.z > z0 && !moving.has(o) && seen(o, cam));
+      if (!ys.length) return;
+      const tall = o => (o.plant ? o.pic.h * o.k : o.stone ? o.w : o.h) * cam.s(o.z);
+      const y0 = Math.max(0, Math.floor(Math.min(...ys.map(o => cam.Y(o.z) - tall(o)))) - 2), y1 = Math.min(H, Math.ceil(Math.max(...ys.map(o => cam.Y(o.z) + tall(o) * .1))) + 3);
+      if (y1 <= y0) return;
+      const c = canvasOf(W * dpr, (y1 - y0) * dpr), g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, -y0 * dpr);
+      paint(g, cam, z1, z0, moving);
+      layers.push({ strip: c, y: y0 * dpr });
+    };
+    let edge = from;
+    sway.forEach((p, i) => {
+      const k = p.k * cam.s(p.z) * dpr, c = canvasOf(p.pic.w * k, p.pic.h * k), g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(p.img, 0, 0, c.width, c.height);
+      if (lights(p) > .02) { g.globalAlpha = lights(p); g.drawImage(p.light, 0, 0, c.width, c.height); }
+      layers.push({ plant: p, img: c, x: (p.sx - p.pic.baseX * k / dpr) * dpr, y: (cam.Y(p.z) - p.pic.baseY * k / dpr) * dpr, at: p.sx });
+      // Up to the next plant that's more than a strip nearer.
+      const next = sway[i + 1] ? sway[i + 1].z : -Infinity;
+      if (edge - next > STRIP || next === -Infinity) { strip(edge, next); edge = next; }
+    });
+    still = { cam, layers };
+  }
+  // One frame at rest. t in seconds; calm: nothing moves.
+  function frame(t, calm = false) {
+    if (!still) return;
+    const g = gFront, { cam, layers } = still;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, front.width, front.height);
+    if (!calm) glints(g, cam, t);
+    for (const l of layers) {
+      if (l.strip) g.drawImage(l.strip, 0, l.y);
+      else drawBent(g, l.img, l.x, l.y, calm ? 0 : l.img.height * .1 * wind(l.at, t));
+    }
+  }
+  const glint = canvasOf(32, 8);
+  { const g = glint.getContext('2d'); g.scale(1, .25); const f = g.createRadialGradient(16, 16, 0, 16, 16, 16); f.addColorStop(0, css(mix(WHITE, sky.light, .3))); f.addColorStop(.5, css(mix(WHITE, sky.light, .3), .7)); f.addColorStop(1, css(WHITE, 0)); g.fillStyle = f; g.fillRect(0, 0, 32, 32); }
+  const twinkles = Array.from({ length: GLINTS }, (_, i) => { const q = stream(i + 900), z = -1 + q() * (crest - 1); return { x: brook(z) + (q() - .5) * .12, z, pace: .6 + q(), i }; });
+  function glints(g, cam, t) {
+    for (const o of twinkles) {
+      const a = Math.max(0, Math.sin(t * o.pace + o.i));
+      if (!a || !seen(o, cam, 10)) continue;
+      const s = cam.s(o.z) * dpr, w = s * .05, h = Math.max(1.5, s * .013);
+      g.globalAlpha = a * (.35 + .6 * Math.exp(-(((o.sx - lamp.x) / (W * .22)) ** 2)));
+      g.drawImage(glint, o.sx * dpr - w / 2, cam.Y(o.z) * dpr - h / 2, w, h);
+    }
+    g.globalAlpha = 1;
+  }
+
+  return {
+    view, spots, plants, move, rest, frame,
+    fit: () => all,
+    // One area filling the screen.
+    inside: i => Object.assign(view.camera(spots[i].x, F / (Math.min(W * (phone ? .98 : .56), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? 322 : 0), { only: i }),
+    around: i => view.camera(spots[i].x, F / (phone ? W / 2.35 : 300), Math.max(nearest, spots[i].z - PATCH * 1.1)),
+    names: cam => spots.map((s, i) => { const z = s.z - PATCH * .86 * s.size; return { i, x: cam.X(s.x, z), y: cam.Y(z), s: cam.s(z), on: z - cam.cz > 1 }; }),
+    counts: () => ({ grass: grass.length, land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
+    mid,
+  };
+}

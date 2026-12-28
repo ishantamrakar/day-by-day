@@ -12,7 +12,7 @@ All drag uses Pointer Events API. No HTML5 drag, no touch hacks. Single module-l
 
 Drags entire `.draggable-card` elements between `.col-left` / `.col-right`. Clones the card as a ghost, shows `.card-drop-indicator` (animated green line, only re-renders on slot change). Saves order to `LAYOUT_KEY` on drop.
 
-A card folded to its slim row (empty 5 to Avoid, Journal, Backlog or This week, `js/ui/card-fold.js`, 2026-12-16) is the same `.draggable-card` and drags the same way; its handle sits centred left of the row's +. `test-quiet-today.mjs` drags one across columns.
+A card folded to its slim row (`js/ui/card-fold.js`) is the same `.draggable-card` and drags the same way; its handle sits centred left of the row's + or caret. A folded card is still a drop target for the systems below: a task lands at the end of it, and it stays folded. `test-quiet-today.mjs` drags one across columns.
 
 ---
 

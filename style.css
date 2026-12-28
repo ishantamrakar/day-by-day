@@ -635,8 +635,8 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 /* The card's icon (Phosphor, 2026-12-15; emoji before), in the card's
    colour: the same inks as the + sheet's tiles. Top 5's target is red, like
    the dart it replaced (maintainer, 2026-12-15). */
-#goals-section .card-chip { color: var(--danger); }
-#done-section .card-chip { color: var(--accent); }
+#goals-section :is(.card-chip, .card-slim-icon) { color: var(--danger); }
+#done-section :is(.card-chip, .card-slim-icon) { color: var(--accent); }
 
 /* A life area's icon (js/ui/area-icon.js): Phosphor duotone in the area's
    colour. Area colours are data, the same in every theme; on dark a little
@@ -711,11 +711,33 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
   line-height: 1.3;
 }
 
-/* === Progressive cards (js/ui/card-fold.js) ===
-   5 to Avoid, Journal, Backlog and This week, while empty, are one slim row:
-   the card's icon, its title, a + (or This week's caret). The row is a
-   button inside an h2, so the card keeps its heading. Its drag handle stays:
-   folded cards reorder like any other (docs/drag-drop.md). */
+/* === Folding cards (js/ui/card-fold.js) ===
+   Folded by hand, or by itself while empty, a card is one slim row: its
+   icon, its title, what's inside in a few words, a caret (a + where a tap
+   starts adding). The row is a button inside an h2, so the card keeps its
+   heading. Its drag handle stays: folded cards reorder like any other
+   (docs/drag-drop.md). */
+/* The caret in an open card's corner: 44px to tap, a quiet 32px tile to see. */
+.card-fold-btn {
+  position: absolute;
+  top: 2px;
+  right: 10px;   /* in line with the folded row's caret */
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.card-fold-btn > .icon { box-sizing: content-box; padding: 8px; border-radius: 10px; transform: rotate(180deg); }
+.card-fold-btn:hover > .icon { color: var(--text); background: rgba(var(--ink-rgb), 0.05); }
+.card-fold-btn:focus { outline: none; }
+.card-fold-btn:focus-visible > .icon { outline: 2px solid var(--primary); }
 .card.card-folded { padding: 0; }
 .card-folded > :not(.card-slim):not(.card-drag-handle) { display: none; }
 .card-slim { margin: 0; font-size: inherit; }
@@ -749,10 +771,18 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 }
 :root[data-theme="dark"] .card-slim-icon { border-color: rgba(var(--ink-rgb), 0.09); }
 .card-slim-title {
-  flex: 1;
-  min-width: 0;
+  flex-shrink: 0;
   font-size: var(--fs-body);
   font-weight: 600;
+}
+.card-slim-words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 .card-slim-action {
   display: flex;
@@ -1425,7 +1455,7 @@ footer {
 .card-drag-handle {
   position: absolute;
   top: 10px;
-  right: 12px;
+  right: 54px;   /* left of the fold caret */
   font-size: var(--fs-small);
   color: var(--text-muted);
   cursor: grab;

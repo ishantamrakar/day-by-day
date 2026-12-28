@@ -1047,8 +1047,8 @@ if (tab.active) (function () {
     currentView: Views.currentView,
     showView: Views.showView,
   });
-  // Empty cards fold to a slim row (js/ui/card-fold.js). Before the first
-  // render, which folds them. A phone's row opens the + sheet's choice.
+  // Cards fold to a slim row (js/ui/card-fold.js). Before the first render,
+  // which folds them. A phone's row opens the + sheet's choice.
   CardFold.configure({
     isPhone: () => Sidebar.isMobileLayout(),
     addOnPhone: id => AddSheet.runChoice({ distractions: 'distraction', journal: 'win', backlog: 'backlog' }[id]),

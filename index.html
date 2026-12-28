@@ -132,6 +132,7 @@
         <section id="goals-section" class="card draggable-card" data-card-id="goals">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#target-bold"/></svg></div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#target-bold"/></svg></span><span class="card-slim-title">Top 5</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
           <div class="card-header"><h2>Top 5</h2></div>
           <div id="goals-list" class="task-list"></div>
           <!-- Phones only (no add rows there): where adding lives. -->
@@ -145,6 +146,7 @@
         <section id="done-section" class="card card-done draggable-card" data-card-id="done">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#check-circle-bold"/></svg></div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#check-circle-bold"/></svg></span><span class="card-slim-title">Done today</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
           <div class="card-header"><h2>Done today</h2></div>
           <div id="done-list" class="done-list"></div>
           <div class="add-task-row" id="add-quick-row">
@@ -159,6 +161,7 @@
         <section id="summary-section" class="card card-summary draggable-card" data-card-id="summary">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#chart-bar-bold"/></svg></div>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#chart-bar-bold"/></svg></span><span class="card-slim-title">Progress</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
           <div class="card-header"><h2>Progress</h2></div>
           <div id="summary-content">
             <div class="summary-ring-row">
@@ -210,13 +213,12 @@
         </section>
 
         <!-- This week at a glance; opens History → Week (js/ui/week-card.js).
-             This card, 5 to Avoid, Journal and Backlog fold to their
-             .card-slim row while they have nothing in them
+             Like every card it folds to its .card-slim row
              (js/ui/card-fold.js). -->
         <section id="week-section" class="card card-week draggable-card" data-card-id="week">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></div>
-          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></span><span class="card-slim-title">This week</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#calendar-blank-bold"/></svg></span><span class="card-slim-title">This week</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#caret-down"/></svg></span></button></h2>
           <div class="card-header"><h2>This week</h2></div>
           <div id="week-card-body"></div>
         </section>
@@ -229,7 +231,7 @@
         <section id="distractions-section" class="card card-distraction draggable-card" data-card-id="distractions">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#prohibit-bold"/></svg></div>
-          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#prohibit-bold"/></svg></span><span class="card-slim-title">5 to Avoid</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#prohibit-bold"/></svg></span><span class="card-slim-title">5 to Avoid</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
           <div class="card-header"><h2>5 to Avoid</h2></div>
           <div id="distractions-list" class="task-list"></div>
           <div class="add-task-row" id="add-distraction-row">
@@ -241,7 +243,7 @@
         <section id="journal-section" class="card card-journal draggable-card" data-card-id="journal">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#notebook-bold"/></svg></div>
-          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#notebook-bold"/></svg></span><span class="card-slim-title">Journal</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#notebook-bold"/></svg></span><span class="card-slim-title">Journal</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
           <div class="card-header"><h2>Journal</h2></div>
           <div class="journal-block">
             <h3 class="journal-heading journal-heading-win">Wins</h3>
@@ -266,7 +268,7 @@
         <section id="backlog-section" class="card card-backlog draggable-card" data-card-id="backlog">
           <div class="card-drag-handle" title="Drag to reorder"><svg class="icon" width="14" height="14" fill="currentColor" aria-hidden="true"><use href="icons.svg#dots-six-vertical-bold"/></svg></div>
           <div class="card-chip" aria-hidden="true"><svg class="icon" width="22" height="22" fill="currentColor" aria-hidden="true"><use href="icons.svg#archive-bold"/></svg></div>
-          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#archive-bold"/></svg></span><span class="card-slim-title">Backlog</span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
+          <h2 class="card-slim" hidden><button type="button" class="card-slim-btn" aria-expanded="false"><span class="card-slim-icon" aria-hidden="true"><svg class="icon" width="18" height="18" fill="currentColor" aria-hidden="true"><use href="icons.svg#archive-bold"/></svg></span><span class="card-slim-title">Backlog</span><span class="card-slim-words"></span><span class="card-slim-action" aria-hidden="true"><svg class="icon" width="16" height="16" fill="currentColor" aria-hidden="true"><use href="icons.svg#plus-bold"/></svg></span></button></h2>
           <div class="card-header"><h2>Backlog</h2></div>
           <div id="backlog-list" class="backlog-list"></div>
           <div class="add-task-row">

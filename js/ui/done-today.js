@@ -12,6 +12,7 @@ import { pulseBlobEvent } from './blobs.js';
 import { makeHoursButton } from './add-time.js';
 import { icon } from './icons.js';
 import { areaIcon } from './area-icon.js';
+import { syncFold } from './card-fold.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -41,6 +42,7 @@ export function renderDone() {
   const quickItems = state.quickDone || [];
   const total = completedGoals.length + quickItems.length;
 
+  syncFold('done', false, total ? `${total} ${total === 1 ? 'thing' : 'things'}` : 'nothing yet');
   if (total === 0) return;
 
   if (completedGoals.length > 0) {

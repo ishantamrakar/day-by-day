@@ -12,8 +12,11 @@
 // - a folded card still drags to a new place (docs/drag-drop.md);
 // - Top 5 rows on a computer are one line: name, hours, slider and %, with
 //   the hover buttons taking no room;
-// - an empty Lessons block is a quiet "+ Lesson".
-import { runSuite, markOnboarded, newContext, booted, confirmTaskWindow, addGoal } from './harness.mjs';
+// - an empty Lessons block is a quiet "+ Lesson";
+// - every card folds by hand, Top 5 too (maintainer, 2026-12-28: once opened,
+//   nothing could be folded), says what's inside, and stays folded through a
+//   reload and through adding; the keyboard never loses its place.
+import { runSuite, markOnboarded, newContext, booted, reloadedBy, confirmTaskWindow, addGoal } from './harness.mjs';
 import { devices } from 'playwright';
 
 const FOLDING = ['distractions', 'journal', 'backlog', 'week'];
@@ -104,6 +107,69 @@ await runSuite('Quiet Today', 8347, async ({ page, check }) => {
     folded: true,
   });
 
+  // ── Folding by hand ──
+  const row = (p, id) => p.evaluate((cid) => {
+    const c = document.querySelector(`[data-card-id="${cid}"]`), b = c.querySelector('.card-slim-btn');
+    return c.classList.contains('card-folded') ? [b.getAttribute('aria-label') || b.textContent.trim(), b.querySelector('.card-slim-action use').getAttribute('href').split('#')[1]] : 'card';
+  }, id);
+  const active = (p) => p.evaluate(() => [document.activeElement.closest('.draggable-card')?.dataset.cardId, document.activeElement.className, document.activeElement.getAttribute('aria-expanded')]);
+  const stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('daybyday_folded_cards') || '[]').sort());
+  // offsetWidth: the card just dropped is still growing back to its size.
+  check('every card has a caret to fold it, 44px to tap', await page.evaluate(() => [...document.querySelectorAll('.draggable-card')].map((c) => {
+    const b = c.querySelector('.card-fold-btn'), was = c.classList.contains('card-folded');
+    c.classList.remove('card-folded');
+    const big = b.offsetWidth >= 44 && b.offsetHeight >= 44, inside = b.getBoundingClientRect().right <= c.getBoundingClientRect().right;
+    if (was) c.classList.add('card-folded');
+    return big && inside && b.getAttribute('aria-label') === `Fold ${c.querySelector('.card-header h2').textContent}` && b.getAttribute('aria-expanded') === 'true';
+  })), Array(7).fill(true));
+  await page.click('#week-section .card-slim-btn');
+  await page.click('#week-section .card-fold-btn');
+  check('an empty card opened by hand can be folded again; that isn\'t remembered', [await row(page, 'week'), await stored(page)], [['This week', 'caret-down'], []]);
+  await page.locator('#goals-section .card-fold-btn').focus();
+  await page.keyboard.press('Enter');
+  check('Top 5 folds, from the keyboard, and the focus is on its row', [await row(page, 'goals'), await active(page)], [['Top 5, nothing yet', 'caret-down'], ['goals', 'card-slim-btn', 'false']]);
+  await page.keyboard.press('Enter');
+  check('…and opens the same way, focus on its caret', [await row(page, 'goals'), await active(page), await stored(page)], ['card', ['goals', 'card-fold-btn', 'true'], []]);
+  for (const id of ['goals', 'done', 'summary', 'journal', 'backlog']) await page.click(`[data-card-id="${id}"] .card-fold-btn`);
+  const rows = async (p, ...ids) => { const out = []; for (const id of ids) out.push((await row(p, id))[0]); return out; };
+  check('folded rows say what is inside', await rows(page, 'goals', 'done', 'summary', 'journal', 'backlog'), ['Top 5, nothing yet', 'Done today, nothing yet', 'Progress, 0%', 'Journal, 1 entry', 'Backlog, 1 waiting']);
+  await viaSheet('task');
+  await page.fill('.quick-add-input', 'Call the bank');
+  await confirmTaskWindow(page);
+  await viaSheet('backlog');
+  await page.fill('.quick-add-input', 'Fix the bike');
+  await confirmTaskWindow(page);
+  check('adding leaves them folded; the count follows', await rows(page, 'goals', 'backlog'), ['Top 5, 1 left', 'Backlog, 2 waiting']);
+  await page.reload({ waitUntil: 'networkidle' });
+  await booted(page);
+  check('a reload keeps them folded', await rows(page, 'goals', 'done', 'summary', 'journal', 'backlog'), ['Top 5, 1 left', 'Done today, nothing yet', 'Progress, 0%', 'Journal, 1 entry', 'Backlog, 2 waiting']);
+
+  // Dragged folded, dropped on folded, and the row isn't pressed by a drag.
+  const dragTo = async (from, to) => {
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + (to.x + 60 - from.x) * i / 10, from.y + (to.y + 6 - from.y) * i / 10);
+    await page.mouse.up();
+  };
+  await page.hover('#done-section');
+  await dragTo(await page.locator('#done-section .card-drag-handle').boundingBox(), await page.locator('#goals-section').boundingBox());
+  check('a card folded by hand drags, and stays folded', [await page.evaluate(() => JSON.parse(localStorage.getItem('daybyday_layout'))['col-left'].slice(0, 2)), await rows(page, 'done')], [['done', 'goals'], ['Done today, nothing yet']]);
+  await page.click('#backlog-section .card-slim-btn');
+  check('a card with something in it opens to its caret, not its add row', [await row(page, 'backlog'), await active(page)], ['card', ['backlog', 'card-fold-btn', 'true']]);
+  await dragTo(await page.locator('#backlog-list .backlog-drag-handle').first().boundingBox(), await page.locator('#goals-section').boundingBox());
+  check('a backlog task dropped on a folded Top 5 lands in it', await rows(page, 'goals'), ['Top 5, 2 left']);
+  await page.evaluate(() => document.querySelectorAll('#backlog-list .task-delete').forEach((b) => b.click()));
+
+  // The tour points inside Top 5: it runs with every card whole, and gives the folds back.
+  await page.click('#settings-btn');
+  await reloadedBy(page, () => page.click('.settings-replay-tour'));
+  check('the tour finds Top 5 open', await row(page, 'goals'), 'card');
+  await reloadedBy(page, () => page.click('.tour-welcome .tour-btn-quiet'));
+  check('…and your own folds are back after it', await rows(page, 'goals', 'done'), ['Top 5, 2 left', 'Done today, nothing yet']);
+  for (const id of ['goals', 'done', 'summary', 'journal']) await page.click(`[data-card-id="${id}"] .card-slim-btn`);
+  check('opened again, nothing is remembered as folded', await stored(page), []);
+  await page.evaluate(() => document.querySelectorAll('#goals-list .task-delete').forEach(() => document.querySelector('#goals-list .task-delete').click()));
+
   // ── One line per Top 5 task ──
   await addGoal(page, 'Write the first chapter');
   await page.mouse.move(0, 0); // nothing hovered
@@ -173,6 +239,16 @@ await runSuite('Quiet Today', 8347, async ({ page, check }) => {
   })), { folded: false, plus: false });
   await p.tap('#week-section .card-slim-btn');
   check('tapping This week\'s row expands it', await folded(p, 'week'), false);
+  await p.tap('#journal-section .card-fold-btn');
+  check('a finger folds a card', await row(p, 'journal'), ['Journal, 1 entry', 'caret-down']);
+  await p.tap('#journal-section .card-slim-btn');
+  check('…and with something in it, its row opens the card, not the + sheet', [await row(p, 'journal'), await p.locator('.quick-add-modal').count()], ['card', 0]);
+  await p.tap('#goals-section .card-fold-btn');
+  await p.tap('#dock-bar .dock-bar-add');
+  await p.tap('.add-sheet-item--task');
+  await p.fill('.quick-add-input', 'Water the plants');
+  await confirmTaskWindow(p);
+  check('a folded Top 5 fed by the dock\'s + stays folded and counts', await row(p, 'goals'), ['Top 5, 1 left', 'caret-down']);
   check('no page errors on the phone', errors, []);
   await context.close();
 });

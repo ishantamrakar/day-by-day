@@ -107,7 +107,7 @@ that section header and is headed for the named file.
 | Summary maths (hour totals, average progress, ring fractions and caps) | ✅ `js/core/summary.js` |
 | When hand-added time happened: finding room, moving, the day's blocks from the hours record | ✅ `js/core/hand-times.js`; the strip: `js/ui/day-strip.js` |
 | Backlog visibility (focus filter, General as inbox, visible slot → index) | ✅ `js/core/backlog.js` |
-| Empty cards folding to a slim row, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty)`, called by each card's renderer: tasks.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
+| Cards folding to a slim row, by themselves or by hand, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty, words)`, called by each card's renderer: tasks.js, done-today.js, summary.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
 
 **Core modules take their data as arguments.** `getIntentionFor(state, catId)`,
 `intentionsAllMetToday(state, categories)` and friends never read module state,
@@ -229,6 +229,7 @@ The layering above exists so a native port is a port, not a rewrite:
 | `daybyday_backlog` | Persistent backlog array |
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
+| `daybyday_folded_cards` | Today's cards folded by hand: JSON array of `data-card-id` (2026-12-28). Absent = none. `FOLDED_CARDS_KEY` in `js/core/keys.js`; read and written by `js/ui/card-fold.js`. A card folded only because it's empty isn't in it |
 | `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
 | `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "Good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
 | `daybyday_place` | The Garden's city: an id from `js/core/places.js` (Settings → General → Your city, 2026-12-16). Absent = the device's time zone stands in. `PLACE_KEY` in `js/core/keys.js`; read and written by `js/ui/place.js`. Used only while the city's time zone is the device's (`resolvePlace`), so a backup restored elsewhere, or travel, falls back to the device's zone by itself |

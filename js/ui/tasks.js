@@ -116,6 +116,7 @@ export function renderGoals() {
   // adding lives.
   const hint = document.getElementById('goals-empty-hint');
   if (hint) hint.hidden = active.length > 0;
+  syncFold('goals', false, active.length ? `${active.length} left` : ctx.state.goals.length ? 'all done' : 'nothing yet');
 }
 
 function createGoalElement(goal, index, displayNumber) {
@@ -288,7 +289,8 @@ export function renderDistractions() {
     distractionsListEl.appendChild(el);
     ctx.setupTaskDrag(el, distractionsListEl, 'distraction');
   });
-  syncFold('distractions', ctx.state.distractions.length === 0);
+  const n = ctx.state.distractions.length;
+  syncFold('distractions', n === 0, n ? `${n} on the list` : '');
 }
 
 function createDistractionElement(dist, index) {

@@ -77,7 +77,8 @@ export function renderJournal() {
   if (lessonsBlock) lessonsBlock.hidden = lessonsFolded;
   if (openLessons) openLessons.hidden = !lessonsFolded;
 
-  syncFold('journal', !sessions.length && !state.successes.length && !state.failures.length);
+  const n = sessions.length + state.successes.length + state.failures.length;
+  syncFold('journal', n === 0, n ? `${n} ${n === 1 ? 'entry' : 'entries'}` : '');
 }
 
 function createFocusSessionEntry(session, index) {

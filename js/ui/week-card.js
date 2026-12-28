@@ -38,7 +38,8 @@ export function renderWeekCard() {
   });
 
   // A week with nothing in it yet folds to its slim row (js/ui/card-fold.js).
-  syncFold('week', wk.totalHours === 0 && !wk.tasksDone);
+  syncFold('week', wk.totalHours === 0 && !wk.tasksDone,
+    wk.totalHours > 0 ? hm(wk.totalHours) : wk.tasksDone ? `${wk.tasksDone} done` : '');
 
   body.innerHTML = '';
   const strip = el('div', 'week-card-strip');

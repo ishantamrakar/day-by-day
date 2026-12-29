@@ -136,9 +136,12 @@ export async function withApp(port, fn) {
     await markOnboarded(page);
 
     // A page error during a data test invalidates whatever it claims to prove.
-    page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`));
+    // Said where it happens: it used to fail a suite with every check ticked
+    // and no word of why (CI, 2026-12-29).
+    const wentWrong = (what) => { console.log(`  ✗ ${what}`); failures.push(what); };
+    page.on('pageerror', (e) => wentWrong(`pageerror: ${e.stack || e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error') failures.push(`console.error: ${m.text()}`);
+      if (m.type() === 'error') wentWrong(`console.error: ${m.text()} (${m.location().url})`);
     });
 
     await page.goto(url, { waitUntil: 'networkidle' });

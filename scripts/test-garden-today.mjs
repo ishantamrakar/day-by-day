@@ -9,8 +9,8 @@
 // must never lose its place to a sprig.
 //
 // The clock is Playwright's, paused: a frame happens only when the test runs
-// the clock, so "moving or not" is exact. The wind is never perfectly still,
-// so one second of frames always changes the picture.
+// the clock, so "moving or not" is exact. The clouds and the light on the
+// stream never rest, so one second of frames always changes the picture.
 import { runSuite, booted, newContext, noonToday, markOnboarded, settled } from './harness.mjs';
 import { showcase, sproutScale } from '../js/ui/garden/showcase.js';
 import { clearing } from '../js/ui/garden/clearing.js';
@@ -150,4 +150,4 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   const none = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, []);
   check('no focus areas: the empty meadow keeps its place, so cards never jump', [await plants(none), await top5(none)], ['0', 116]);
   await none.context().close();
-}, { moving: true });
+}, { moving: 'garden' });

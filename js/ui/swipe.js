@@ -37,7 +37,7 @@ const NO_START = [
   '.task-drag-handle', '.backlog-drag-handle', '.sidebar-detail-backlog',
   // A gesture that starts on the dock bar belongs to its buttons, not the page (maintainer, 2026-12-15).
   '#dock-bar',
-  '.garden-open--editing .garden-bed', // plants are dragged there (js/ui/garden/garden-page.js)
+  '.garden-meadow', // a finger there moves the meadow, or a plant (js/ui/garden/meadow/stage.js)
 ].join(', ');
 
 const phone = (isMobileLayout) =>

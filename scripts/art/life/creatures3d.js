@@ -11,6 +11,10 @@ const soft = (e0, e1, x) => ease(max(0, min(1, (x - e0) / (e1 - e0))));
 const dot2 = (s, c, s0, c0, rs, cc) => 1 - soft(.6, 1.1, Math.hypot((s - s0) / rs, (c - c0) / cc));
 const chain = (pts, rs, cols, k = .1) => pts.slice(1).map((p, i) => rc(P2(pts[i]), P2(p), rs[i], rs[i + 1], cols[i], { c2: cols[i + 1], k }));
 const seq = (n, f) => ({ n, pose: i => f(i / (n - 1 || 1), i) });
+/* Turning round: from the side to facing us. Played forward, mirrored, and played back it is a whole turn (a flipped
+   picture was a creature snapping from one way to the other: maintainer, 2026-12-28). It steps as it goes. */
+const round = (n, fps, stand, step) => ({ fps, ...seq(n, t => ({ ...stand, ...step?.(sin(PI * t)), round: t })) });
+const shuffle = lift => up => ({ legs: [[.02, lift * up], [-.03, 0], [-.04, 0], [.05, lift * up]] });
 
 // ── squirrel ────────────────────────────────────────────────────────────
 // A grey squirrel, warm brown-grey: in red it was taken for the fox (maintainer, 2026-12-25).
@@ -34,6 +38,7 @@ const squirrel = {
     dip: { fps: 14, ...seq(6, t => lerp(sqRun(.5), sqDrink, ease(t))) },
     lap: { fps: 10, n: 4, pose: i => ({ ...sqDrink, head: [.47, .155 + .012 * sin(i / 4 * TAU)] }) },
     look: { fps: 14, ...seq(5, t => { const q = lerp(sqSit, sqUp, ease(t)); q.yaw = -.95 * ease(t); return q; }) },
+    round: round(7, 14, sqRun(.5)),
   },
   build(p, K) {
     const f = frame(P2(p.head), { yaw: p.yaw, pitch: p.pitch }), H = f.at, F = SQ;
@@ -65,7 +70,8 @@ const still = { legs: [[.02, 0], [-.03, 0], [-.04, 0], [.05, 0]], bob: 0, nod: 0
 
 const FX = { fur: '#ea7f45', lite: '#f49a62', cream: '#fff3e6', sock: '#5a3a34' };
 const fxG = { S: 1.15, duty: .5, lift: .13, offs: [0, .5, .5, 0], bob: .022, bp: 0, nod: .012 };
-const fxBase = { ...still, head: [.74, .83], yaw: 0, pitch: -.08, tail: 0, crouch: 0 };
+const fxBase = { ...still, head: [.74, .83], yaw: 0, pitch: -.08, tail: 0, crouch: 0, sit: 0 };
+const fxSit = { ...fxBase, sit: 1, head: [.44, 1.04], legs: [[.2, 0], [-.12, 0], [.16, 0], [-.08, 0]] };
 const fox = {
   px: 19.5, yaw: -.38, strideU: 1.15,
   clips: {
@@ -75,12 +81,15 @@ const fox = {
     dip: { fps: 12, ...seq(7, t => ({ ...fxBase, head: [.7 + .16 * ease(t), .88 - .66 * ease(t)], pitch: -.08 - .5 * ease(t), crouch: .15 * ease(t) })) },
     lap: { fps: 9, n: 4, pose: i => ({ ...fxBase, head: [.86, .22 + .014 * sin(i / 4 * TAU)], pitch: -.58, crouch: .15 }) },
     sniff: { fps: 12, ...seq(6, t => ({ ...fxBase, head: [.7 + .1 * ease(t), .88 - .52 * ease(t)], pitch: -.08 - .75 * ease(t), crouch: .05 * ease(t) })) },
+    round: round(8, 9, { ...fxBase, head: [.7, .88] }, shuffle(.07)),
+    sit: { fps: 9, ...seq(7, t => lerp({ ...fxBase, head: [.7, .88] }, fxSit, ease(t))) },
+    gaze: { fps: 9, ...seq(6, t => ({ ...fxSit, yaw: -1.05 * ease(t) })) },
   },
   build(p, K) {
-    const F = FX, by = p.bob - p.crouch, hip = V(-.4, .58 + p.bob), sh = V(.36, .59 + by), f = frame(P2(p.head), { yaw: p.yaw, pitch: p.pitch }), H = f.at;
-    const B = [ell(V(hip.x + .02, hip.y - .01), [.2, .165, .14], F.fur, { k: .12 }), rc(hip, sh, .125, .14, F.fur, { k: .12 }), ell(V(sh.x - .04, sh.y - .035), [.23, .185, .145], F.fur, { k: .12 }), rc(V(-.08, .5 + by), V(.38, .47 + by), .07, .115, F.cream, { k: .05 }), rc(sh, H(-.06, -.05), .16, .12, F.fur, { k: .12 }), rc(V(.45, .55 + by), H(.02, -.12), .11, .07, F.cream, { k: .05 }),
+    const F = FX, by = p.bob - p.crouch, hip = V(-.4 + .1 * p.sit, .58 + p.bob - .34 * p.sit), sh = V(.36 - .16 * p.sit, .59 + by + .06 * p.sit), f = frame(P2(p.head), { yaw: p.yaw, pitch: p.pitch }), H = f.at;
+    const B = [ell(V(hip.x + .02, hip.y - .01), [.2, .165, .14], F.fur, { k: .12 }), rc(hip, sh, .125, .14, F.fur, { k: .12 }), ell(V(sh.x - .04, sh.y - .035), [.23, .185, .145], F.fur, { k: .12 }), rc(V(-.08, .5 + by - .12 * p.sit), V(.38 - .16 * p.sit, .47 + by + .06 * p.sit), .07, .115, F.cream, { k: .05 }), rc(sh, H(-.06, -.05), .16, .12, F.fur, { k: .12 }), rc(V(.45 - .16 * p.sit, .55 + by + .06 * p.sit), H(.02, -.12), .11, .07, F.cream, { k: .05 }),
       ell(H(0, 0), [.155, .13, .14], F.fur, { basis: f.basis }), rc(H(.08, -.035), H(.3, -.075), .075, .03, F.lite, { k: .06 }), rc(H(.05, -.075), H(.26, -.1), .07, .028, F.cream, { k: .03 }),
-      ...chain([[-.52, .6 + p.bob], [-.74, .5 + p.tail], [-1.0, .4 + p.tail * 1.8], [-1.24, .39 + p.tail * 2.6], [-1.42, .44 + p.tail * 3.2]], [.055, .115, .15, .12, .03], [F.fur, F.fur, F.lite, F.cream, F.cream], .1)];
+      ...chain(lerp([[-.52, .6 + p.bob], [-.74, .5 + p.tail], [-1.0, .4 + p.tail * 1.8], [-1.24, .39 + p.tail * 2.6], [-1.42, .44 + p.tail * 3.2]], [[-.44, .2], [-.64, .14], [-.86, .14], [-1.07, .15], [-1.24, .2]], p.sit), [.055, .115, .15, .12, .03], [F.fur, F.fur, F.lite, F.cream, F.cream], .1)];
     for (const z of [.085, -.085]) B.push(rc(H(-.04, .08, z), H(-.055, .27, z * 1.25), .062, .012, F.fur, { c2: F.sock, k: .05 }));
     const leg = (o, z, i, bend) => { const [dx, dy] = p.legs[i], ft = V(o.x + dx + (bend > 0 ? .03 : -.05), .035 + dy, z), top = V(o.x, o.y - .04, z), kn = knee(top, ft, .28, .31, bend); B.push(rc(top, kn, .085, .048, F.fur, { k: .06 }), rc(kn, ft, .045, .03, F.fur, { c2: F.sock, k: .03 }), rc(ft, V(ft.x + .05, ft.y - .005, z), .032, .025, F.sock, { k: .02 })); };
     leg(hip, .1, 0, 1); leg(sh, .1, 1, -1); leg(hip, -.1, 2, 1); leg(sh, -.1, 3, -1);
@@ -90,8 +99,9 @@ const fox = {
 
 const RD = { fur: '#a47c62', lite: '#c09a7e', cream: '#fbf1e4', dark: '#6b4c40' };
 const rdG = { S: 1.05, duty: .62, lift: .12, offs: [0, .75, .5, .25], bob: .014, bp: .8, nod: .03 };
-const rdBase = { ...still, head: [.88, 1.3], yaw: 0, pitch: -.32, ear: 0, dip: 0, air: 0 };
+const rdBase = { ...still, head: [.88, 1.3], yaw: 0, pitch: -.32, ear: 0, dip: 0, air: 0, lie: 0 };
 const rdDown = { ...rdBase, legs: [[.02, 0], [.1, 0], [-.04, 0], [-.1, 0]], head: [1.02, .29], pitch: -.95, dip: .07 };
+const rdLie = { ...rdBase, lie: 1, head: [.8, .86], pitch: -.22, legs: [[.24, 0], [.3, 0], [.18, 0], [.24, 0]] };
 const gallop = t => { const c = cos(t * TAU), s = sin(t * TAU); return { ...rdBase, air: 1, legs: [[-.34 * c - .02, .24 - .1 * s], [.36 * c + .1, .3 + .12 * s], [-.3 * c - .06, .26 - .12 * s], [.32 * c + .16, .27 + .1 * s]], bob: .03 * s, tw: c, nod: 0, head: [.92, 1.28 + .03 * s], pitch: -.2 }; };
 const reindeer = {
   px: 20.5, yaw: -.42, strideU: 1.05,
@@ -102,14 +112,17 @@ const reindeer = {
     graze: { fps: 5, n: 4, pose: i => ({ ...rdDown, head: [1.02 + .025 * sin(i / 4 * TAU), .29 + .012 * cos(i / 4 * TAU)] }) },
     look: { fps: 12, ...seq(6, t => ({ ...rdBase, yaw: -.95 * ease(t), pitch: -.32 + .1 * t, ear: ease(t) })) },
     fly: { fps: 11, n: 8, pose: i => gallop(i / 8) },
+    round: round(8, 7, rdBase, shuffle(.09)),
+    lie: { fps: 7, ...seq(9, t => { const q = lerp(rdBase, rdLie, ease(t)); q.head[0] += .1 * sin(PI * t); return q; }) },
+    muse: { fps: 7, ...seq(6, t => ({ ...rdLie, yaw: -.95 * ease(t), ear: ease(t) })) },
   },
   build(p, K) {
-    const F = RD, hip = V(-.42, .86 + p.bob), sh = V(.4, .86 + p.bob - p.dip), f = frame(P2(p.head), { yaw: p.yaw, pitch: p.pitch }), H = f.at;
+    const F = RD, down = .5 * p.lie, hip = V(-.42, .86 + p.bob - down), sh = V(.4, .86 + p.bob - p.dip - down), f = frame(P2(p.head), { yaw: p.yaw, pitch: p.pitch }), H = f.at;
     const nb = V(sh.x + .1, sh.y + .06), mid = V((nb.x + p.head[0]) / 2 + .03, (nb.y + p.head[1]) / 2 - .03);
-    const B = [rc(hip, sh, .205, .215, F.fur, { k: .12 }), ell(V(sh.x - .1, sh.y - .06), [.3, .25, .195], F.fur, { k: .12 }), ell(V(hip.x + .02, hip.y - .01), [.23, .215, .18], F.fur, { k: .1 }), rc(V(-.12, .74 + p.bob), V(.32, .69 + p.bob - p.dip), .1, .12, F.lite, { k: .05 }),
+    const B = [rc(hip, sh, .205, .215, F.fur, { k: .12 }), ell(V(sh.x - .1, sh.y - .06), [.3, .25, .195], F.fur, { k: .12 }), ell(V(hip.x + .02, hip.y - .01), [.23, .215, .18], F.fur, { k: .1 }), rc(V(-.12, .74 + p.bob - down), V(.32, .69 + p.bob - p.dip - down), .1, .12, F.lite, { k: .05 }),
       rc(nb, mid, .155, .13, F.lite, { k: .1 }), rc(mid, H(-.06, -.04), .13, .095, F.lite, { k: .1 }), rc(V(sh.x + .15, sh.y - .1), V(mid.x + .04, mid.y - .08), .15, .12, F.cream, { k: .07 }),
       ell(H(0, 0), [.13, .105, .1], F.fur, { basis: f.basis }), rc(H(.06, -.02), H(.28, -.045), .085, .06, F.fur, { c2: F.lite, k: .06 }), rc(H(.27, -.05), H(.31, -.05), .055, .05, F.cream, { k: .03 }),
-      ell(V(-.6, .92 + p.bob), [.09, .07, .06], F.cream, { k: .05 }), ell(V(-.53, .82 + p.bob), [.1, .13, .13], F.cream, { k: .06 })];
+      ell(V(-.6, .92 + p.bob - down), [.09, .07, .06], F.cream, { k: .05 }), ell(V(-.53, .82 + p.bob - down), [.1, .13, .13], F.cream, { k: .06 })];
     for (const z of [1, -1]) B.push(rc(H(-.07, .05, z * .08), H(-.15, .1 + .04 * p.ear, z * .23), .038, .02, F.fur, { k: .04 }));
     const leg = (o, z, i, bend) => { const [dx, dy] = p.legs[i], ft = V(o.x + dx + (bend > 0 ? .03 : -.06), .05 + dy, z), top = V(o.x, o.y - .04, z), kn = knee(top, ft, .4, .42, bend); B.push(rc(top, kn, .105, .055, F.fur, { k: .07 }), rc(kn, ft, .05, .04, F.fur, { c2: F.dark, k: .03 }), rc(ft, V(ft.x + .045, ft.y - .02, z), .046, .036, F.dark, { k: .02 })); };
     leg(hip, .11, 0, 1); leg(sh, .11, 1, -1); leg(hip, -.11, 2, 1); leg(sh, -.11, 3, -1);
@@ -151,13 +164,14 @@ const groundClips = {
   hop: { fps: 14, n: 5, pose: i => [{ ...bStand, y: .3, tilt: .2 }, { ...bStand, y: .42, tilt: .48, legs: [[-.08, 0], [-.1, 0]] }, { ...bStand, tilt: .36, legs: [[-.02, .1], [-.04, .1]] }, { ...bStand, tilt: .22, legs: [[.07, .05], [.05, .05]] }, { ...bStand, y: .31, tilt: .24 }][i] },
   dip: { fps: 16, ...seq(6, t => lerp(bStand, bDip, ease(t))) },
   swallow: { fps: 12, ...seq(6, t => lerp(bStand, { ...bStand, tilt: .62, hp: .85, up: .03 }, ease(t))) }, // birds can't suck: they tip it down
-  glance: { fps: 12, ...seq(5, t => ({ ...bStand, yaw: -1.2 * ease(t), up: .02 * t })) }, peer: { fps: 12, ...seq(5, t => ({ ...bStand, yaw: 1.0 * ease(t), up: .02 * t })) },
+  round: round(6, 14, bStand), glance: { fps: 12, ...seq(5, t => ({ ...bStand, yaw: -1.2 * ease(t), up: .02 * t })) }, peer: { fps: 12, ...seq(5, t => ({ ...bStand, yaw: 1.0 * ease(t), up: .02 * t })) },
 };
 const birdClips = {
   fly: { fps: 15, n: 12, pose: bFly }, glide: { fps: 1, n: 1, pose: () => ({ ...bFly(0), a: .2, b: -.12, fold: .12 }) },
   flare: { fps: 15, n: 6, pose: i => ({ ...bFly(i * 12 / 6), y: .3, tilt: .75, hp: -.35 }) },
   sit: { fps: 10, ...seq(5, t => ({ ...bSit, yaw: -1.25 * ease(t) })) }, turn: { fps: 10, ...seq(5, t => ({ ...bSit, yaw: 1.0 * ease(t), up: .015 })) },
   bob: { fps: 14, n: 5, pose: i => ({ ...bSit, tilt: .62 - .28 * sin(i / 4 * PI), hp: .02 - .1 * sin(i / 4 * PI) }) },
+  about: round(6, 14, bSit), // the same on a branch
   peck: { fps: 13, n: 6, pose: i => ({ ...bSit, tilt: .62 - .95 * sin(i / 5 * PI), hp: -.4 * sin(i / 5 * PI) }) },
 };
 const bluebird = { px: 17, yaw: -.5, strideU: .5, clips: { ...birdClips, ...groundClips }, build: birdBuild({ back: '#6f97dc', breast: '#e29a72', belly: '#ffffff', face: '#9db8e6', wing: '#9ab4ea', tip: '#5c78b8' }) };
@@ -191,12 +205,13 @@ const owl = {
 
 const HB = { back: '#4fb598', throat: '#ef5d8f', belly: '#f8fbf2', tip: '#357f74' };
 const hummingbird = {
-  px: 20, yaw: -.4, clips: { hover: { fps: 22, n: 4, pose: i => ({ a: [.95, .2, -.45, .25][i], b: [-.2, -.5, .3, .5][i], sip: 0 }) } },
+  px: 20, yaw: -.4, clips: { hover: { fps: 22, n: 4, pose: i => ({ a: [.95, .2, -.45, .25][i], b: [-.2, -.5, .3, .5][i], sip: 0 }) }, perch: { fps: 8, ...seq(5, t => ({ still: 1, yaw: -1.1 * ease(t) })) }, about: round(5, 14, { still: 1, yaw: 0 }) },
   build(p, K) {
-    const f = frame(V(0, 0), { pitch: .7 }), A = f.at, hp = A(.27, -.0), h = frame(V(hp.x, hp.y), { pitch: .05 }), H = h.at, F = HB;
+    const f = frame(V(0, p.still ? .2 : 0), { pitch: p.still ? .95 : .7 }), A = f.at, hp = A(.27, -.0), h = frame(V(hp.x, hp.y), { pitch: .05, yaw: p.yaw || 0 }), H = h.at, F = HB;
     K.body(sculpt([ell(A(0, 0), [.27, .135, .13], F.back, { basis: f.basis }), ell(A(.02, -.055), [.21, .1, .11], F.belly, { basis: f.basis, k: .04 }), ell(hp, [.12, .11, .108], F.back, { basis: h.basis }), ell(A(.18, -.075), [.09, .075, .085], F.throat, { basis: f.basis, k: .04 }), rc(A(-.2, 0), A(-.46, -.02), .06, .022, F.back, { c2: F.tip, k: .07 })], .016));
     K.dark(tube([H(.09, -.01), H(.24, -.015), H(.42, -.035)], .02, .009)); for (const z of [1, -1]) K.eye(H(.045, .02, z * .09), .022);
-    for (const side of [1, -1]) for (const [d, o] of [[0, .5], [.28, .28], [-.28, .28]]) K.blur(sheet({ span: .56, side, root: A(.1, .07, side * .07), lead: s => .06 - .1 * s, trail: s => -.1 - .06 * sin(PI * s) - .1 * s, ang: s => p.a + d + p.b * s, thick: .008, color: () => '#d9f5ec' }), o);
+    if (p.still) for (const z of [1, -1]) K.body(sculpt([ell(A(-.07, .05, z * .115), [.25, .07, .035], F.tip, { basis: f.basis, k: .03 }), rc(A(-.2, .04, z * .1), A(-.4, .0, z * .04), .04, .014, F.tip, { k: .04 })], .016));
+    else for (const side of [1, -1]) for (const [d, o] of [[0, .5], [.28, .28], [-.28, .28]]) K.blur(sheet({ span: .56, side, root: A(.1, .07, side * .07), lead: s => .06 - .1 * s, trail: s => -.1 - .06 * sin(PI * s) - .1 * s, ang: s => p.a + d + p.b * s, thick: .008, color: () => '#d9f5ec' }), o);
   },
 };
 

@@ -33,3 +33,6 @@ version can't change the art. Shapes are seeded: the same every time.
 - `creatures3d.js`: each has `px` (size), `clips` (frames and speed) and `build(pose, K)`. `sculpt.js` makes the shapes.
 - **A new visitor:** add it to `CREATURES`, bake it, then give it an entry in `js/ui/garden/visitors.js` (when it comes,
   how often, what it does).
+- **Turning round** needs a clip of its own: `round` for one on its feet, `about` for one on a branch. Each goes from the
+  side view to straight at you, and the app plays it back mirrored, so nobody is ever flipped. End it exactly face on.
+  Without one, a creature banks as fliers do, thin for a moment.

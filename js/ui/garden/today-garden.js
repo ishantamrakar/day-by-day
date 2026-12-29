@@ -20,8 +20,7 @@ import { stream as randomStream } from './rng.js';
 import { createLife } from './life.js';
 import { loadFlora } from './tint.js';
 import { season } from '../../core/sky.js';
-import { VISITORS_KEY } from '../../core/keys.js';
-import { storageGet, storageSet } from '../../platform/storage.js';
+import { visitorMemory } from './garden-data.js';
 import { currentPlace } from '../place.js';
 import { isMobileLayout } from '../sidebar.js';
 
@@ -61,7 +60,9 @@ export function initTodayGarden(c) {
   front.className = 'garden-life';
   host.append(canvas, front);
   document.getElementById('app').prepend(host);
-  wind = createWind({ rng: randomStream(Date.now()), width: () => canvas.clientWidth || 1000 });
+  // Gusts, and still air between them (maintainer, 2026-12-28): the clouds, the
+  // stream and the motes keep it from looking frozen.
+  wind = createWind({ rng: randomStream(Date.now()), width: () => canvas.clientWidth || 1000, gusts: true });
 
   new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; play(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshGarden(); play(); });
@@ -154,7 +155,7 @@ async function build() {
   canvas.parentElement.style.left = `${x0}px`;
   scene = createScene({
     canvas, was, W, H, phone, dark, areas, layout,
-    bg: pageColor(), sky: skyLight(new Date(), place), wind: (x, t) => (reduced.matches ? 0 : wind.wind(x, t)),
+    bg: pageColor(), sky: skyLight(new Date(), place), wind: (x, t, who) => (reduced.matches ? 0 : wind.wind(x, t, who)),
   });
   // The creatures keep clear of the clock: their stage starts beside it.
   const edge = phone ? 0 : CLOCK_ROOM;
@@ -168,10 +169,11 @@ async function build() {
     stage = `${phone}`;
     if (life) life.clear();
     life = createLife({
-      front, wind: (x, t) => wind.wind(x + edge, t), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
-      ground, // along the near edge, in front of every plant
-      top: layout.top,
-      stream: y => { const b = layout.banks(y); return { left: b.left - edge, right: b.right - edge }; },
+      front, wind: (x, t, who) => wind.wind(x + edge, t, who), nudge: (x, ...rest) => wind.nudge(x + edge, ...rest),
+      ground, top: layout.top,
+      // They walk among the plants, so on the plants' own ground.
+      land: () => landFrom(layout, edge),
+      scene: () => standsFrom(scene, edge),
       knots: () => {
         // Never two at one place, though the grove may begin right at the edge.
         const [, a, b, end] = layout.knots, inset = (b - a) * .1;
@@ -180,7 +182,7 @@ async function build() {
       perches: () => scene.perches().map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
       now: () => ({ phase: scene.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),
       dark: () => root.dataset.theme === 'dark', size: phone ? .72 : 1,
-      memory: readMemory(), onMemory: m => storageSet(VISITORS_KEY, JSON.stringify(m)),
+      memory: visitorMemory.read(), onMemory: visitorMemory.write,
     });
     life.greet();
   }
@@ -188,6 +190,22 @@ async function build() {
   canvas.dataset.plants = String(areas.reduce((n, a) => n + a.items.length, 0)); // for the tests: what's drawn
   play();
 }
+
+// The layout's ground and the scene's plants, in the creatures' own px. Asked
+// many times a frame, so each is made once for each layout and scene.
+const memo = make => {
+  let was, made;
+  return (of, edge) => (of === was ? made : (was = of, made = make(of, edge)));
+};
+const landFrom = memo(({ land }, edge) => ({
+  ...land, at: (v, x) => land.at(v, x + edge), crest: x => land.crest(x + edge),
+  banks: v => { const b = land.banks(v); return { left: b.left - edge, right: b.right - edge }; },
+}));
+const standsFrom = memo((of, edge) => ({
+  stands: () => of.stands().map(p => ({ ...p, x: p.x - edge })),
+  cover: (g, r, near) => { g.translate(-edge, 0); of.cover(g, { ...r, x: r.x + edge }, near); },
+  air: of.air, get painted() { return of.painted; },
+}));
 
 function copyOf(from) {
   const c = document.createElement('canvas');
@@ -198,15 +216,6 @@ function copyOf(from) {
 }
 
 const pageColor = () => getComputedStyle(root).getPropertyValue('--bg-rgb').split(',').map(Number);
-
-function readMemory() {
-  try {
-    const m = JSON.parse(storageGet(VISITORS_KEY));
-    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
-  } catch {
-    return {};
-  }
-}
 
 function play() {
   const was = raf;

@@ -14,40 +14,11 @@
 // The curves and looks below were measured against the bake (2026-12-22), not
 // chosen by eye: changing one changes every plant in every colour.
 
-const ART = new URL('../../../art/flora/', import.meta.url);
+const ART = new URL('../../../art/', import.meta.url);
 const FLOOR = .02;                   // no channel absorbs everything: pure primaries would go flat
-const images = new Map(), cache = new Map(), luts = new Map();
-let man = null;
+const luts = new Map();
 
 
-// Loads what these plants need and nothing else: the whole set is over a
-// megabyte and a scene shows a dozen. Safe to call again; a key the art
-// doesn't have is ignored (sprite() then gives undefined).
-export async function loadFlora(keys) {
-  if (!man) man = (await (await fetch(new URL('manifest.json', ART))).json()).sprites;
-  const files = new Set();
-  for (const key of keys) {
-    const s = man[key];
-    if (!s) continue;
-    for (const f of [s.src, s.glow, s.solid, s.mask]) if (f && !images.has(f)) files.add(f);
-  }
-  const get = async f => {
-    const im = new Image();
-    im.src = new URL(f, ART).href;
-    await im.decode();
-    images.set(f, im);
-  };
-  // Twice, as one hiccup in the network is common. It rejects if any is still
-  // missing, but only once the rest are in.
-  const lost = (await Promise.allSettled([...files].map(f => get(f).catch(() => get(f))))).find(r => r.reason);
-  if (lost) throw lost.reason;
-}
-// Only once its pictures are here: drawing one that hadn't come threw, and the
-// whole Garden page stopped half drawn (2026-12-29).
-export const sprite = key => {
-  const s = man ? man[key] : undefined;
-  return s && [s.src, s.glow, s.solid, s.mask].every(f => !f || images.has(f)) ? s : undefined;
-};
 
 const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
 const lin = v => Math.pow(v, 2.2), enc = v => Math.pow(v, 1 / 2.2), mix = (a, b, t) => a + (b - a) * t;
@@ -105,32 +76,6 @@ export const STATES = {
   withered: { grey: .82, to: [.66, .69, .66], toward: .50 },
 };
 
-/* key: "<species>-<size>[-<state>]". areaColor: "#rrggbb", or
-   ["#rrggbb", "#rrggbb"] for a Braidstem shared by two areas. Cached. */
-export function tinted(key, areaColor, theme = 'light') {
-  const [c1, c2] = Array.isArray(areaColor) ? areaColor : [areaColor, null];
-  const id = `${key}|${c1}|${c2 || ''}|${theme}`; if (cache.has(id)) return cache.get(id);
-  const s = sprite(key); if (!s) throw new Error('flora: no sprite ' + key);
-  const state = key.split('-')[2] || '', c = canvas(s.w, s.h), x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(images.get(s.src), 0, 0);
-  const im = x.getImageData(0, 0, s.w, s.h), d = im.data;
-  if (state === 'lost') ghost(im, ramp(c1, theme), theme);
-  else {
-    const A = ramp(c1, theme, state); let M = null, B = null;
-    if (s.mask) { const m = canvas(s.w, s.h).getContext('2d', { willReadFrequently: true }); m.drawImage(images.get(s.mask), 0, 0); M = m.getImageData(0, 0, s.w, s.h).data; B = ramp(c2 || companion(c1), theme, state); }
-    const { alpha: pw, clear } = LOOKS[theme] || LOOKS.light, O = new Uint8ClampedArray(256).map((_, i) => 255 * Math.pow(i / 255, pw));
-    for (let i = 0; i < d.length; i += 4) {
-      const a = d[i + 3]; if (!a) continue; d[i + 3] = O[a];
-      const g = Math.max(0, Math.round(d[i + 1] - Math.max(0, 205 - a) * clear)) * 3; // nearly clear glass keeps some colour, or it greys the page behind it
-      if (M) { const m = M[i + 1] / 255; for (let j = 0; j < 3; j++) d[i + j] = A[g + j] + (B[g + j] - A[g + j]) * m; }
-      else { d[i] = A[g]; d[i + 1] = A[g + 1]; d[i + 2] = A[g + 2]; }
-    }
-  }
-  x.putImageData(im, 0, 0);
-  if (s.solid && state !== 'lost') { if (state === 'withered') x.globalAlpha = .55; x.drawImage(images.get(s.solid), 0, 0); x.globalAlpha = 1; }
-  cache.set(id, c); return c;
-}
-
 /* A lost plant is an empty outline of itself: the healthy bake with its body
    taken out, keeping rims, veins and stems. Collection only. */
 function ghost(im, A, theme) {
@@ -145,8 +90,76 @@ function ghost(im, A, theme) {
   }
 }
 
-/* The untinted light of a lantern (or a seed): an image the same size as the
-   plant. Draw it over the plant, plainly (source-over), at an opacity that
-   rises at dusk. Not additive: warm light added to blue glass goes white.
-   null for plants that do not glow. */
-export const glow = key => { const s = sprite(key); return s && s.glow ? images.get(s.glow) : null; };
+// One set of bakes: its pictures, and what's been coloured from them.
+function makeFlora(folder) {
+  const dir = new URL(`${folder}/`, ART), images = new Map(), cache = new Map();
+  let man = null;
+
+  // Loads what these plants need and nothing else: the whole set is over a
+  // megabyte and a scene shows a dozen. Safe to call again; a key the art
+  // doesn't have is ignored (sprite() then gives undefined).
+  async function loadFlora(keys) {
+    if (!man) man = (await (await fetch(new URL('manifest.json', dir))).json()).sprites;
+    const files = new Set();
+    for (const key of keys) {
+      const s = man[key];
+      if (!s) continue;
+      for (const f of [s.src, s.glow, s.solid, s.mask]) if (f && !images.has(f)) files.add(f);
+    }
+    const get = async f => {
+      const im = new Image();
+      im.src = new URL(f, dir).href;
+      await im.decode();
+      images.set(f, im);
+    };
+    // Twice, as one hiccup in the network is common. It rejects if any is still
+    // missing, but only once the rest are in.
+    const lost = (await Promise.allSettled([...files].map(f => get(f).catch(() => get(f))))).find(r => r.reason);
+    if (lost) throw lost.reason;
+  }
+  // Only once its pictures are here: drawing one that hadn't come threw, and the
+  // whole Garden page stopped half drawn (2026-12-29).
+  const sprite = key => {
+    const s = man ? man[key] : undefined;
+    return s && [s.src, s.glow, s.solid, s.mask].every(f => !f || images.has(f)) ? s : undefined;
+  };
+
+  /* key: "<species>-<size>[-<state>]". areaColor: "#rrggbb", or
+     ["#rrggbb", "#rrggbb"] for a Braidstem shared by two areas. Cached. */
+  function tinted(key, areaColor, theme = 'light') {
+    const [c1, c2] = Array.isArray(areaColor) ? areaColor : [areaColor, null];
+    const id = `${key}|${c1}|${c2 || ''}|${theme}`; if (cache.has(id)) return cache.get(id);
+    const s = sprite(key); if (!s) throw new Error('flora: no sprite ' + key);
+    const state = key.split('-')[2] || '', c = canvas(s.w, s.h), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(images.get(s.src), 0, 0);
+    const im = x.getImageData(0, 0, s.w, s.h), d = im.data;
+    if (state === 'lost') ghost(im, ramp(c1, theme), theme);
+    else {
+      const A = ramp(c1, theme, state); let M = null, B = null;
+      if (s.mask) { const m = canvas(s.w, s.h).getContext('2d', { willReadFrequently: true }); m.drawImage(images.get(s.mask), 0, 0); M = m.getImageData(0, 0, s.w, s.h).data; B = ramp(c2 || companion(c1), theme, state); }
+      const { alpha: pw, clear } = LOOKS[theme] || LOOKS.light, O = new Uint8ClampedArray(256).map((_, i) => 255 * Math.pow(i / 255, pw));
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3]; if (!a) continue; d[i + 3] = O[a];
+        const g = Math.max(0, Math.round(d[i + 1] - Math.max(0, 205 - a) * clear)) * 3; // nearly clear glass keeps some colour, or it greys the page behind it
+        if (M) { const m = M[i + 1] / 255; for (let j = 0; j < 3; j++) d[i + j] = A[g + j] + (B[g + j] - A[g + j]) * m; }
+        else { d[i] = A[g]; d[i + 1] = A[g + 1]; d[i + 2] = A[g + 2]; }
+      }
+    }
+    x.putImageData(im, 0, 0);
+    if (s.solid && state !== 'lost') { if (state === 'withered') x.globalAlpha = .55; x.drawImage(images.get(s.solid), 0, 0); x.globalAlpha = 1; }
+    cache.set(id, c); return c;
+  }
+
+  /* The untinted light of a lantern (or a seed): an image the same size as the
+     plant. Draw it over the plant, plainly (source-over), at an opacity that
+     rises at dusk. Not additive: warm light added to blue glass goes white.
+     null for plants that do not glow. */
+  const glow = key => { const s = sprite(key); return s && s.glow ? images.get(s.glow) : null; };
+
+  return { loadFlora, sprite, tinted, glow };
+}
+
+export const { loadFlora, sprite, tinted, glow } = makeFlora('flora');
+// The same plants baked larger, for the Garden page, where a near tree is about
+// 300px. Several times the bytes: nothing else may load them.
+export const largeFlora = makeFlora('flora-large');

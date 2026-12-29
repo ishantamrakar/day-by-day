@@ -132,7 +132,9 @@ export function showDayTransitionModal(prev) {
     prevQuickDone.forEach(q => {
       const row = document.createElement('div');
       row.className = 'day-modal-done-item day-modal-done-quick';
-      row.innerHTML = `<span class="day-done-icon">${icon('lightning', 14)}</span><span class="day-done-name">${q.name}</span>${q.hours > 0 ? `<span class="day-done-hours">${q.hours}h</span>` : ''}`;
+      // Its own area's icon: a fixed lightning bolt here was also General's, so
+      // everything added by hand looked filed there (2026-12-29).
+      row.innerHTML = `<span class="day-done-emoji">${areaIcon(getCategoryById(q.category || 'general'), 14)}</span><span class="day-done-name">${q.name}</span>${q.hours > 0 ? `<span class="day-done-hours">${q.hours}h</span>` : ''}`;
       doneList.appendChild(row);
     });
     summary.appendChild(doneList);

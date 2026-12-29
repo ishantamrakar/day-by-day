@@ -81,6 +81,9 @@ jobs:
           SHARD: ${{ matrix.share }}
           # The runner is CI-only, so all 4 of its cores can go to the suites.
           REGRESSION_JOBS: 4
+          # Fewer of the garden creatures' visits, except on the way to a release
+          # (test-garden-life.mjs); deploy.yml plays them all too.
+          FEW_VISITS: ${{ github.base_ref != 'main' && '1' || '' }}
 
   # Must run whatever happened before it: a required check that was skipped
   # counts as passed.

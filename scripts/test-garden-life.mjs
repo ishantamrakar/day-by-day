@@ -103,6 +103,26 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('a shadow falls in front of its plant, on the side away from the sun',
     [awayR > 12, awayR > 4 * Math.abs(towardL), awayL > 12, awayL > 4 * Math.abs(towardR)], [true, true, true, true]);
 
+  // A gust passes some plants by, so whoever sits on one asks for that plant's
+  // own wind, or a still branch has a swaying bird on it (2026-12-28).
+  const air = await page.evaluate(async () => {
+    const { createScene } = await import('/js/ui/garden/scene.js');
+    const { clearing } = await import('/js/ui/garden/clearing.js');
+    const { loadFlora } = await import('/js/ui/garden/tint.js');
+    await loadFlora(['evenleaf-2']);
+    const W = 1100, tree = { key: 'evenleaf-2', species: 'evenleaf', z: 2, sprout: false }, asked = new Map();
+    const scene = createScene({
+      canvas: document.createElement('canvas'), W, H: 212, phone: false, dark: false, bg: [240, 243, 238],
+      layout: clearing({ W, ground: 137, phone: false, n: 2, clear: 222 }), wind: (x, t, who) => { asked.set(x, who); return 0; },
+      areas: ['#2D6A4F', '#7A4FB0'].map(color => ({ color, items: [tree] })),
+      sky: { phase: 'day', night: false, low: .5, dusk: 0, light: [255, 230, 190], side: 0, body: { altitude: 40 }, moon: { illumination: 1, litRight: true } },
+    });
+    scene.frame(0);
+    const sits = scene.perches();
+    return { trees: new Set(sits.map(p => p.who)).size, own: sits.length > 0 && sits.every(p => p.who === asked.get(p.root)) };
+  });
+  check('every plant has a wind of its own, and whoever sits there shares it', air, { trees: 2, own: true });
+
   console.log('  — sunrise and sunset');
   const low = await page.evaluate(async () => {
     const { createScene, skyLight } = await import('/js/ui/garden/scene.js');
@@ -245,72 +265,236 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('clouds keep to the upper half of the sky, and no two crossings are alike',
     [blank.cloudsHigh, blank.cloudsSeen > 1000, blank.shapes > 100], [0, true, true]);
 
-  console.log('  — whole visits, every creature, computer and phone');
-  // Stepped by hand on a stage of its own. A squirrel once dashed to and fro
-  // over the stream for ever, and nothing else would have shown it.
-  const visits = await page.evaluate(async () => {
+  console.log('  — somebody is nearly always here, and never a crowd');
+  // With visits of five to ten minutes the old rates kept two here for good;
+  // lower ones left one animal with the garden to itself for all of its stay.
+  const crowd = ['day', 'dusk'].map(phase => {
+    const count = [0, 0, 0], kinds = new Set();
+    let longestAlone = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = stream(seed + 500), who = createScheduler({ visitors: VISITORS, rng: stream(seed) });
+      let here = [], alone = 0;
+      for (let s = 0; s < 7200; s++) {
+        here = here.filter(v => v.until > s);
+        const next = who.tick(1, { ...day, phase }, here.map(v => v.id));
+        if (next) { here.push({ id: next.id, until: s + 300 + 280 * r() }); kinds.add(next.id); }
+        if (s < 600) continue;
+        count[here.length]++;
+        alone = here.length === 1 ? alone + 1 : 0;
+        longestAlone = Math.max(longestAlone, alone);
+      }
+    }
+    const all = count[0] + count[1] + count[2], share = count.map(n => n / all);
+    return [share[0] < .15 || share, share[1] > .3 || share, share[2] < .65 || share, longestAlone < 400 || longestAlone, kinds.size >= 3];
+  });
+  check('empty seldom, one most often or two, and one alone gets company', crowd, [[true, true, true, true, true], [true, true, true, true, true]]);
+
+  console.log('  — whole visits, every creature: computer, phone, and a wide deep meadow');
+  // Stepped by hand on a stage of its own, among plants. A squirrel once dashed
+  // to and fro over the stream for ever, and nothing else would have shown it.
+  // Then they were found abrupt, always crossing from side to side, and soon
+  // gone (maintainer, 2026-12-28): so how they move is measured too, from one
+  // 25th of a second to the next, all through every visit. The meadow is there
+  // because nothing they do may count on Today's narrow strip.
+  // Every creature on every stage each time, but on a pull request only some of
+  // the lucks: all of them took over two minutes there (maintainer, 2026-12-29).
+  const few = !!process.env.FEW_VISITS;
+  const visits = await page.evaluate(async (few) => {
     const [{ createLife }, { VISITORS: all }, { stream: luck }, { clearing }] = await Promise.all(
       ['life', 'visitors', 'rng', 'clearing'].map(f => import(`/js/ui/garden/${f}.js`)));
-    const wrong = { endless: [], alike: [], tooHigh: [], broken: [], drySips: [], underground: [], short: [], fast: [] }, drank = new Set();
-    for (const phone of [false, true]) for (const v of all) {
-      const W = phone ? 390 : 880, ground = phone ? 84 : 137, top = ground * .4, size = phone ? .72 : 1;
-      const L = clearing({ W, ground, phone, n: 3, clear: phone ? 0 : 100, gapX: phone ? null : 420 });
-      const perches = [[.3, 60], [.5, 45], [.7, 90], [.8, 30], [.2, 50]].map(([x, h], key) => (
-        { key, x: x * W, y: ground - 5 - h * size, h: h * size, root: x * W, flex: .1, sturdy: true }));
-      const seen = new Set(), name = `${v.id}${phone ? ' (phone)' : ''}`;
-      for (const seed of [1, 2, 3, 4]) {
+    const DT = .04, SEEDS = few ? [1, 2] : [1, 2, 3, 4, 5, 6];
+    const stream = v => 1100 + 260 * Math.sin(v * 4), wide = v => 4 + 34 * v * v;
+    const meadow = { far: .05, near: 1.1, over: -.2, crest: () => 296,
+      at: v => ({ y: v >= 0 ? 300 + 320 * v : v > -.2 ? 300 + 20 * v : 296 + 70 * (-.2 - v), k: Math.max(.1, .3 + .7 * v), haze: Math.max(0, .5 * (1 - v)) }),
+      banks: v => ({ left: stream(v) - wide(v), right: stream(v) + wide(v) }) };
+    const wrong = { endless: [], alike: [], tooHigh: [], broken: [], drySips: [], underground: [], short: [], fast: [], jerk: [], face: [], pose: [], sliding: [], offGround: [], restless: [], oneWay: [], flat: [] };
+    const drank = new Set(), ways = {};
+    for (const kind of ['', 'phone', 'meadow']) for (const v of all) {
+      const phone = kind === 'phone', big = kind === 'meadow';
+      const W = big ? 2400 : phone ? 390 : 880, ground = big ? 620 : phone ? 84 : 137, top = ground * .4, size = big ? 1.5 : phone ? .72 : 1;
+      const { land } = big ? { land: meadow } : clearing({ W, ground, phone, n: 3, clear: phone ? 0 : 100, gapX: phone ? null : 420 });
+      const plants = [[.3, 60, .5], [.5, 45, .35], [.7, 90, .8], [.8, 30, .6], [.2, 50, .9]].map(([x, h, d], id) => (
+        { id, v: d, x: x * W, y: land.at(d, x * W).y, w: h * .7 * size, h: h * size, tree: h > 70 }));
+      const seen = new Set(), name = `${v.id}${kind && ` (${kind})`}`, bad = (k, what = '') => wrong[k].push(`${name} ${what}`.trim());
+      let turns = 0, roamed = 0, moving = 0, still = 0;
+      const seeds = big ? SEEDS.slice(0, few ? 1 : 3) : SEEDS;
+      for (const seed of seeds) {
         const front = document.createElement('div');
-        front.style.cssText = `position:absolute;top:0;left:0;height:200px;width:${W}px`;
+        front.style.cssText = `position:absolute;top:0;left:0;height:700px;width:${W}px`;
         document.body.append(front);
         const life = createLife({
-          front, ground, top, stream: L.banks, perches: () => perches, size, rng: luck(seed), dark: () => false, wind: () => .1, nudge() {},
+          front, ground, top, land, size, rng: luck(seed), dark: () => false, wind: () => .1, nudge() {},
+          scene: () => ({ stands: () => plants, cover() {}, air: '#fff', painted: 0 }),
+          perches: () => plants.map(p => ({ key: p.id, plant: p.id, v: p.v, x: p.x, y: p.y - p.h, h: p.h, root: p.x, flex: .1, sturdy: true })),
           now: () => ({ phase: v.when[0], season: 'summer', date: new Date(2026, 11, 24, 12) }),
           visitors: [{ ...v, perHour: 1e7, perDay: 1 }],
         });
-        let t = 0, came = false, story = '';
-        life.tick(t += .04); // it is sent for…
+        let t = 0, story = '', depths = [9, -9];
+        const was = new Map();
+        life.tick(t += DT); // it is sent for…
         while (!life.here.length) await new Promise(ok => { setTimeout(ok, 1); }); // …and its art loads
-        for (; t < 700 && !(came && !life.here.length); t += .04) {
-          life.tick(t);
-          came = came || life.here.length > 0;
-          for (const d of front.children) {
-            const m = d.style.transform.match(/translate\(([^,]+)px, ?([^)]+)px\)/);
-            if (!m) { if (d.style.transform) wrong.broken.push(name); continue; }
-            const x = +m[1], y = +m[2];
-            if (!Number.isFinite(x + y)) wrong.broken.push(name);
-            // Its feet, not its picture: a frame has room under them.
-            if (d.firstChild && y + +d.style.transformOrigin.split(' ')[1].slice(0, -2) > ground + 7 * size) wrong.underground.push(name);
-            if (d.firstChild && !v.rare) {
-              if (d.lastX > -500 && Math.abs(x - d.lastX) / .04 > 110 * size) wrong.fast.push(`${name} ${Math.round(Math.abs(x - d.lastX) / .04)}`);
-              d.lastX = x;
+        while (life.here.length && t < 900) {
+          life.tick(t += DT);
+          for (const a of life.cast) {
+            const x = a.x, y = a.at, floor = a.floor(), onFoot = a.y === null, voice = a.voices.at(-1), o = was.get(a);
+            const n = { x, y, face: a.face, onFoot, on: !!a.on, clip: voice?.clip, f: voice ? voice.i + voice.mix : 0 };
+            was.set(a, n);
+            if (!Number.isFinite(x + y + a.k)) { bad('broken'); continue; }
+            if (!(a.shown > .02)) continue;
+            if (!o) continue;
+            if (y < top - 1) bad('tooHigh');
+            if (y > (big ? 655 : ground + 1)) bad('underground');
+            // On its feet it is on the ground it has walked to: no nearer than the
+            // stage goes, and beyond the meadow only on its way over the hill.
+            if (onFoot && (a.v > land.near + 1e-6 || a.v < land.over - .4 || (a.lift < .01 && Math.abs(y - floor) > .01))) bad('offGround', a.v.toFixed(2));
+            n.vx = (x - o.x) / DT;
+            n.vy = (y - o.y) / DT;
+            const speed = Math.hypot(n.vx, n.vy);
+            if (speed < 1.5 || a.on) still++; else moving++;
+            if (speed > 75 * size) bad('fast', Math.round(speed));
+            // A wingbeat throws a butterfly up and down, and a branch in the wind
+            // whoever sits on it: those aren't changes of its own speed.
+            if (o.vx !== undefined && !a.on && !o.on) {
+              const change = Math.hypot(n.vx - o.vx, v.lives === 'perch' && v.id !== 'owl' ? 0 : n.vy - o.vy);
+              if (change > 19 * size) bad('jerk', `${n.clip} ${Math.round(change)}`);
             }
-            if (+d.style.opacity > .02 && y + d.offsetHeight < top - 1) wrong.tooHigh.push(name);
-            if (d.style.border) { // a ripple: only on the water
-              drank.add(v.id);
-              const b = L.banks(ground + 3), mid = x + d.offsetWidth / 2;
-              if (mid < b.left - 4 || mid > b.right + 4) wrong.drySips.push(name);
+            if (!voice) continue;
+            const [first, count] = a.clip(voice.clip);
+            if (a.face !== o.face) {
+              turns++;
+              // Only while it looks straight at us, or is at its thinnest, banking.
+              if (!(['round', 'about'].includes(voice.clip) && o.f > first + count - 3.2) && a.thin > .5) bad('face', o.clip);
             }
+            if (o.clip === n.clip) {
+              let gap = Math.abs(n.f - o.f);
+              if (['run', 'trot', 'walk', 'nibble', 'lap', 'graze'].includes(n.clip)) gap = Math.min(gap, count - gap);
+              if (['bob', 'peck', 'flick', 'blink'].includes(n.clip)) gap = Math.min(gap, Math.abs(count - 1 - gap)); // these end as they begin
+              if (gap > 1.6 && !['fly', 'hover', 'land'].includes(n.clip)) bad('pose', `${n.clip} ${gap.toFixed(1)}`);
+              // Feet stay planted: as far through the stride as it has walked.
+              if (['run', 'trot', 'walk'].includes(n.clip) && onFoot && a.lift < .01 && a.lift === 0 && speed > 3) {
+                const steps = Math.hypot(x - o.x, y - o.y) / (a.stride * a.k) * count;
+                if (Math.abs(steps - gap) > .15 + steps * .25) bad('sliding', `${steps.toFixed(2)} ${gap.toFixed(2)}`);
+              }
+            } else if (a.voices.length < 2 && o.clip) bad('pose', `${o.clip} > ${n.clip} at once`);
+            if (onFoot && speed < 1.5 && a.v > 0) depths = [Math.min(depths[0], a.v), Math.max(depths[1], a.v)];
+            if (!o.met) {
+              const at = a.v < .05 ? 'hill' : x < 30 || x > W - 30 ? 'side' : 'plant';
+              (ways[['robin', 'bluebird'].includes(v.id) ? 'bird' : v.lives] ??= new Set()).add(at);
+            }
+            n.met = true;
           }
-          if (Math.round(t / .04) % 50 === 0) story += front.firstElementChild?.style.transform;
+          for (const d of front.children) if (d.style.border) { // a ripple: only on the water
+            drank.add(v.id);
+            const m = d.style.transform.match(/translate\(([^,]+)px/), b = land.banks(+d.dataset.v), mid = +m[1] + d.offsetWidth / 2;
+            if (mid < b.left - 4 || mid > b.right + 4) bad('drySips');
+          }
+          if (Math.round(t / DT) % 50 === 0) story += front.firstElementChild?.style.transform;
         }
-        if (t >= 700) wrong.endless.push(name);
-        if (t < 60 && v.id !== 'sleigh') wrong.short.push(`${name} ${Math.round(t)}s`);
+        if (t >= 900) bad('endless');
+        else if (t < 270 || t > (big ? 760 : 690)) bad('short', `${Math.round(t)}s`);
         seen.add(story);
+        roamed += Math.max(0, depths[1] - depths[0]) / seeds.length; // in one visit, from resting place to resting place
         life.clear();
         front.remove();
       }
-      if (seen.size < 4) wrong.alike.push(name);
+      if (seen.size < seeds.length) bad('alike');
+      if (few || v.id === 'fireflies' || v.id === 'sleigh') continue; // averages: of a few visits they say nothing
+      if (still / (still + moving) < .6) bad('restless', (still / (still + moving)).toFixed(2));
+      if (v.id !== 'owl' && turns < seeds.length) bad('oneWay', turns);
+      if (v.lives === 'ground' && roamed < .3) bad('flat', roamed.toFixed(2));
     }
-    return { ...Object.fromEntries(Object.entries(wrong).map(([k, l]) => [k, [...new Set(l)]])), drank: [...drank].sort() };
-  });
+    return { ...Object.fromEntries(Object.entries(wrong).map(([k, l]) => [k, [...new Set(l)].slice(0, 6)])), drank: [...drank].sort(), ways: ['ground', 'bird', 'perch', 'air'].map(k => [...ways[k]].sort().join(' ')) };
+  }, few);
   check('every visit ends by itself', visits.endless, []);
+  check('…after about five to ten minutes', visits.short, []);
   check('no two visits are alike', visits.alike, []);
+  if (!few) check('they are mostly at rest', visits.restless, []);
   check('nobody goes into the empty top of the scene', visits.tooHigh, []);
   check('nobody flies below the ground, where the cards would cut it off', visits.underground, []);
-  check('they stay: a minute at the very least', visits.short, []);
-  check('nobody everyday goes faster than you can comfortably follow', visits.fast, []);
+  check('on foot they are on the ground, as near as it goes and no nearer', visits.offGround, []);
+  check('nobody goes faster than you can comfortably follow', visits.fast, []);
+  check('nobody starts, stops or swerves with a jerk', visits.jerk, []);
+  check('nobody is flipped from one way to the other: they turn', visits.face, []);
+  check('no pose snaps into another', visits.pose, []);
+  check('feet stay planted', visits.sliding, []);
+  if (!few) check('they change direction', visits.oneWay, []);
+  if (!few) check('…and go nearer and further off', visits.flat, []);
+  check('they come by the sides, over the hill and out from behind plants', visits.ways, ['hill plant side', 'hill plant side', 'hill plant side', 'hill side']);
   check('nobody is ever drawn nowhere', visits.broken, []);
   check('birds, squirrels, foxes and reindeer drink, and only from the stream', [visits.drank, visits.drySips], [['bluebird', 'fox', 'reindeer', 'robin', 'squirrel'], []]);
+
+  // The numbers above can be right and the picture still snap. So the picture
+  // itself, 25 times a second: how much of it changes at once. And how it sits
+  // in the scene: smaller further off, behind what stands nearer.
+  const picture = await page.evaluate(async () => {
+    const [{ createLife }, { VISITORS: all }, { stream: luck }, { clearing }] = await Promise.all(
+      ['life', 'visitors', 'rng', 'clearing'].map(f => import(`/js/ui/garden/${f}.js`)));
+    const W = 880, ground = 137, { land } = clearing({ W, ground, phone: false, n: 3, clear: 100, gapX: 420 });
+    const plant = { id: 'p', v: .7, x: 300, y: land.at(.7, 300).y, w: 60, h: 60, tree: false };
+    const stageOf = (act, extra = {}) => {
+      const front = document.createElement('div');
+      front.style.cssText = `position:absolute;top:0;left:0;height:200px;width:${W}px`;
+      document.body.append(front);
+      const life = createLife({
+        front, ground, top: ground * .4, land, rng: luck(5), dark: () => false, wind: () => 0, nudge() {}, perches: () => [],
+        now: () => ({ phase: 'day', season: 'winter', date: new Date(2026, 11, 24, 12) }),
+        visitors: [{ id: 'x', lives: 'ground', when: ['day'], ...act, perHour: 1e7 }], ...extra,
+      });
+      return { life, front };
+    };
+    const come = async ({ life }) => { life.tick(.04); while (!life.here.length) await new Promise(ok => { setTimeout(ok, 1); }); };
+    // Kept in memory: every one of thousands of pictures is read back.
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind) { return context.call(this, kind, { willReadFrequently: true }); };
+    const pixels = a => a.el.getContext('2d').getImageData(0, 0, a.el.width, a.el.height).data;
+    const jumps = {};
+    for (const id of ['squirrel', 'fox', 'reindeer', 'robin']) {
+      const s = stageOf({ ...all.find(v => v.id === id), when: ['day'], dates: undefined, seasons: undefined, id });
+      await come(s);
+      let was = null, on = null, worst = 0;
+      for (let t = .08; t < 200 && s.life.here.length; t += .04) {
+        s.life.tick(t);
+        const a = s.life.cast[0];
+        if (!a || a.y !== null || a.lift || a.v < 0 || a.shown < .9) { was = null; continue; }
+        const now = pixels(a);
+        if (was && on === a) {
+          let diff = 0, solid = 0;
+          for (let i = 3; i < now.length; i += 4) { diff += Math.abs(now[i] - was[i]); solid += now[i]; }
+          worst = Math.max(worst, diff / solid);
+        }
+        was = now;
+        on = a;
+      }
+      jumps[id] = +worst.toFixed(2);
+      s.life.clear();
+      s.front.remove();
+    }
+    // One robin, stood where it is put.
+    const put = {};
+    const one = stageOf({ art: ['robin'], * act(q) { const a = q.actor('robin'); a.show('glance', 0); for (;;) { Object.assign(a, put); yield; } } }, {
+      scene: () => ({ stands: () => [plant], air: 'rgb(200,200,200)', painted: 0, cover(g, r, near) { if (near(plant)) { g.fillStyle = 'rgb(0,0,255)'; g.fillRect(270, 0, 60, 200); } } }),
+    });
+    Object.assign(put, { x: 300, v: 1 });
+    await come(one);
+    let t = 1;
+    const look = where => {
+      Object.assign(put, where);
+      one.life.tick(t += .04);
+      one.life.tick(t += .04);
+      const d = pixels(one.life.cast[0]);
+      let solid = 0, blue = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { solid++; if (d[i + 2] > 240 && d[i] < 15) blue++; }
+      return { solid, blue: blue / solid, z: +one.life.cast[0].el.style.zIndex };
+    };
+    const near = look({ x: 300, v: 1 }), behind = look({ x: 300, v: .5 }), aside = look({ x: 500, v: .3 }), far = look({ x: 500, v: .1 });
+    one.life.clear();
+    one.front.remove();
+    HTMLCanvasElement.prototype.getContext = context;
+    return { jumps, inFront: near.blue, behind: behind.blue > .95 || behind.blue, smaller: near.solid > 2 * far.solid && aside.solid > far.solid, order: near.z > behind.z && behind.z > aside.z };
+  });
+  check('the picture never changes at one stroke', Object.entries(picture.jumps).filter(([, most]) => most > .45), []);
+  check('in front of a plant it covers it, further off the plant covers it', [picture.inFront, picture.behind], [0, true]);
+  check('further off it is smaller, and behind whoever is nearer', [picture.smaller, picture.order], [true, true]);
 
   console.log('  — on the page');
   const browser = page.context().browser(), url = page.url().split('#')[0];
@@ -344,7 +528,7 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
     }, only);
     return p;
   };
-  const here = (p, name) => p.evaluate(n => [...document.querySelectorAll('.garden-life img')].filter(i => i.src.includes(`/${n}-`) && +i.parentElement.style.opacity > .5).length, name);
+  const here = (p, name) => p.evaluate(n => [...document.querySelectorAll(`.garden-life [data-creature="${n}"]`)].filter(c => +c.style.opacity > .5).length, name);
   // Runs the clock until a creature is there; its art loads in real time.
   const until = async (p, name) => {
     for (let i = 0; i < 150; i++) {
@@ -354,25 +538,25 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
     }
     return false;
   };
-  const pose = p => p.evaluate(() => [...document.querySelectorAll('.garden-life > div')].map(d => d.style.transform).join());
+  const pose = p => p.evaluate(() => [...document.querySelectorAll('.garden-life > *')].map(d => d.style.transform).join());
 
   const p = await open('2026-12-23T12:00:00-05:00', 'squirrel');
   check('a squirrel comes by day', await until(p, 'squirrel'), true);
-  check('…on the grass, below every plant\'s crown, and its stage clear of the clock and date', await p.evaluate(() => {
-    const r = document.querySelector('.garden-life img[src*="squirrel"]').parentElement.getBoundingClientRect(), words = document.createRange();
+  check('…on the grass, between the hill and the cards, and its stage clear of the clock and date', await p.evaluate(() => {
+    const r = document.querySelector('.garden-life [data-creature="squirrel"]'), feet = r.getBoundingClientRect().top + parseFloat(r.style.transformOrigin.split(' ')[1]), words = document.createRange();
     words.selectNodeContents(document.getElementById('date')); // the words, not their box: that's as wide as the header
     const date = words.getBoundingClientRect(), stage = document.querySelector('.garden-life:last-child').getBoundingClientRect();
-    return [r.bottom > 125 && r.bottom < 150, stage.left >= date.right || `${stage.left} < ${date.right}`];
+    return [(feet > 72 && feet < 146) || feet, stage.left >= date.right || `${stage.left} < ${date.right}`];
   }), [true, true]);
   check('a click goes through the creatures to the page', await p.evaluate(() => {
-    const r = document.querySelector('.garden-life img[src*="squirrel"]').parentElement.getBoundingClientRect();
+    const r = document.querySelector('.garden-life [data-creature="squirrel"]').getBoundingClientRect();
     return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.garden-scene');
   }), false);
   // Opening the areas panel makes the page narrower. It used to send every
   // creature away and lay the grass anew.
   const whole = () => p.evaluate(() => { const c = document.querySelector('.garden-scene canvas'); return [c.clientWidth, c.width / c.clientWidth]; });
   const [wide] = await whole();
-  await p.evaluate(() => { document.querySelector('.garden-life img').parentElement.dataset.same = 'yes'; });
+  await p.evaluate(() => { document.querySelector('.garden-life [data-creature]').dataset.same = 'yes'; });
   const toggle = () => p.evaluate(() => { const shut = document.getElementById('sidebar-expand-btn'); (shut.offsetParent ? shut : document.getElementById('sidebar-close')).click(); });
   await toggle();
   await p.waitForFunction(was => document.querySelector('.garden-scene canvas').clientWidth !== was, wide);
@@ -392,8 +576,9 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   await settled(p);
   check('…nor does putting it back', [await inside(), (await whole())[0]], [[true, true, true], wide]);
   const before = await pose(p);
-  await p.clock.runFor(8000);
-  check('it moves', await pose(p) !== before, true);
+  let moved = false; // within 8 seconds; it may be resting
+  for (let i = 0; i < 40 && !moved; i++) { await p.clock.runFor(200); moved = await pose(p) !== before; }
+  check('it moves', moved, true);
   await p.evaluate(() => { location.hash = '#history'; });
   await p.waitForFunction(() => document.documentElement.dataset.view === 'history');
   const paused = await pose(p);
@@ -414,6 +599,6 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   // fixed wait: twice as long as anybody takes to come, on the test's own clock
   await still.clock.runFor(20000);
   await settled(still);
-  check('reduce motion: no creatures', await still.evaluate(() => [document.querySelectorAll('.garden-life img').length, !!document.querySelector('canvas[data-plants]')]), [0, true]);
+  check('reduce motion: no creatures', await still.evaluate(() => [document.querySelectorAll('.garden-life [data-creature]').length, !!document.querySelector('canvas[data-plants]')]), [0, true]);
   await still.context().close();
-}, { moving: true });
+}, { moving: 'garden' });

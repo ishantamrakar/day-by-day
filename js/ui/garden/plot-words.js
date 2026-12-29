@@ -37,7 +37,7 @@ export function plotItems(plot) {
     ? { id: p.id, key: p.days > 0 ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(p), ...off(p) }
     : { id: p.id, key: `${p.species}-${Z[p.size]}${p.status === 'healthy' ? '' : `-${p.status}`}`, species: p.species, z: Z[p.size], sprout: false, ...off(p) }));
   // The spot the next plant would take, so it grows up where it stood.
-  const spot = plot.nursery && freeSpot('small', placed);
+  const spot = plot.nursery && freeSpot('small', placed, plot.nursery.small.id);
   if (spot) items.push({ key: fed(plot) ? 'seedling' : 'seed', species: null, z: 0, sprout: true, grow: grownBy(plot.nursery.small), x: spot.x, y: spot.y });
   return items.sort((a, b) => a.y - b.y);
 }

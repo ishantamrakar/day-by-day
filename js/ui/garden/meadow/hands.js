@@ -97,6 +97,17 @@ export function createHands({ view, far, near, still = false }) {
     if (zooming) zoom(-dy * .006, x, y); else pan(x, H * .75, x - dx, H * .75 - dy);
   }
 
+  // Asked for by a button, a key or the page, so eased: a step nearer (> 0) or
+  // back, a step to the side, or to a place: { x, z, u }, whichever are given.
+  function nearer(du) { easing = !still; zoom(du, W / 2, H * .68); }
+  function slideBy(dx, dy) { easing = !still; pan(W / 2, H * .7, W / 2 - dx, H * .7 - dy); }
+  function look(to, eased = true) {
+    easing = eased && !still;
+    Object.assign(want, to);
+    keep();
+    if (!eased) Object.assign(at, want);
+  }
+
   // Where to stand now, or null when nothing has moved. dt: ms since the last.
   function step(dt) {
     const d = Math.abs(want.x - at.x) + Math.abs(want.u - at.u) + Math.abs(want.z - at.z);
@@ -105,5 +116,5 @@ export function createHands({ view, far, near, still = false }) {
     for (const i of ['x', 'u', 'z']) at[i] = k === 1 ? want[i] : at[i] + (want[i] - at[i]) * k;
     return camOf(at);
   }
-  return { down, move, up, wheel, step, camera: () => camOf(at), zoomed: () => at.u, held: () => fingers.size > 0 };
+  return { down, move, up, wheel, nearer, slideBy, look, step, camera: () => camOf(at), zoomed: () => want.u, held: () => fingers.size > 0, moved: () => [...fingers.values()].some(f => f.moved) };
 }

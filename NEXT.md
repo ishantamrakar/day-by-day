@@ -130,12 +130,10 @@
      9: a three-line task can be dragged to the top of Top 5 (slots come from each row's own place), fixed 2026-12-28.
      Full test runs need the Mac's lid open: asleep, suites fail at random with 30 s timeouts. Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
      **The Garden page as one meadow: mock-ups approved 2026-12-28 (`.claude/worktrees/garden6/`).** Conditions: a small about a
-     fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. The painter is
-     built (`js/ui/garden/meadow/`), not yet the page: `garden-page.js` still shows the old plots. The maintainer's iPhone
-     moved it at 36 frames a second, 48, then 27. Measured at last in Safari's own engine (WKWebView; Chromium shows none of
-     it): a curved `clip()` was most of it, a phone's frame now 4 ms, not 34. **Measure there, never only in Chromium.** The
-     wind on this page is gusts with still air between. Next: their iPhone's answer (hoping for 55 or more), then the page itself,
-     with a browser test that the picture while dragging has the same colours as when it settles (they differed, 2026-12-28).
+     fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. Built
+     2026-12-28 on `feature/garden-view`: the painter, moving about, gusts (Today too), and the page itself, with random spots
+     for new plants. The maintainer's iPhone moves the trial at its slowest in 17 ms. **Measure in Safari's own engine
+     (WKWebView), never only in Chromium.** Next: they try the real page on the iPhone.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

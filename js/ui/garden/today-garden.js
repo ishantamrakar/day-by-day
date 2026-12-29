@@ -20,8 +20,7 @@ import { stream as randomStream } from './rng.js';
 import { createLife } from './life.js';
 import { loadFlora } from './tint.js';
 import { season } from '../../core/sky.js';
-import { VISITORS_KEY } from '../../core/keys.js';
-import { storageGet, storageSet } from '../../platform/storage.js';
+import { visitorMemory } from './garden-data.js';
 import { currentPlace } from '../place.js';
 import { isMobileLayout } from '../sidebar.js';
 
@@ -183,7 +182,7 @@ async function build() {
       perches: () => scene.perches().map(p => ({ ...p, x: p.x - edge, root: p.root - edge })),
       now: () => ({ phase: scene.phase, season: season(new Date(), currentPlace().lat), date: new Date() }),
       dark: () => root.dataset.theme === 'dark', size: phone ? .72 : 1,
-      memory: readMemory(), onMemory: m => storageSet(VISITORS_KEY, JSON.stringify(m)),
+      memory: visitorMemory.read(), onMemory: visitorMemory.write,
     });
     life.greet();
   }
@@ -217,15 +216,6 @@ function copyOf(from) {
 }
 
 const pageColor = () => getComputedStyle(root).getPropertyValue('--bg-rgb').split(',').map(Number);
-
-function readMemory() {
-  try {
-    const m = JSON.parse(storageGet(VISITORS_KEY));
-    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
-  } catch {
-    return {};
-  }
-}
 
 function play() {
   const was = raf;

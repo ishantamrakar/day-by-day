@@ -6,7 +6,7 @@
 // garden (Today, focus mode, the Garden page) reads it here, so no two
 // screens can disagree about what has grown.
 
-import { GARDEN_KEY } from '../../core/keys.js';
+import { GARDEN_KEY, VISITORS_KEY } from '../../core/keys.js';
 import { computeGarden, readChoices, gardenStart, addChoice } from '../../core/garden.js';
 import { storageGet, storageSet } from '../../platform/storage.js';
 
@@ -65,3 +65,17 @@ function gardenOf(today) {
     startDate,
   }, readChoices(storageGet(GARDEN_KEY)));
 }
+
+// Which rare animals have come, and when: Today's garden and the Garden page
+// share it, so a rare one stays rare (schedule.js).
+export const visitorMemory = {
+  read() {
+    try {
+      const m = JSON.parse(storageGet(VISITORS_KEY));
+      return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+    } catch {
+      return {};
+    }
+  },
+  write: m => storageSet(VISITORS_KEY, JSON.stringify(m)),
+};

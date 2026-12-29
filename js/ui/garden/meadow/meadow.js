@@ -19,7 +19,8 @@ import { harmonise, shadowFall } from '../scene.js';
 import { smooth } from '../clearing.js';
 import { stream, between } from '../rng.js';
 import { drawBent } from '../bend.js';
-import { PATCH, FLAT, areaSpots, brook, makeView, noise } from './land.js';
+import { GRID } from '../../../core/garden.js';
+import { PATCH, FLAT, areaSpots, brook, makeView, noise, share } from './land.js';
 import { makeGround, brookHalf } from './ground.js';
 import { scatter, TUFT } from './small.js';
 import { makeSods } from './sods.js';
@@ -36,23 +37,26 @@ const SWAYING = 26;    // plants that move at once, at most: the nearest
 const LEAST_SWAY = 64; // px: a smaller one's sway can't be seen
 const STRIP = .3;      // trees: grass this close together in depth is one strip
 const GLINTS = 80;
+const PANEL = 376;    // a phone's panel and dock, over the foot of an open area (style.css .garden-side)
+const NEARER = 1.8;   // at least this much closer all the way in: a few areas on a wide screen are close already
+const LEAN = .1;       // how far a full gust pushes a plant's top, per px of height
 const A_FRAME = 250;   // tufts drawn in one frame while it settles, about
 // Pixels per px while the view moves: what limits a phone is filling them (36
 // frames a second at 2 on the maintainer's iPhone, 1.9 ms of it script,
 // 2026-12-28). Sharp again the moment it rests. pace() lowers it further.
 const MOVING = 1.5, LEAST = 1, SLOW = 19;
 
+// The land, its grass and its sods outlive the painter: moving one plant or
+// logging an hour changes none of them.
+let kept = { key: '' };
+
 // sky: scene.js skyLight. areas: [{ color, plants: [{ id, key, z, x, y }], empty, poorly }]
 // in the order they were made; x, y: in the plot, as plot-words.js plotItems.
 // wind(x, t, who): wind.js; who: the plant's number. art: { sprite, tinted, glow } (tint.js). stop() → true: give up (null).
 export async function createMeadow({ back, front, W, H, phone, dark, sky, areas: given, wind, art, stop }) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), night = sky.night, gold = sky.gold, dim = night ? 1 : dark ? .72 : 0;
-  for (const c of [back, front]) {
-    c.width = Math.round(W * dpr);
-    c.height = Math.round(H * dpr);
-    c.style.width = `${W}px`;
-    c.style.height = `${H}px`;
-  }
+  // Only when they differ: sizing a canvas wipes the picture that's on it.
+  const fits = c => c.width === Math.round(W * dpr) && c.height === Math.round(H * dpr);
   const spots = areaSpots(given.length, phone), view = makeView({ W, H, spots, phone }), { F, horizon, crest, front: nearest, mid } = view;
 
   // ── the light ──
@@ -117,9 +121,17 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   // How far the land must reach: whatever the furthest look sees at the crest.
   const all = view.fit(), across = c => W / 2 / c.s(crest);
   const half = Math.max(across(all), view.reach + across(view.camera(0, Math.min(all.dist, 8)))) + .6;
-  const land = await makeGround({ view, spots, areas, tones, half, sunSide: sky.side >= 0 ? .7 : -.7, stop });
-  if (!land) return null;
-  const small = scatter({ view, spots, areas, tones, half: Math.min(half, view.reach + 7) });
+  const sunSide = sky.side >= 0 ? .7 : -.7, key = JSON.stringify([W, H, phone, tones, sunSide, areas.map(a => [a.soil, a.shade, !!a.empty, !!a.poorly])]);
+  if (kept.key !== key) {
+    const made = await makeGround({ view, spots, areas, tones, half, sunSide, stop });
+    if (!made) return null;
+    kept = { key, land: made, small: scatter({ view, spots, areas, tones, half: Math.min(half, view.reach + 7) }), turf: null };
+  }
+  const { land, small } = kept;
+  for (const c of [back, front]) {
+    c.style.width = `${W}px`;
+    c.style.height = `${H}px`;
+  }
   const standing = [...plants, ...small.filter(s => s.stone)].sort((a, b) => b.z - a.z), tufts = small.filter(s => !s.stone);
   const stars = night ? Array.from({ length: phone ? 60 : 170 }, (_, i) => { const q = stream(i * 13 + 8); return { x: q() * W, y: q() ** 1.3 * (horizon - 30), s: q() }; }) : [];
 
@@ -190,10 +202,11 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   }
 
   // ── the ground and what lies on it ──
+  const inTheWay = (o, cam) => cam.only != null && o.plant && o.area !== cam.only && o.z < spots[cam.only].z + .1;
   const seen = (o, cam, room = 260) => {
     if (o.z - cam.cz < .6) return false;
     // Inside one area, nobody's plants stand between you and it.
-    if (cam.only != null && o.plant && o.area !== cam.only && o.z < spots[cam.only].z + .1) return false;
+    if (inTheWay(o, cam) && cam.gone >= 1) return false;
     o.sx = cam.X(o.x, o.z);
     return o.sx > -room && o.sx < W + room;
   };
@@ -232,14 +245,14 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   // Each plant's pool of colour and its shadow.
   function lieOn(g, cam) {
     for (const p of plants) {
-      if (!seen(p, cam)) continue;
+      if (p === lifted?.plant || !seen(p, cam)) continue;
       const s = cam.s(p.z), y = cam.Y(p.z), w = p.pic.w * p.k * s, h = p.pic.h * p.k * s;
       if (y > H + h) continue;
       g.drawImage(pools[p.area], p.sx - w * .8, y - w * .24, w * 1.6, w * .48);
       if (!lamp.on) continue;
       const { dx, dy } = shadowFall({ x: p.sx - lamp.x, y: (y - horizon) * 1.6, altitude: lamp.alt }), pic = shadeOf(p), u = h / 90;
       g.save();
-      g.globalAlpha = (dim ? .5 : .42) * (1 - smooth(5, 14, p.z - cam.cz) * .4);
+      g.globalAlpha = (dim ? .5 : .42) * (inTheWay(p, cam) ? 1 - cam.gone : 1) * (1 - smooth(5, 14, p.z - cam.cz) * .4);
       g.transform(1, 0, -dx * .8, -dy * .55, p.sx, y);
       g.drawImage(pic, -p.pic.baseX * p.k * s - 4 * u, -p.pic.baseY * p.k * s - 4 * u, pic.width * u, pic.height * u);
       g.restore();
@@ -297,7 +310,7 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     g.drawImage(o.pics[h * ratio > 40 ? 0 : 1], x - w / 2, y - h * TUFT.foot / TUFT.h, w, h);
     g.globalAlpha = 1;
   }
-  const turf = makeSods(tufts, { draw: drawTuft });
+  const turf = (kept.turf ??= makeSods(tufts, { draw: drawTuft }));
   function drawStone(g, o, cam) {
     const w = o.w * cam.s(o.z), y = cam.Y(o.z);
     if (w < 1.5 || y > H + 20) return;
@@ -329,10 +342,12 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   function drawPlant(g, p, cam) {
     const k = p.k * cam.s(p.z), y = cam.Y(p.z), h = p.pic.h * k;
     if (y - h > H) return;
-    const at = [p.sx - p.pic.baseX * k, y - p.pic.baseY * k, p.pic.w * k, h];
+    const at = [p.sx - p.pic.baseX * k, y - p.pic.baseY * k, p.pic.w * k, h], a = inTheWay(p, cam) ? 1 - cam.gone : 1;
+    g.globalAlpha = a;
     g.drawImage(sized(p.img, h * dpr), ...at);
+    g.globalAlpha = 1;
     if (lights(p) < .02) return;
-    g.globalAlpha = lights(p);
+    g.globalAlpha = lights(p) * a;
     g.drawImage(sized(p.light, h * dpr), ...at);
     g.globalAlpha = 1;
   }
@@ -395,10 +410,13 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     settling = settle(cam);
   }
   function* settle(cam) {
-    const sway = plants.filter(p => seen(p, cam) && p.pic.h * p.k * cam.s(p.z) > LEAST_SWAY && cam.Y(p.z) - p.pic.h * p.k * cam.s(p.z) < H)
+    if (!fits(back)) { back.width = Math.round(W * dpr); back.height = Math.round(H * dpr); }
+    const sway = plants.filter(p => p !== lifted?.plant && seen(p, cam) && p.pic.h * p.k * cam.s(p.z) > LEAST_SWAY && cam.Y(p.z) - p.pic.h * p.k * cam.s(p.z) < H)
       .sort((a, b) => a.z - b.z).slice(0, SWAYING).sort((a, b) => b.z - a.z);
     const from = sway.length ? sway[0].z : -Infinity, moving = new Set(sway);
+    if (lifted) moving.add(lifted.plant); // it's in your hand, drawn over them all
     scenery(gBack, cam, dpr);
+    if (dotted != null) dots(gBack, dotted, cam);
     paint(gBack, cam, Infinity, from, moving);
     yield;
     const layers = [];
@@ -439,13 +457,132 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
     const g = gFront, { cam, layers } = still;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, front.width, front.height);
+    painted = calm ? 0 : t;
     if (!calm) glints(g, cam, t);
+    if (chosen) ring(g, cam, chosen);
+    if (lifted?.to) ring(g, cam, { ...lifted.plant, ...ground_(lifted.plant.area, lifted.to) }, true);
+    blowing = false;
     for (const l of layers) {
       if (l.strip) g.drawImage(l.strip, 0, l.y);
-      else drawBent(g, l.img, l.x, l.y, calm ? 0 : l.img.height * .1 * wind(l.at, t, l.plant.who));
+      else {
+        const lean = calm ? 0 : leanOf(l, t);
+        if (Math.abs(lean) >= .5) blowing = true;
+        drawBent(g, l.img, l.x, l.y, lean);
+      }
+    }
+    if (lifted?.x !== undefined) {
+      const p = lifted.plant, z = cam.zAt(lifted.y), k = p.k * cam.s(z);
+      g.drawImage(p.img, (lifted.x - p.pic.baseX * k) * dpr, (lifted.y - p.pic.baseY * k) * dpr, p.pic.w * k * dpr, p.pic.h * k * dpr);
     }
     return false;
   }
+  const leanOf = (l, t) => l.img.height * LEAN * wind(l.at, t, l.plant.who);
+  let painted = 0, blowing = false;
+
+  // ── for the hand: which plant is it, and where does it go? ──
+  let chosen = null, lifted = null, dotted = null;
+  // A place in an area's plot (plot-words.js plotItems) on the land, and back.
+  const ground_ = (i, { x, y }) => ({ x: spots[i].x + x * PATCH * spots[i].size, z: spots[i].z - y * PATCH * FLAT * spots[i].size });
+  const box = (p, cam) => { const k = p.k * cam.s(p.z); return { x: cam.X(p.x, p.z) - p.pic.baseX * k, y: cam.Y(p.z) - p.pic.baseY * k, w: p.pic.w * k, h: p.pic.h * k, k }; };
+  function ring(g, cam, p, dashed = false) {
+    const s = cam.s(p.z), r = clamp(p.pic.w * p.k * s * .42, s * .07, s * .16);
+    g.beginPath();
+    g.ellipse(cam.X(p.x, p.z) * dpr, cam.Y(p.z) * dpr, r * dpr, r * .36 * dpr, 0, 0, TAU);
+    g.lineWidth = 2.4 * dpr;
+    g.strokeStyle = css(dim > .5 ? WHITE : mix(p.rgb, [20, 50, 50], .25), .9);
+    g.setLineDash(dashed ? [7 * dpr, 5 * dpr] : []);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  // Where plants can stand, while arranging them.
+  function dots(g, i, cam) {
+    g.fillStyle = css(dim > .5 ? WHITE : mix(areas[i].shade, [20, 50, 50], .4), .45);
+    for (let x = -.9; x <= .91; x += GRID.step) for (let y = -.9; y <= .91; y += GRID.step) {
+      if (Math.hypot(x, y) > .92) continue;
+      const o = ground_(i, { x, y }), r = Math.max(1, cam.s(o.z) * .0065);
+      g.beginPath();
+      g.ellipse(cam.X(o.x, o.z), cam.Y(o.z), r, r * .5, 0, 0, TAU);
+      g.fill();
+    }
+  }
+  // Their pictures overlap a lot, and a box round one covers its neighbours: so
+  // by the glass itself, the nearest plant first, then a finger's width off.
+  const probe = canvasOf(1, 1), gProbe = probe.getContext('2d', { willReadFrequently: true });
+  function plantAt(cam, x, y, ok = () => true) {
+    const near = plants.filter(p => ok(p) && seen(p, cam)).sort((a, b) => a.z - b.z);
+    for (const reach of [1, 9]) {
+      for (const p of near) {
+        const b = box(p, cam);
+        if (x < b.x - reach || y < b.y - reach || x > b.x + b.w + reach || y > b.y + b.h + reach) continue;
+        const n = 2 * reach + 1;
+        probe.width = probe.height = n;
+        gProbe.drawImage(p.img, b.x - x + reach, b.y - y + reach, b.w, b.h);
+        const d = gProbe.getImageData(0, 0, n, n).data;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return p;
+      }
+    }
+    return null;
+  }
+  // The area whose plant or ground is there, or null.
+  function areaAt(cam, x, y) {
+    const p = plantAt(cam, x, y);
+    if (p) return p.area;
+    if (y < horizon + 6) return null;
+    const z = cam.zAt(y), wx = cam.xAt(x, z), all_ = spots.map((s, i) => share(s, i, wx, z, .5, 1.12)), most = Math.max(...all_);
+    return most > .25 ? all_.indexOf(most) : null;
+  }
+
+  // ── for the animals (life.js), in the px of the view at rest ──
+  // Their depth v runs evenly down the screen: 0 a little below the crest, 1
+  // the nearest they come; behind 0 they climb the crest and go down behind it.
+  const crestAt = (x, cam) => horizon - 15 * Math.sin(x / W * 3.1 + 1 + cam.x * .12) - 8 * Math.sin(x / W * 8 + cam.x * .3);
+  function landFor(cam, foot) {
+    const OVER = -.25, y0 = horizon + (H - horizon) * .1, y1 = H - foot - 14, near = cam.s(cam.zAt(y1));
+    const zOf = v => cam.zAt(Math.max(horizon + 2, y0 + (y1 - y0) * v));
+    return {
+      far: .06, near: 1, over: OVER, scale: near, y1,
+      at(v, x) {
+        const past = OVER - v, hill = crestAt(x, cam);
+        const y = v >= 0 ? y0 + (y1 - y0) * v : past <= 0 ? y0 + (hill - y0) * smooth(0, OVER, v) : hill + 60 * past * past / (past + .1);
+        return { y, k: cam.s(zOf(Math.max(0, v))) / near, haze: .5 * smooth(.3, 0, v) };
+      },
+      crest: x => crestAt(x, cam),
+      banks: v => { const z = zOf(v), mid_ = cam.X(brook(z) - (noise(z * 5, 7) - .5) * .07, z), w = brookHalf(z) * cam.s(z); return { left: mid_ - w, right: mid_ + w }; },
+      v: z => (cam.Y(z) - y0) / (y1 - y0),
+    };
+  }
+  let patch = null;
+  function sceneFor(land_) {
+    const cam = still.cam, standing_ = plants.filter(p => seen(p, cam, 60) && p.pic.h * p.k * cam.s(p.z) > 14).map(p => ({ p, ...box(p, cam), v: land_.v(p.z), swaying: still.layers.find(l => l.plant === p) }));
+    return {
+      stands: () => standing_.map(o => ({ id: o.p.who, v: o.v, x: o.p.sx, y: cam.Y(o.p.z), w: o.w, h: o.h, tree: o.p.depth === 2 })),
+      // The plants in front of a creature, painted onto its own picture again.
+      cover(to, r, isNear) {
+        for (const o of [...standing_].sort((a, b) => a.v - b.v)) {
+          const lean = o.swaying ? leanOf(o.swaying, painted) / dpr : 0;
+          if (o.x + Math.min(0, lean) > r.x + r.w || o.x + o.w + Math.max(0, lean) < r.x || o.y > r.y + r.h || o.y + o.h < r.y || !isNear({ ...o, id: o.p.who })) continue;
+          if (!o.swaying) { to.drawImage(sized(o.p.img, o.h * dpr), o.x, o.y, o.w, o.h); continue; }
+          const x0 = Math.floor(r.x * dpr), y0 = Math.floor(r.y * dpr), w = Math.ceil(r.w * dpr) + 2, h = Math.ceil(r.h * dpr) + 2;
+          patch ??= canvasOf(1, 1);
+          if (patch.width < w || patch.height < h) { patch.width = Math.max(w, patch.width); patch.height = Math.max(h, patch.height); }
+          const q = patch.getContext('2d');
+          q.setTransform(1, 0, 0, 1, 0, 0);
+          q.clearRect(0, 0, w, h);
+          q.translate(-x0, -y0);
+          drawBent(q, o.swaying.img, o.swaying.x, o.swaying.y, lean * dpr, y0, y0 + h);
+          to.drawImage(patch, 0, 0, w, h, x0 / dpr, y0 / dpr, w / dpr, h / dpr);
+        }
+      },
+      air: css(mix(far, low, .5)),
+      get painted() { return painted; },
+      // Branches to sit on, moving exactly as drawBent() bends the plant.
+      perches: standing_.filter(o => o.swaying && o.p.depth && !o.p.sprout).flatMap(({ p, v, h, k }) => p.pic.perches.map(([px, py], j) => {
+        const up = (p.pic.baseY - py) * k, root = p.sx;
+        return { key: `${p.id}.${j}`, plant: p.who, who: p.who, v, x: root + (px - p.pic.baseX) * k, y: cam.Y(p.z) - up, h: up, root, sturdy: true, flex: LEAN * Math.max(0, up / h) ** .8 };
+      })),
+    };
+  }
+
   const glint = canvasOf(32, 8);
   { const g = glint.getContext('2d'); g.scale(1, .25); const f = g.createRadialGradient(16, 16, 0, 16, 16, 16); f.addColorStop(0, css(mix(WHITE, sky.light, .3))); f.addColorStop(.5, css(mix(WHITE, sky.light, .3), .7)); f.addColorStop(1, css(WHITE, 0)); g.fillStyle = f; g.fillRect(0, 0, 32, 32); }
   const twinkles = Array.from({ length: GLINTS }, (_, i) => { const q = stream(i + 900), z = -1 + q() * (crest - 1); return { x: brook(z) + (q() - .5) * .12, z, pace: .6 + q(), i }; });
@@ -461,12 +598,35 @@ export async function createMeadow({ back, front, W, H, phone, dark, sky, areas:
   }
 
   return {
-    view, spots, plants, move, rest, frame, pace,
+    view, spots, plants, move, rest, frame, pace, areaAt,
+    get settled() { return !!still; },
+    get blowing() { return blowing; },
+    get cam() { return still && still.cam; },
+    land: foot => landFor(still.cam, foot),
+    scene: land_ => sceneFor(land_),
+    // One area's plants, for its stories and for arranging it.
+    plantAt: (cam, x, y, i) => plantAt(cam, x, y, p => p.id && p.area === i)?.id ?? null,
+    boxes: (cam, i) => plants.filter(p => p.id && p.area === i).sort((a, b) => b.z - a.z).map(p => ({ id: p.id, ...box(p, cam) })),
+    foot: (cam, id) => { const p = plants.find(q => q.id === id); return p ? { x: cam.X(p.x, p.z), y: cam.Y(p.z) } : null; },
+    unit(cam, i, x, y) { const z = cam.zAt(y), s = spots[i]; return { x: (cam.xAt(x, z) - s.x) / (PATCH * s.size), y: (s.z - z) / (PATCH * FLAT * s.size) }; },
+    choose(id) { chosen = (id && plants.find(p => p.id === id)) || null; },
+    // i: the area whose places show as dots, or null.
+    arrange(i) { dotted = i; },
+    // In the hand, at (x, y); it would stand at `to`. null: let go.
+    lift(id, x, y, to) {
+      const plant = (id && plants.find(p => p.id === id)) || null, was = lifted;
+      lifted = plant && { plant, x, y, to };
+      if (!was !== !lifted && still) rest(still.cam); // the rest without it
+    },
     sharp: () => sharp,
     fit: () => all,
     // One area filling the screen.
-    inside: i => Object.assign(view.camera(spots[i].x, F / (Math.min(W * (phone ? .98 : .56), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? 322 : 0), { only: i }),
-    around: i => view.camera(spots[i].x, F / (phone ? W / 2.35 : 300), Math.max(nearest, spots[i].z - PATCH * 1.1)),
+    // room: px kept at the right for what is said about it.
+    inside(i, room = 0) {
+      const free = W - room, c = view.camera(spots[i].x, F / (Math.min(free * (phone ? .98 : .78), H * 1.05) / (2.2 * PATCH)), spots[i].z - PATCH * 1.1, phone ? Math.min(PANEL, H * .45) : 0);
+      return Object.assign(view.camera(c.x + room / 2 / c.s(spots[i].z), c.dist, c.frontZ, c.foot), { only: i, gone: 1 });
+    },
+    around: i => view.camera(spots[i].x, Math.min(F / (phone ? W / 2.35 : 300), view.fit().dist / NEARER), Math.max(nearest, spots[i].z - PATCH * 1.1)),
     names: cam => spots.map((s, i) => { const z = s.z - PATCH * .86 * s.size; return { i, x: cam.X(s.x, z), y: cam.Y(z), s: cam.s(z), on: z - cam.cz > 1 }; }),
     counts: () => ({ grass: tufts.length, sods: turf.sods.length, room: turf.room(), land: [land.w, land.h], layers: still ? still.layers.length : 0 }),
     mid,

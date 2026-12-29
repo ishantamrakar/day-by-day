@@ -1166,16 +1166,6 @@ function* one() {
   return yield;
 }
 
-// ── on a plot of the Garden page: a butterfly or two (maintainer, 2026-12-25),
-// a moth after dark. Two entries, so both butterflies can be there at once.
-export const PLOT_VISITORS = [
-  ...['amber', 'violet'].map(tint => ({
-    id: `butterfly-${tint}`, name: 'Butterfly', lives: 'perch', when: ['day'], seasons: WARM, perHour: 6,
-    art: [`butterfly-${tint}`], act: s => butterfly(s, `butterfly-${tint}`),
-  })),
-  { id: 'moth', name: 'Moth', lives: 'perch', when: ['dusk', 'night'], perHour: 6, art: ['moth'], act: s => butterfly(s, 'moth') },
-];
-
 // ── the register ────────────────────────────────────────────────────────
 export const VISITORS = [
   // everyday

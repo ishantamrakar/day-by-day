@@ -121,22 +121,32 @@
     - **The first comes within about ten seconds of arriving** (and again after 10 minutes away: an empty stage read as
       broken); after that by chance, a few minutes apart. A rare visit cut short by a resize doesn't count.
   - Decoration only: `aria-hidden`, takes no clicks. History shows neither it nor the clock.
-- **The Garden page** (`#garden`, 2026-12-25; `js/ui/garden/garden-page.js`): every life area's plot, a round glass base
-  seen from the front, today's focus first, then the areas in their own order (an archived one while it has plants).
-  Under each, its name and one line: how many plants, or, if neglected, how it comes back ("Thirsty. Any time brings it
-  back"), never how long it was left. It's for looking at: nothing on it asks for anything.
-  - **A plot opens large** (`#garden/<area id>`, so Back and links work) beside **Growing now**: the small, the shrub and
+- **The Garden page** (`#garden`; `js/ui/garden/garden-page.js`): every life area in one meadow that fills the screen, under
+  the real sky (maintainer, 2026-12-28; a card per area before). Areas keep their places: a new one moves nobody, never in
+  a line (`areaSpots`, meadow/land.js). An archived one stays while it has plants. Each has a glass pill with its icon and name (only
+  the icon when many are far off); how many plants, or how a neglected one comes back ("Thirsty. Any time brings it back"),
+  is there for a screen reader and once it's opened. A neglected patch pales; an empty one is bare soil and a seed. It's for
+  looking at: nothing on it asks for anything.
+  - **Moving about** (`meadow/hands.js`): drag, swipe, scroll or the arrow keys; pinch, Ctrl/Cmd and the wheel, − and +, or a
+    double tap held and slid. It stops when the finger lifts: no gliding on, no bounce (maintainer, 2026-12-28). Up to five
+    areas it opens on all of them, with more on today's focus.
+  - **Light on a battery** (`meadow/stage.js`): the land is painted once and kept; at rest only what sways or glints is
+    drawn, at most 30 times a second, half that once left alone. Nothing runs when hidden, on another page or behind a
+    focus session, and under reduced motion it only draws when moved. **Measure in Safari's engine**, not only in Chromium,
+    which hides what a curved `clip()` or a shared canvas costs there.
+  - **Tap an area and the view glides in** (`#garden/<area id>`, so Back and links work; a tall plant in front softens), beside **Growing now** (over the dock on a phone): the small, the shrub and
     the tree growing at once, each with its hours and days. The kind is said once, above them (`growingKind`: "Looks like
     Dawnpane. Most of your time here is in the morning."), and on a row only when that one differs. Until 3 days and 3
     sessions, or 5 days without them, it's "Too early to tell" (`sayLeaning`, core; 2026-12-26: two days out of two read
     as Evenleaf for everyone). One that has its hours
     but not its time yet says "Nearly grown".
-  - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
-    Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
-    stand still under reduced motion.
-  - **A plant's story** (2026-12-26): tap a plant, and beside the plot (a sheet from the bottom when nothing fits beside it)
+  - A new plant comes up anywhere there's room in its patch and stays there (maintainer, 2026-12-28; `freeSpot`, core: its id
+    throws the dice, so every device agrees), where its seedling was seen. One you moved stays where you put it.
+    Lit from the real sun's or moon's side; lanterns glow from dusk. The wind comes in gusts, still between
+    them, and misses some plants.
+  - **A plant's story** (2026-12-26): tap a plant, and beside the plot (on a phone, a sheet from the bottom)
     it says when it grew, from how many hours and days, what about the work made it its kind, and how it is now
-    (`plantStory`, plot-words.js). A ring marks it. A tap goes to the plant whose glass is under it (`at`, plot.js), as
+    (`plantStory`, plot-words.js). A ring marks it. A tap goes to the plant whose glass is under it (`plantAt`, meadow.js), as
     their boxes overlap; each also has a button over it for the keyboard and screen readers. A seedling has none: "Growing
     now" is its story.
   - **Collection** (a tab, `#garden-collection`, 2026-12-26): a card for every kind, showing the finest one grown, its area
@@ -149,9 +159,8 @@
     one. A tap asks to **trade** it for points (the word for `convert`), and "Clear this plot" trades all of them; both ask
     first, as neither can be undone. Points show only here and on lost kinds. Each choice is saved at once
     (`daybyday_garden`); Done, Escape or leaving the page ends it.
-  - **A butterfly or two** (`PLOT_VISITORS`, visitors.js; `bringLife`, garden-page.js): at the open plot, or at one of those
-    on screen. By day outside winter, and a moth at dusk and night, so in winter the day has none. They stay through a
-    redraw; the sun and moon don't show on this page.
+  - **Animals** come as they do on Today (the same `life.js`, and one memory of which rare ones came). They leave when the view
+    moves, and others come once it rests; a redraw in place keeps them.
 - **What an hour grows** (rules: `GARDEN_RULES`, `js/core/garden.js`): every life area grows a small, a shrub and a tree at once,
   and any hour given to it feeds all three, whether or not it's in today's focus (maintainer, 2026-12-28: focus only sets
   intentions, and a day can turn out differently). Focus sessions, time added by hand and time added later all count. They are separate plants, not ages: every species comes in all three

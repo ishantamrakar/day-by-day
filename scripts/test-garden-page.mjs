@@ -395,6 +395,22 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   check('…but not on into an area', await b.evaluate(() => window.__one.isConnected), false);
   await south.close();
 
+  console.log('  — a picture that won\'t load');
+  const poor = await newContext(page.context().browser(), { viewport: { width: 1400, height: 900 } });
+  const c = await poor.newPage(), broke = [];
+  c.on('pageerror', (e) => broke.push(e.message));
+  await markOnboarded(c);
+  await c.goto(page.url().split('#')[0]);
+  await booted(c);
+  await seed(c);
+  await c.route(/\/art\/flora(-large)?\/.*seed[^/]*\.webp/, (r) => r.abort());
+  await c.evaluate(() => { location.hash = '#garden/career'; });
+  await c.reload();
+  await booted(c);
+  await c.waitForSelector('.garden-plant');
+  check('the rest are drawn without it, and nothing breaks', [await c.locator('.garden-plant').count() > 3, broke], [true, []]);
+  await poor.close();
+
   console.log('  — phone');
   const ctx = await newContext(page.context().browser(), { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();

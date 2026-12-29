@@ -71,11 +71,11 @@ export function createStage({ wind, onOpen, memory }) {
     let missing = false;
     try {
       await art.loadFlora(list.flatMap(a => a.items.map(i => i.key)));
-    } catch { missing = true; } // offline before the art was cached: the ground alone
+    } catch { missing = true; } // offline before the art was cached: those plants are left out
     if (mine !== building) return false;
     const next = await createMeadow({
       back, front, W, H, phone, dark, sky, art,
-      areas: list.map(a => ({ color: a.color, empty: a.empty, poorly: a.poorly, plants: missing ? [] : a.items })),
+      areas: list.map(a => ({ color: a.color, empty: a.empty, poorly: a.poorly, plants: a.items })),
       wind: (x, t, who) => wind.wind(x, t, who), stop: () => mine !== building,
     });
     if (!next || mine !== building) return false;

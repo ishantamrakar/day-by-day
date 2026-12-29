@@ -273,9 +273,9 @@ await runSuite('Adding to past days', 8367, async ({ page, check }) => {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   let s = await spot(12, p);
   let y0 = await p.evaluate(() => window.scrollY);
-  await touch('touchStart', s.x, s.y);
-  for (let i = 1; i <= 6; i += 1) await touch('touchMove', s.x, s.y - i * 20);
-  await touch('touchEnd');
+  // Sent in one go: waiting for each to come back let a slow machine rest the
+  // finger long enough to count as holding (CI, 2026-12-29).
+  await Promise.all([touch('touchStart', s.x, s.y), ...[1, 2, 3, 4, 5, 6].map((i) => touch('touchMove', s.x, s.y - i * 20)), touch('touchEnd')]);
   await settled(p);
   check('a swipe over the timeline scrolls the page and draws nothing', [await p.evaluate(() => window.scrollY) > y0, await p.locator('.history-draft, .quick-add-modal').count()], [true, 0]);
   s = await spot(12, p);

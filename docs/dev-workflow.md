@@ -121,6 +121,10 @@ Every page and context the suites create is marked onboarded first (`markOnboard
 - **Swipes that aren't about speed end with `holdMs`.** A flick leaves Chromium a fling running: on Linux the next tap only stops it (no click), and a coasting page can carry the next target away from under the finger.
 - **Reproduce CI-only failures in the CI image**: `docker run --rm --cpus=2 -v "$PWD":/src:ro mcr.microsoft.com/playwright:v1.61.0-noble` (copy /src elsewhere, `npm ci`, run). Throttling a Mac never reproduced them.
 
+**The garden and the background shapes hold still in tests** (`restDecoration`, harness.mjs, 2026-12-29): drawn without a
+graphics chip, as on CI, they took a whole core per page and made unrelated suites time out. A suite about them asks for
+them: `runSuite(name, port, fn, { moving: true })`.
+
 `scripts/harness.mjs` holds the shared browser/server setup and helpers (`addGoal`, `getBacklog`, `getCategoryHours`, …). New suites go in `scripts/test-*.mjs` and get added to the list in `run-regression.mjs`, which runs **all** suites and reports every failure rather than stopping at the first. Suites run **in parallel** (each has its own port and browser): on CI 4; **on a Mac 2, at low priority, with pages drawn by the graphics chip** (`GPU` in harness.mjs), so a run doesn't put the fans at full speed (2026-12-28). Headless Chromium otherwise draws on the processor, and an idle Today page alone took a whole core (105% against 22%). About 4 minutes. `REGRESSION_JOBS=n` overrides the number. A new suite must use a port no other suite uses. `TEST_PORT_OFFSET=n` shifts every suite's port by n, so two copies of the repo (e.g. agents' worktrees) can run the suites at once.
 
 Run locally first:
@@ -165,6 +169,11 @@ Every existing user sees the new notes once, as a card ([features.md](features.m
 `.github/workflows/deploy.yml` uploads the repo root to GitHub Pages on push to `main`. No build step — static files as-is. Pages source must be set to **GitHub Actions** in repo settings.
 
 **Deploy is gated.** The workflow runs `npm run check` in a `verify` job and the `deploy` job `needs:` it — nothing ships unless lint, HTML validation, the smoke test, and all regression suites are green. The gate lives *inside* the deploy workflow rather than trusting that CI ran, because this workflow fires on any push to `main` — including a direct push or an admin merge that bypassed the PR.
+
+**CI is several jobs at once** (`ci.yml`, 2026-12-29; one job had grown to 7 minutes): *Quick checks* (commits, lint, source
+checks, HTML, smoke) answers first, *Tests 1/3 … 3/3* share out the suites (`SHARD`, run-regression.mjs), and *checks* is
+their one verdict, the name `main`'s ruleset requires. A failed suite shows on the PR's own page with what failed. If a run
+creeps past about 3 minutes, look at "Slowest" at the end of each share before adding machines.
 
 **CI runs on pull requests only** (2026-12). It used to run on pushes to `develop` and `main` too: a merge then ran the whole suite again on the code its PR had just checked (a PR run tests the merge result), and a push to `main` is what this gate already verifies. The regression suites start longest first (`run-regression.mjs`), since with 4 at a time the run ends when the slowest suite does.
 

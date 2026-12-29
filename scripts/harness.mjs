@@ -52,11 +52,38 @@ export async function pinRandom(pageOrContext, seed = 1) {
   }, seed);
 }
 
+// Today's garden and the drifting background shapes hold still in every suite
+// that isn't about them. CI's machines have no graphics chip: both together
+// cost a whole core for a page doing nothing (104% against 2%, 2026-12-29), in
+// each of the four suites running at once. Runs went from 4 minutes to 7, and
+// suites that had nothing to do with either failed for want of time. The garden
+// is still laid out and painted once; it's told it is off the screen, which is
+// how the app itself rests it. The shapes are off, as in Settings.
+// A suite about them says so: runSuite(…, { moving: true }).
+let moving = false;
+async function restDecoration(context) {
+  await context.addInitScript(() => {
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(callback, init) {
+        super((entries, self) => callback(entries.map((e) => (e.target.closest('.garden-scene') ? { target: e.target, isIntersecting: false } : e)), self), init);
+      }
+    };
+    // Answered, not stored: a single stored key makes a new user look like an
+    // existing one, and the tour never comes.
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function getItem(key) {
+      return read.call(this, key) ?? (key === 'daybyday_background' ? 'plain' : null);
+    };
+  });
+}
+
 // Every browser context a suite opens goes through here, so none can forget
 // the pinned randomness. Options are Playwright's newContext options.
 export async function newContext(browser, options = {}) {
   const context = await browser.newContext(options);
   await pinRandom(context);
+  if (!moving) await restDecoration(context);
   return context;
 }
 
@@ -91,6 +118,9 @@ export async function withApp(port, fn) {
   // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).
   port += Number(process.env.TEST_PORT_OFFSET || 0);
   const url = `http://localhost:${port}/index.html`;
+  // A server left over from a killed run would answer for ours, from another
+  // folder's code (2026-12-29: a branch "failed" on the next branch's page).
+  if (await fetch(url).then(() => true, () => false)) throw new Error(`port ${port} is taken: stop what is on it (lsof -i :${port})`);
   const server = spawn('python3', ['-m', 'http.server', String(port)], {
     cwd: process.cwd(),
     stdio: 'ignore',
@@ -176,7 +206,8 @@ function makeCheck(failures) {
 }
 
 // Standard entry point: run a named suite and exit non-zero on any failure.
-export async function runSuite(name, port, fn) {
+export async function runSuite(name, port, fn, options = {}) {
+  moving = !!options.moving;
   console.log(`\n${name}`);
   let failures;
   try {

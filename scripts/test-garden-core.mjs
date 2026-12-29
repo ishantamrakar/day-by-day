@@ -591,9 +591,10 @@ console.log('\nGarden: deterministic and fast');
     times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   const best = Math.min(...times);
-  // The aim is under 20ms; the bound has headroom for a slow CI machine and
-  // still catches a slip into quadratic work (that took seconds).
-  check(`two years × eight areas in ${best.toFixed(1)}ms (best of 5, bound 100ms)`, best < 100, true);
+  // The aim is under 20ms. The bound only catches a slip into quadratic work
+  // (that took seconds): how fast CI's shared machine is that day isn't ours to
+  // fail on (35ms one day, 109ms the next, same code; 2026-12-29).
+  check(`two years × eight areas in ${best.toFixed(1)}ms (best of 5, bound 1s)`, best < 1000, true);
 
   // A long choices log over the same two years: every plant moved once on
   // the day it's planted, about a third converted within three weeks, a
@@ -640,7 +641,7 @@ console.log('\nGarden: deterministic and fast');
     withLog.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   const bestLog = Math.min(...withLog);
-  check(`…with the choices log in ${bestLog.toFixed(1)}ms (best of 5, same 100ms bound)`, bestLog < 100, true);
+  check(`…with the choices log in ${bestLog.toFixed(1)}ms (best of 5, same bound)`, bestLog < 1000, true);
 }
 
 if (failures.length) {

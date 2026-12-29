@@ -12,47 +12,31 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Several jobs at once (maintainer, 2026-12-29: one job had grown to 7 minutes):
+# the quick checks, which answer in about a minute, and the suites shared out
+# over three machines (SHARD, scripts/run-regression.mjs). `checks` at the end
+# is their one verdict, and the name main's ruleset requires.
 jobs:
-  checks:
+  quick:
+    name: Quick checks
     runs-on: ubuntu-latest
     # Playwright's official image: Chromium and every system library it needs
     # are already in it. Installing them on the bare runner (`playwright
     # install --with-deps`) spent ~2.5 min in apt on every run; the browser
     # cache couldn't help with the system libraries.
     # The tag MUST match the playwright version in package-lock.json; the
-    # first step below fails with a clear message when they drift (after a
-    # Playwright upgrade, bump the tag here and in the other workflow).
+    # setup fails with a clear message when they drift (after a Playwright
+    # upgrade, bump the tag here, twice, and in deploy.yml).
     container:
       image: mcr.microsoft.com/playwright:v1.61.0-noble
+    env:
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.61.0-noble
     steps:
       - uses: actions/checkout@v4
         with:
           # Full history, so the commit check below can see the PR's base.
           fetch-depth: 0
-
-      - name: Container matches the lockfile's Playwright
-        run: |
-          want=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
-          case "$PLAYWRIGHT_IMAGE" in
-            *":v$want-"*) echo "playwright $want ✓" ;;
-            *) echo "::error::package-lock.json has playwright $want but the job runs in $PLAYWRIGHT_IMAGE. Update the container image tag in .github/workflows/ci.yml and deploy.yml."; exit 1 ;;
-          esac
-        env:
-          PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.61.0-noble
-
-      # The test harness serves the app with `python3 -m http.server`.
-      - name: Python for the test server
-        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      # Strict: a broken or out-of-date lockfile should fail here rather than
-      # be papered over by falling back to `npm install`.
-      - name: Install dev tooling
-        run: npm ci
+      - uses: ./.github/actions/setup
 
       # The PR's own commits, against docs/dev-workflow.md § Commit messages.
       # safe.directory: in a container the checkout belongs to another user,
@@ -77,8 +61,33 @@ jobs:
       - name: Smoke test (app boots cleanly)
         run: npm run test:smoke
 
+  suites:
+    name: Tests ${{ matrix.share }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # the whole picture from one run
+      matrix:
+        share: ['1/3', '2/3', '3/3']
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.0-noble
+    env:
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.61.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - name: Regression suites (data integrity)
         run: npm run test:regression
-        # The runner is CI-only, so all 4 of its cores can go to the suites.
         env:
+          SHARD: ${{ matrix.share }}
+          # The runner is CI-only, so all 4 of its cores can go to the suites.
           REGRESSION_JOBS: 4
+
+  # Must run whatever happened before it: a required check that was skipped
+  # counts as passed.
+  checks:
+    needs: [quick, suites]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything passed
+        run: '[ "${{ needs.quick.result }}" = success ] && [ "${{ needs.suites.result }}" = success ]'

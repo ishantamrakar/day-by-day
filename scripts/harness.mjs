@@ -286,11 +286,15 @@ export const getCategoryHours = (page, id) =>
 
 // A real finger drag. Playwright's touchscreen only taps, so the touch
 // sequence goes through CDP: touchStart, `steps` touchMoves `stepMs` apart,
-// an optional still `holdMs` (no flick), then touchEnd. `during` runs before
+// a still `holdMs`, then touchEnd. `during` runs before
 // the finger lifts. Each event carries its own timestamp, so the swipe's
 // speed (a flick vs a slow drag) is what we say, not what CDP's round trips
 // make it on a loaded machine; nothing here waits in real time.
-export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 0, during } = {}) {
+// It holds still before lifting unless told not to: a flick leaves Chromium
+// gliding on, and on Linux the next tap only stops the glide, with no click.
+// Left to each call to remember, one was missed and failed CI now and then
+// (2026-12-29). Only a check about the flick itself passes `holdMs: 0`.
+export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 150, during } = {}) {
   const at = (x, y) => [{ x: Math.round(x), y: Math.round(y) }];
   let t = Date.now() / 1000;
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t });

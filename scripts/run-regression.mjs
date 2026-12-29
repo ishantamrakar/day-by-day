@@ -87,15 +87,34 @@ function run(suite) {
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
-      process.stdout.write(out.trimEnd() + `\n   (${suite}, ${Math.round((Date.now() - started) / 1000)}s)\n`);
+      const secs = Math.round((Date.now() - started) / 1000);
+      took.push([secs, suite]);
+      process.stdout.write(out.trimEnd() + `\n   (${suite}, ${secs}s)\n`);
+      // On the PR's own page, so nobody has to dig through the log for it.
+      if (code !== 0 && process.env.GITHUB_ACTIONS) {
+        const what = out.split('\n').filter((l) => l.includes('✗')).map((l) => l.trim()).join('%0A');
+        process.stdout.write(`::error title=${suite}::${what || 'failed'}\n`);
+      }
       resolve(code);
     });
   });
 }
 
+const took = []; // [seconds, suite]
 const started = Date.now();
 const failed = [];
-const queue = [...SUITES];
+// SHARD=2/3: the second of three machines' share (ci.yml). Dealt out from the
+// longest down, turning round at each end, so each gets about as much to do.
+const [shard, shards] = (process.env.SHARD || '1/1').split('/').map(Number);
+if (!(shard >= 1 && shard <= shards)) {
+  console.error(`❌ SHARD=${process.env.SHARD}: expected something like 2/3.`);
+  process.exit(1);
+}
+const mine = SUITES.filter((_, i) => {
+  const at = i % shards;
+  return (Math.floor(i / shards) % 2 ? shards - 1 - at : at) === shard - 1;
+});
+const queue = [...mine];
 await Promise.all(Array.from({ length: JOBS }, async () => {
   while (queue.length) {
     const suite = queue.shift();
@@ -104,10 +123,11 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
 }));
 
 console.log('\n' + '─'.repeat(52));
-console.log(`${SUITES.length} suites, ${JOBS} at a time, ${Math.round((Date.now() - started) / 1000)}s`);
+console.log(`${mine.length} suites${shards > 1 ? ` (share ${shard} of ${shards})` : ''}, ${JOBS} at a time, ${Math.round((Date.now() - started) / 1000)}s`);
+console.log(`Slowest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, name]) => `${name.slice('scripts/test-'.length, -'.mjs'.length)} ${s}s`).join(', ')}`);
 if (failed.length) {
-  console.error(`❌ ${failed.length}/${SUITES.length} suite(s) failed:`);
+  console.error(`❌ ${failed.length}/${mine.length} suite(s) failed:`);
   failed.forEach((f) => console.error(`   ${f}`));
   process.exit(1);
 }
-console.log(`✅ All ${SUITES.length} regression suites passed.`);
+console.log(`✅ All ${mine.length} regression suites passed.`);

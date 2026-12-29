@@ -76,7 +76,7 @@ await runSuite('Appearance: background shapes', 8321, async ({ page, check }) =>
     shown: await layerShown(page), moving: await drifting(page),
     key: await page.evaluate(() => localStorage.getItem('daybyday_background')),
   }, { shown: true, moving: true, key: null });
-});
+}, { moving: true });
 
 // ── Theme (2026-12-12) ───────────────────────────────────────────────────
 // Why this exists: dark mode must follow the device by default (and as it

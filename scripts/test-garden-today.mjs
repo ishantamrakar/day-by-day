@@ -83,6 +83,9 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   };
   const plants = p => p.evaluate(() => document.querySelector('.garden-scene canvas').dataset.plants);
   const picture = p => p.evaluate(() => document.querySelector('.garden-scene canvas').toDataURL());
+  // Going again after a rest takes the page a few real moments (what it draws
+  // is loaded and laid out), however far the fake clock is wound on meanwhile.
+  const moves = async p => { for (let i = 0; i < 40; i++) if (await moving(p)) return true; return false; };
   const moving = async p => { const a = await picture(p); await p.clock.runFor(1000); return (await picture(p)) !== a; };
   const top5 = p => p.evaluate(() => Math.round(document.getElementById('goals-section').getBoundingClientRect().top + window.scrollY));
 
@@ -105,7 +108,7 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
     return [g.startedOn === JSON.parse(localStorage.getItem('daybyday_data')).date, g.actions];
   }), [true, []]);
 
-  check('it moves', await moving(p), true);
+  check('it moves', await moves(p), true);
   await p.evaluate(() => { location.hash = '#history'; });
   await p.waitForFunction(() => document.documentElement.dataset.view === 'history');
   check('History shows neither the garden nor the clock', await p.evaluate(() =>
@@ -113,7 +116,7 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   check('…and it stands still there', await moving(p), false);
   await p.evaluate(() => { location.hash = ''; });
   await p.waitForFunction(() => document.documentElement.dataset.view === 'today');
-  check('…and moves again on Today', await moving(p), true);
+  check('…and moves again on Today', await moves(p), true);
   await p.evaluate(() => document.documentElement.classList.add('focus-fullscreen-open'));
   await p.waitForFunction(() => document.documentElement.classList.contains('focus-fullscreen-open'));
   check('it stands still behind a focus session', await moving(p), false);
@@ -147,4 +150,4 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   const none = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, []);
   check('no focus areas: the empty meadow keeps its place, so cards never jump', [await plants(none), await top5(none)], ['0', 116]);
   await none.context().close();
-});
+}, { moving: true });

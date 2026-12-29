@@ -596,4 +596,4 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   await settled(still);
   check('reduce motion: no creatures', await still.evaluate(() => [document.querySelectorAll('.garden-life [data-creature]').length, !!document.querySelector('canvas[data-plants]')]), [0, true]);
   await still.context().close();
-});
+}, { moving: true });

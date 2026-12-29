@@ -20,7 +20,7 @@
 import { addDays } from '../js/core/history.js';
 import {
   computeGarden, decideSpecies, sayLeaning, heritageSize, plantPoints, replantCost, canConvert, canReplant,
-  placeOk, nearestPlace, addChoice, layoutPlot, readChoices, gardenStart, GARDEN_RULES, GRID, SPECIES,
+  placeOk, nearestPlace, addChoice, layoutPlot, readChoices, freeSpot, gardenStart, GARDEN_RULES, GRID, SPECIES,
 } from '../js/core/garden.js';
 import { archiveDay, loadHistory, configureStorage } from '../js/core/state.js';
 import { HISTORY_KEY, GARDEN_KEY } from '../js/core/keys.js';
@@ -414,15 +414,25 @@ console.log('\nGarden: plants have a place in the round plot');
   const placed = plot(g).plants;
   check('a heritage tree, 9 smalls, 4 shrubs, a tree: every one has a spot',
     [['small', 'shrub', 'tree'].map(z => placed.filter(p => p.size === z).length), placed.every(p => p.pos)], [[9, 4, 2], true]);
-  check('the first plant takes the front-centre spot', placed[0].pos, GRID.anchor);
+  // Where a plant comes up is luck (maintainer, 2026-12-28); it stays there.
+  const spots = Array.from({ length: 200 }, (_, i) => freeSpot('small', [], `career#small${i}`));
+  check('new plants come up all over the plot, not in a row or a ring', [new Set(spots.map(p => `${p.x},${p.y}`)).size > 100,
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, y]) => spots.filter(p => p.x * x > 0 && p.y * y > 0).length > 25)], [true, true]);
+  check('…each in its own spot every time, whatever comes or goes elsewhere', spots.slice(0, 40).every((p, i) => {
+    const far = [{ id: 'x', size: 'small', pos: { x: p.x > 0 ? p.x - .5 : p.x + .5, y: p.y } }], again = freeSpot('small', far, `career#small${i}`);
+    return again.x === p.x && again.y === p.y;
+  }), true);
+  const half = plot(garden(daily.slice(0, 40), 40, { categories: cats })), sprout = freeSpot('small', [...half.plants, ...half.seedlings], half.nursery.small.id);
+  check('…and the next one grows up where its seedling was seen', placed.find(p => p.id === half.nursery.small.id).pos, sprout);
   check('default layout: no two footprints overlap, all inside the disc', [overlapFree(placed), insideAll(placed)], [true, true]);
   check('layoutPlot gives back to front (y ascending), for a front view',
     layoutPlot(plot(g)).every((p, i, l) => i === 0 || l[i - 1].pos.y <= p.pos.y), true);
 
   const small = placed.find(p => p.size === 'small');
-  check('a drop snaps to the grid', placeOk(g, { plantId: small.id, x: -0.33, y: -0.57 }), { ok: true, reason: null, pos: { x: -0.3, y: -0.6 } });
-  const moved = garden(daily, 90, { categories: cats, actions: [act(89, 'place', { plantId: small.id, x: -0.33, y: -0.57 })] });
-  check('…and the place action moves it there', plot(moved).plants.find(p => p.id === small.id).pos, { x: -0.3, y: -0.6 });
+  const free = freeSpot('small', placed, 'somewhere'), near = { x: free.x - .03, y: free.y + .03 };
+  check('a drop snaps to the grid', placeOk(g, { plantId: small.id, ...near }), { ok: true, reason: null, pos: free });
+  const moved = garden(daily, 90, { categories: cats, actions: [act(89, 'place', { plantId: small.id, ...near })] });
+  check('…and the place action moves it there', plot(moved).plants.find(p => p.id === small.id).pos, free);
   check('dropping onto another plant is refused (overlap)', placeOk(g, { plantId: small.id, x: placed[0].pos.x, y: placed[0].pos.y }).reason, 'overlap');
   const tree = placed.find(p => p.size === 'tree' && !p.heritage);
   check('dropping past the rim is refused (outside); a tree needs more room from it than a small',
@@ -434,7 +444,7 @@ console.log('\nGarden: plants have a place in the round plot');
     [clash.skipped.map(x => x.reason), plot(clash).plants.find(p => p.id === small.id).pos], [['overlap'], small.pos]);
   const later = garden(daily, 90, { categories: cats, actions: [act(1, 'place', { plantId: 'career#heritage', x: 0, y: -0.5 })] });
   check('a moved plant keeps its spot; new plants fill in around it, still without overlap',
-    [plot(later).plants[0].pos, overlapFree(plot(later).plants), plot(later).plants[1].pos], [{ x: 0, y: -0.5 }, true, GRID.anchor]);
+    [plot(later).plants[0].pos, overlapFree(plot(later).plants), plot(later).plants.every(p => p.pos)], [{ x: 0, y: -0.5 }, true, true]);
 }
 
 // --- A plant that finishes after a choice made the same day -----------------------
@@ -446,7 +456,7 @@ console.log('\nGarden: a plant that finishes later the same day gives way');
   const daily = run(0, 15, i => day(i, { hours: { career: 1 }, focus: ['career'] }));
   const morning = garden(daily.slice(0, 14), 14);
   const fresh = plot(garden(daily, 15)).plants.find(p => p.plantedOn === d(14));
-  check('(a second small is planted on day 14, at the free spot nearest the front)', [plot(morning).plants.length, !!fresh], [1, true]);
+  check('(a second small is planted on day 14, in a free spot)', [plot(morning).plants.length, !!fresh], [1, true]);
   const first = plot(morning).plants[0].id;
   const move = act(14, 'place', { plantId: first, ...fresh.pos });
   check('(in the morning that spot is free to move to)', placeOk(morning, { plantId: first, ...fresh.pos }).ok, true);

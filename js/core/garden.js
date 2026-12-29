@@ -116,13 +116,11 @@ export const GARDEN_RULES = Object.freeze({
 // The plot is a unit disc seen from above: x across (−1 left, +1 right), y
 // depth (−1 back, +1 front). Plants sit on a soft grid of `step`; each takes a
 // round footprint by size (trees need the most room), which must lie inside
-// the disc and may touch but not overlap another's. New plants take the free
-// cell nearest `anchor` (front of centre), so a plot fills from the
-// front-centre outward, in planting order. A seedling takes a small's room.
+// the disc and may touch but not overlap another's. A new plant comes up
+// anywhere there is room (freeSpot). A seedling takes a small's room.
 export const GRID = Object.freeze({
   step: 0.1,
   footprint: Object.freeze({ small: 0.1, shrub: 0.16, tree: 0.24 }),
-  anchor: Object.freeze({ x: 0, y: 0.4 }),
 });
 
 export const SIZES = ['small', 'shrub', 'tree'];
@@ -289,9 +287,7 @@ function overlaps(x, y, r, others, skip) {
   return false;
 }
 
-// Every grid cell a footprint of each size fits in, nearest the anchor first
-// (ties: centre-most across, then left before right, then back before front),
-// so "the nearest free spot" is one deterministic scan.
+// Every grid cell a footprint of each size fits in.
 const CANDIDATES = Object.fromEntries(Object.keys(GRID.footprint).map(size => {
   const r = radius(size), list = [];
   for (let i = -STEPS; i <= STEPS; i++) {
@@ -300,17 +296,31 @@ const CANDIDATES = Object.fromEntries(Object.keys(GRID.footprint).map(size => {
       if (insideDisc(p.x, p.y, r)) list.push(p);
     }
   }
-  const d2 = p => (p.x - GRID.anchor.x) ** 2 + (p.y - GRID.anchor.y) ** 2;
-  list.sort((a, b) => d2(a) - d2(b) || Math.abs(a.x) - Math.abs(b.x) || a.x - b.x || a.y - b.y);
   return [size, list];
 }));
 
-// The nearest free spot for a plant of `size` among `others`, or null (full).
-export function freeSpot(size, others) {
-  const r = radius(size);
-  for (const p of CANDIDATES[size] || CANDIDATES.small) if (!overlaps(p.x, p.y, r, others, null)) return { ...p };
-  return null;
+// A free spot for a new plant of `size` among `others`, or null (full). Where
+// is luck (maintainer, 2026-12-28), but the plant's own id throws the dice, so
+// it comes up in the same spot on every replay and every device. Each cell has
+// a rank for that id and the best free one wins: another plant coming or going
+// elsewhere doesn't move the seedling already seen there.
+export function freeSpot(size, others, id) {
+  const r = radius(size), seed = hashOf(String(id));
+  let best = null, least = Infinity;
+  (CANDIDATES[size] || CANDIDATES.small).forEach((p, i) => {
+    const rank = mix(seed ^ Math.imul(i + 1, 0x9E3779B1));
+    if (rank < least && !overlaps(p.x, p.y, r, others, null)) { least = rank; best = p; }
+  });
+  return best && { ...best };
 }
+// FNV-1a, and murmur's finish: ids that differ in one digit land far apart.
+const hashOf = text => { let h = 0x811C9DC5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return h; };
+const mix = n => {
+  let h = n;
+  h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B);
+  h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35);
+  return (h ^ (h >>> 16)) >>> 0;
+};
 
 // A dropped point snapped to the grid.
 export const snapToGrid = (x, y) => toPos(Math.round(x * STEPS), Math.round(y * STEPS));
@@ -346,7 +356,7 @@ function replantCheck(plot, species, balance, everLost, others) {
   if (!everLost.has(species)) return { ok: false, reason: 'never-lost' };
   const cost = replantCost(species);
   if (balance < cost) return { ok: false, reason: 'points', cost };
-  if (!freeSpot('small', others)) return { ok: false, reason: 'no-room', cost };
+  if (!freeSpot('small', others, '')) return { ok: false, reason: 'no-room', cost };
   return { ok: true, reason: null, cost };
 }
 
@@ -550,7 +560,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
   // Puts a plant or seedling in its plot at the nearest free spot, or queues
   // it for the next spot that frees.
   const settle = (st, p) => {
-    p.pos = freeSpot(p.size, occupants(st));
+    p.pos = freeSpot(p.size, occupants(st), p.id);
     if (!p.pos) st.waiting.push(p);
   };
   const addPlant = (st, p) => {
@@ -773,7 +783,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
         if (st.waiting.length) {
           const still = [];
           st.waiting.forEach(p => {
-            p.pos = freeSpot(p.size, occupants(st));
+            p.pos = freeSpot(p.size, occupants(st), p.id);
             if (!p.pos) still.push(p);
           });
           st.waiting = still;
@@ -811,6 +821,7 @@ export function computeGarden({ history = [], today = null, ledger = [], categor
         spanDays: fed ? nur.feedDays[nur.feedDays.length - 1] - nur.feedDays[0] + 1 : 0, needSpanDays: tier.spanDays,
         startedOn: fed ? dayStr(nur.feedDays[0]) : null,
         leaning: sayLeaning(nur), // it can still change
+        id: `${id}#${size}${st.counts[size] + 1}`, // the plant it will be, which says where it will stand
       };
     };
     return {

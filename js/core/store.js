@@ -55,6 +55,8 @@ export function makeEntity(type, src) {
     if (src.prevHours != null) e.prevHours = src.prevHours;
     if (src.fromBacklog) e.fromBacklog = true;
     if ((src.progress || 0) >= 100) e.completedAt = now;
+  } else if (type === 'quickDone') {
+    if (src.fromFocus) e.fromFocus = true; // js/core/done-today.js doneEntryFor
   } else if (type === 'backlog') {
     e.repeatable = src.repeatable || false;
     // Progress survives a trip through the backlog so a part-done task can be
@@ -74,6 +76,8 @@ export function entityToView(e) {
     v.repeatable = e.repeatable || false;
     if (e.prevHours != null) v.prevHours = e.prevHours;
     if (e.fromBacklog) v.fromBacklog = true;
+  } else if (e.type === 'quickDone') {
+    if (e.fromFocus) v.fromFocus = true;
   } else if (e.type === 'backlog') {
     v.repeatable = e.repeatable || false;
     v.progress = e.progress || 0;

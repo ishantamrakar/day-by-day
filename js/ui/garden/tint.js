@@ -31,14 +31,23 @@ export async function loadFlora(keys) {
     if (!s) continue;
     for (const f of [s.src, s.glow, s.solid, s.mask]) if (f && !images.has(f)) files.add(f);
   }
-  await Promise.all([...files].map(async f => {
+  const get = async f => {
     const im = new Image();
     im.src = new URL(f, ART).href;
     await im.decode();
     images.set(f, im);
-  }));
+  };
+  // Twice, as one hiccup in the network is common. It rejects if any is still
+  // missing, but only once the rest are in.
+  const lost = (await Promise.allSettled([...files].map(f => get(f).catch(() => get(f))))).find(r => r.reason);
+  if (lost) throw lost.reason;
 }
-export const sprite = key => (man ? man[key] : undefined);
+// Only once its pictures are here: drawing one that hadn't come threw, and the
+// whole Garden page stopped half drawn (2026-12-29).
+export const sprite = key => {
+  const s = man ? man[key] : undefined;
+  return s && [s.src, s.glow, s.solid, s.mask].every(f => !f || images.has(f)) ? s : undefined;
+};
 
 const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
 const lin = v => Math.pow(v, 2.2), enc = v => Math.pow(v, 1 / 2.2), mix = (a, b, t) => a + (b - a) * t;

@@ -100,7 +100,7 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   const list = await plots(page);
   check('every area has a plot, today\'s focus first, in its own order', list.map((x) => x[0]), ['Relationships', 'Career', 'Fitness', 'Chores', 'General']);
   check('…with what it holds', [list[0][1], /^\d+ plants$/.test(list[1][1]), list[2][1], list[4][1]],
-    ['A seed, waiting for its first hour', true, 'Thirsty. Any time brings it back', 'Open ground']);
+    ['A seed, waiting for its first hour', true, 'Thirsty. Any time brings it back', 'A seed, waiting for its first hour']);
   check('…and Today\'s header and garden are put away', await page.evaluate(() =>
     ['#header', '.garden-scene', '#today-view', '#history-view', '#garden-view'].map((s) => !!document.querySelector(s).getClientRects().length)), [false, false, false, false, true]);
   // Painted, not blank: the middle of each base has colour, and none is cut
@@ -122,13 +122,20 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
     document.querySelector('.garden-side-title').textContent, [...document.querySelectorAll('.garden-grow strong')].map((s) => s.textContent), document.activeElement.className.includes('garden-title'),
   ]), ['Growing now', ['Small', 'Shrub', 'Tree'], true]);
   check('…painted whole', await painted(), [true]);
-  const moves = () => page.evaluate(async () => {
-    const c = document.querySelector('.garden-bed canvas'), shot = () => c.toDataURL();
-    const first = shot();
-    for (let i = 0; i < 30; i++) { await new Promise((r) => requestAnimationFrame(r)); if (shot() !== first) return true; }
+  // Plants move by whole pixels, so in light air nothing may change for half a
+  // second or more (one watch in eight): moving gets 300 frames to show itself.
+  const moves = (frames = 30) => page.evaluate(async (most) => {
+    // The page may still redraw itself into a new canvas; the old one never
+    // changes again, so a swap starts the watch over.
+    let c = null, first = '';
+    for (let i = 0; i < most; i++) {
+      const now = document.querySelector('.garden-bed canvas');
+      if (now !== c || !now.dataset.plants) { c = now; first = c.toDataURL(); i = 0; } else if (c.toDataURL() !== first) return true;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
     return false;
-  });
-  check('its plants sway', await moves(), true);
+  }, frames);
+  check('its plants sway', await moves(300), true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   // It draws once more as it comes to rest, so: still from some moment on. One
@@ -206,8 +213,8 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   await page.reload();
   await booted(page);
   await at(page, '#garden/fitness', 'Fitness');
-  check('a link opens a plot; out of focus, it says so', await page.evaluate(() => document.querySelector('.garden-side-note').textContent),
-    'These wait while Fitness is out of today\'s focus.');
+  check('a link opens a plot; out of today\'s focus, it grows like any other', await page.evaluate(() => document.querySelector('.garden-side-note').textContent),
+    'Every hour here grows all three.');
   await page.click('.dock-rail [data-view-link="garden"]');
   await at(page, '#garden', 'Garden');
   check('the dock\'s Garden leaves a plot for them all', (await plots(page)).length, 5);
@@ -357,6 +364,22 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   check('…but not on to another page', await b.evaluate(() => window.__flyer.isConnected), false);
   await south.close();
 
+  console.log('  — a picture that won\'t load');
+  const poor = await newContext(page.context().browser(), { viewport: { width: 1400, height: 900 } });
+  const c = await poor.newPage(), broke = [];
+  c.on('pageerror', (e) => broke.push(e.message));
+  await markOnboarded(c);
+  await c.goto(page.url().split('#')[0]);
+  await booted(c);
+  await seed(c);
+  await c.route(/\/art\/flora(-large)?\/.*seed[^/]*\.webp/, (r) => r.abort());
+  await c.evaluate(() => { location.hash = '#garden/career'; });
+  await c.reload();
+  await booted(c);
+  await c.waitForSelector('.garden-plant');
+  check('the rest are drawn without it, and nothing breaks', [await c.locator('.garden-plant').count() > 3, broke], [true, []]);
+  await poor.close();
+
   console.log('  — phone');
   const ctx = await newContext(page.context().browser(), { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
@@ -411,4 +434,4 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   await p.tap('#sidebar-settings-btn');
   check('Settings opens from the top of Areas', await p.waitForSelector('.settings-modal').then(() => true), true);
   await ctx.close();
-});
+}, { moving: true });

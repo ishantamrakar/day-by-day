@@ -15,10 +15,10 @@
 - **Backlog** — unlimited items. **Adding:** Enter in the card's input and the card's **+** both open the task modal (name, life area, repeatable), pre-filled with anything already typed, the same modal Top 5's + uses, titled "Add to Backlog" (`openAddToBacklogModal` in `js/ui/backlog.js`, shared with focus mode); promote (→ Top 5) / demote (→ backlog); `fromBacklog: true` flag on promoted goals. **Hours and progress survive the round trip** — shelve a part-done task and resume exactly where you left off. All four demote paths (Backlog button, cross-card drag, `rescueCarryoverToBacklog`) and all three promote paths (Promote button, backlog-card drag, sidebar drag) carry `hours` + `progress` + `prevHours` (earlier days' hours, the goal's "Xh prev" badge); backlog entities persist `progress` and `prevHours` in the store. Every promote/demote copy is built by `goalToBacklogItem` / `backlogItemToGoal` in `js/core/backlog.js`, so no route can drop a field. Category totals are unaffected — they accumulate on hours-editor deltas only, so a round trip can't double-count. The card shows items in today's focus categories (`state.focusCategoryIds`) **plus everything in General**; with no focus set it shows all. General is the backlog's inbox — newly typed items are stamped `category: 'general'` and are never hidden by the focus filter, so a task can't vanish the moment it's entered. File it into a life area via the category picker whenever you like. Hidden items stay reachable via the sidebar category expansions (no note counts them, 2026-12-16; with nothing to show the card folds to its slim row) (`isBacklogItemVisible` / `backlogVisibleSlotToIndex` in `js/core/backlog.js` decide visibility and map visible drop slots back to array indices; `app.js` keeps thin wrappers bound to the live state)
 - **Day carryover** — archives every day for good (tasks, Done Today, distractions, journal, sessions); incomplete goals carried forward
 - **A quieter Today** (maintainer, 2026-12-16; proposal "B" of three mock-ups, keeping the Progress card) — fewer words: no quote/nudge banner (the feature is gone: `js/ui/nudges.js`, `js/core/nudges.js`, the "All 5 goals set" line), no tagline, no card subtitles, no green encouragement card, no "Progress" word on each task, no per-goal bars in Progress, no backlog "N more" note, no sidebar helper sentences or "1 active · 1 backlog" counts. Short titles: Top 5, Done today, Progress, This week, Journal (5 to Avoid and Backlog unchanged).
-  - **Progressive cards** (`js/ui/card-fold.js`): 5 to Avoid, Journal, Backlog and This week (a week with no hours or tasks done) fold to one slim row while empty: the card's icon, its title, a + (This week: a caret). The row is a `<button>` inside an `<h2>` (`.card-slim` in index.html), `aria-expanded="false"`. Each card's renderer reports whether it's empty (`syncFold(id, empty)`), so every path that fills or empties a card folds it. Clicking the row on a computer opens the card and focuses its add row (This week focuses "See the week"); on a phone (no add rows) it opens the + sheet's matching choice (`runChoice` in `js/ui/add-sheet.js`: Distraction, Win, Backlog), and the card opens once the item lands; This week just expands. A card opened by hand stays open until reload. Top 5, Done today and Progress never fold. Folded cards drag like any other (their handle sits left of the +).
+  - **Folding cards** (`js/ui/card-fold.js`): every card folds to one slim row: its icon, its title, what's inside in a few words ("2 left") and a caret. 5 to Avoid, Journal, Backlog and This week (a week with no hours or tasks done) fold by themselves while empty; any card, Top 5 included, folds by hand with the caret in its corner (maintainer, 2026-12-28). Folded by hand is remembered on this device (`daybyday_folded_cards`) and holds when something is added: only the words change. Folding an empty card that folds by itself isn't remembered, so it opens on its first item. Each card's renderer reports whether it's empty and what's in it (`syncFold(id, empty, words)`). Tapping an empty card's row (a +) opens it at its add row on a computer, or the + sheet's matching choice on a phone (`runChoice` in `js/ui/add-sheet.js`); any other row just opens the card. Folded cards drag like any other, and tasks can be dropped on them.
   - **"+ Lesson"**: an empty Lessons block is a quiet "+ Lesson" button in the open Journal (computers only; phones use the + sheet), which opens the block at its field.
   - **Phones**: an empty Top 5 shows "Tap + to add what matters today" (`#goals-empty-hint`, toggled by `renderGoals`).
-  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, focus, delete) float on the gap above the row on hover or focus, clear of both rows' controls whatever the names' length (2026-12-25), and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
+  - **One-line Top 5 rows on a computer** (min-width 801px): name, hours, slider and % on one line; the drag handle sits in the row's left padding; the hover buttons (`.task-row-tools`: Backlog, delete) float on the gap above the row on hover or focus, clear of both rows' controls whatever the names' length (2026-12-25), and never take room (in the row they took ~160px of a ~400px column, more than the name had). A long name wraps beside the controls. Phones keep two lines.
 - **Undo** — Cmd/Ctrl+Z for goals, distractions, journal (wins/lessons and focus sessions), backlog, quick wins, and **demoting a goal** to the backlog (button or drag): the goal returns to its old Top 5 position and the backlog copy is removed. Skipped if that copy is gone or Top 5 is full
 - **Inline editing** — all text items editable in place (Enter saves, Escape cancels)
 - **Modal lock** — while any modal is open the page behind it is inert: no scroll, no clicks, no Cmd+Z (see [design-system.md](design-system.md) § Modals for the rules new modals must follow)
@@ -43,12 +43,35 @@
 - **Sidebar** — fixed left rail (52px) + expandable panel (320px, total width 372px); category cards with hours bar, task counts, inline edit
 - **Today's focus editor** — pencil button on the sidebar's "Today's focus" section header (header always renders; with no focus set, every area follows it and the pencil is the way in) opens a picker (`openEditFocusModal`, same chips + up-to-3 rule as the day-transition modal). Covers a skipped day-start modal or a mid-day change of plan; saving updates `state.focusCategoryIds`, the backlog card filter, sidebar focus split, and blob colors. Zero selected = no filter
 - **Day Transition Modal** — shown on new day: yesterday summary, category insights, focus area picker (max 3), repeatable task checklist
-- **Time-add ring** (`makeTimeAddRing` in `js/ui/time-ring.js`) — the goal's ⚡ opens a modal whose centrepiece is a dial showing **only what this interaction is about to log**, starting at zero. **Staged, not live:** nothing reaches the task until "Add" is pressed, so dismissing the modal (×, Escape, backdrop) adds nothing.
-  - **One full turn = 1 hour.** Whole hours collect as pips beneath the ring, so a 3h log doesn't read as a bare circle. The centre shows the running total (`1h 30m`), the footer button spells out the commit (`Add 1h 30m`) and is disabled at zero.
-  - **Preset chips carry mini dials** filled to their fraction of an hour — `15m` is a quarter-filled circle. Multi-hour presets draw one extra inner ring per hour, so `+2h` doesn't render identically to `+1h`.
-  - **Drag the ring to scrub**, forwards or back, snapped to 1-minute steps (`TIME_RING_STEP`); crossing the top boundary steps a whole hour either way. Drag accumulates into an unsnapped `dragRaw` — snapping each pointermove would round every sub-step delta to zero and the drag would never move. Keyboard: arrows ±1m, Shift+arrow ±1h, Home to zero.
-  - **Two actions:** "Focus Mode" (secondary) and "Add *N*" (primary). Entering focus mode commits any staged time first, so choosing to focus never silently discards taps.
-  - The pill above reads `2h logged today` — the task's existing total, deliberately worded to not compete with the ring's "to add".
+- **Start focus** (maintainer, 2026-12-27: nobody found it) — a play button in front of every Top 5 task, where its number
+  was; filled on the first, faint on the rest. Always visible, on phones too, and straight into the session's first
+  question. Also in the + sheet, the ⋯ menu and the Add time window ("Doing it now?"). In front rather than at the end,
+  where it took the name's room. In a narrow column a row's controls drop to a second line.
+- **Focus on anything** (maintainer, 2026-12-28; `js/ui/focus-anything.js`): the + sheet's Start focus offers the unfinished Top 5
+  tasks, then "Something else…" (straight there with none); on a computer in a panel beside the +, on a phone as a bottom sheet. Pick a life area (today's focus first, none picked beforehand), name it if
+  you like, Start; without a name it's called after the area. The session is like any other (checkpoints, shared time, crash recovery,
+  midnight), but on Save its hours go to a **Done today** entry, never the Top 5; the same name and area that day adds to one entry.
+  Nothing focused makes no entry. Deleting the session takes its hours back out, and the entry too if only sessions made it and no time
+  is left; undo restores both. It's never matched to a Top 5 task by name (`quick`, `doneId`: data-model.md § Session).
+- **Add time** (2026-12-26; the window: `js/ui/add-time.js`, the picker: `js/ui/time-picker.js`) — the one way time is
+  entered by hand (maintainer). It replaced typed boxes on rows, a ring and an hours field. Tapping the hours on a Top 5
+  task, a 5 to Avoid item or anything in Done today opens it; "Log completed task" has the same picker in its own window.
+  - **How long:** a chip (10m to 2h) sets the amount, never adds to it; − and + go to the next 5 minutes; 24h at most on an
+    item. Nothing reaches the task until Add: dismissing (×, Escape, the backdrop) adds nothing.
+  - **Nothing picked yet:** "Doing it now? Start focus" sits where the strip goes, so nothing moves when a time is picked.
+  - **What it has already** ("1h 30m so far", Change): each time added, with a remove button and Undo in place (Cmd+Z and
+    the toast too). Hours are never typed over: a wrong one is removed and added again. Focus sessions are listed but
+    deleted in the journal.
+  - Not part of it: a focus session's wrap-up, and "Correct hours" on past days (it asks for a reason).
+- **When it happened** (2026-12-26; `js/ui/day-strip.js`, rules in `js/core/hand-times.js`) — under the chips: a strip of
+  today with its sessions and hand-added time on it, and the time being added as a block. Drag its middle to move
+  it, or the grip at either end to make it longer or shorter in 5-minute steps (2026-12-28; the amount follows, the times show above
+  the strip meanwhile); press elsewhere on the strip and it goes there. Arrow keys work on the block and on each grip (Shift on the
+  block for length). It never overlaps, or goes past now.
+  - **Nothing has to be answered** (maintainer): left alone it sits at the latest free moment and saves as "about". Moving
+    it, "Just now" or "That's right" makes it exact; "Not sure when" goes back. "About" is a guess by the app, so it
+    must never count as how someone works. No room that long: it saves without a time.
+  - The strip shows at least six hours; a block taken to its start brings three more.
 - **Focus Mode** — per-goal fullscreen session (`openFullFocusMode` in `js/ui/focus-mode.js`): intention → mind check-in → ambient screen ("Working on more than one thing?" lets you bring in other Top 5 tasks; notes with no length limit, the box growing as you write and the session's list scrolling without scrollbars; wall clock; focus tools, sized to fit the column without scrolling: a wisdom line, box breathing and 5-4-3-2-1 grounding as two compact side-by-side tiles, "Working on more than one thing?", and **"Remembered something?"**, which opens the task modal over the session (dark, in the session's colour) to park an unrelated task in the backlog without leaving focus; the card briefly confirms the task by name) → exit reflection (with **shared time**: "Did you work on anything else?" lets you pick other active Top 5 tasks and split the focused time by percent, each shown as hours; every task and its own life area is credited its share, and the journal keeps one entry, "Essay + 2 tasks", with the split in its details) where a focus-% slider splits wall-clock time into goal hours vs distraction hours (the unfocused share is always logged exactly once: to the typed distraction if one was captured, else the first "5 to Avoid" item, else a generic "Drifted time" entry); sessions saved to `state.focusSessions` and shown in the journal. Mid-session notes save on Enter (Shift+Enter for a newline) as timestamped bullets. A running session is snapshotted to localStorage (`daybyday_focus_session`) — if the tab crashes or reloads, a same-day prompt offers to resume it (notes, ultra state, and start time intact), wrap it up on the reflection screen, or discard it
 - **A session counts on the day it began** (maintainer, 2026-12-10) — all of it, including the part after midnight. While a session is on screen the day stays open: `checkForNewDay` waits, and runs again the moment the session ends (saved, skipped or discarded), so the session closes through its normal wrap-up (focus %, notes), which says "It's past midnight, so this session counts on Tuesday, the day it began", and only then does the new day and its day-start modal begin. After a reload the next morning, `loadState` keeps the session's day open too (`focusSessionHoldsDay`), and the crash prompt reads "Your session from last night is still open": resume it or wrap it up, counted to the last activity. Why: until 2026-12-10 midnight closed the session silently, counted it only up to 23:59:59 and the last activity, and filed it in history where no screen shows it; the maintainer lost a night's hours from view that way. Splitting at midnight was rejected: the new day has no tasks until its day-start modal is answered, so the after-midnight part would land on nothing. A leftover snapshot with nothing on screen is still filed on its own day (`closeFocusSessionForRollover`, `retireStaleFocusSession` in `js/core/sessions.js`): counted to its last checkpoint, past midnight too, marked `unattended` (a moon icon); snapshots from before checkpoints keep `OVERNIGHT_CREDIT_HOURS` (1h) at most, marked `~`. Session records carry `startedAt` (2026-12-10) for the coming History timeline. Guarded by `scripts/test-midnight-session.mjs` and test-checkpoints case G.
 - **Settings** — the gear (rail, phone dock, drawer header) opens a window of its own with pages (maintainer, 2026-12-15; `openSettingsModal` and `PAGES` in `js/ui/settings.js`). A computer: a left panel of pages and the open page on the right, its settings in grouped cards; it reopens on the page last looked at. A phone: the list of pages fills the screen and each page opens over it with a "‹ Settings" back link; rows with buttons put them under their words. Escape closes it, unless What's new is open on top. Pages: **General** (Replay the tour, What's new, and **Garden → Your city**: see below), **Appearance** (theme, background shapes, good-spell glow), **Data & backup** (export = all `daybyday_*` keys verbatim as JSON; import with an in-window confirm showing the backup's date and contents, then reload), **About** (version, where data lives). New app-level options go in a group on their page; settings never scatter elsewhere
@@ -101,7 +124,7 @@
     Dawnpane. Most of your time here is in the morning."), and on a row only when that one differs. Until 3 days and 3
     sessions, or 5 days without them, it's "Too early to tell" (`sayLeaning`, core; 2026-12-26: two days out of two read
     as Evenleaf for everyone). One that has its hours
-    but not its time yet says "Nearly grown". A plot out of today's focus says its plants wait.
+    but not its time yet says "Nearly grown".
   - Plants stand where the rules put them (data-model.md § Garden), drawn a hair off the grid so a full plot isn't rows.
     Lit from the real sun's or moon's side; lanterns glow from dusk. They sway in Today's wind, only while on screen, and
     stand still under reduced motion.
@@ -123,8 +146,9 @@
   - **A butterfly or two** (`PLOT_VISITORS`, visitors.js; `bringLife`, garden-page.js): at the open plot, or at one of those
     on screen. By day outside winter, and a moth at dusk and night, so in winter the day has none. They stay through a
     redraw; the sun and moon don't show on this page.
-- **What an hour grows** (rules: `GARDEN_RULES`, `js/core/garden.js`): each area in today's focus grows a small, a shrub and a
-  tree at once, and every hour feeds all three. They are separate plants, not ages: every species comes in all three
+- **What an hour grows** (rules: `GARDEN_RULES`, `js/core/garden.js`): every life area grows a small, a shrub and a tree at once,
+  and any hour given to it feeds all three, whether or not it's in today's focus (maintainer, 2026-12-28: focus only sets
+  intentions, and a day can turn out differently). Focus sessions, time added by hand and time added later all count. They are separate plants, not ages: every species comes in all three
   sizes, and how the hours were worked picks the species. An area's first small is quick (5h over 5 days), the later
   ones take 10h over 8 days, so a plot doesn't fill with sprigs (2026-12-25). No fixed order of sizes: tried and dropped.
   - **Effort shows at once:** the seedling is drawn a little taller after every session (`sproutScale`, showcase.js), and
@@ -133,8 +157,7 @@
 - **The garden in a focus session** (2026-12-24; `js/ui/garden/focus-garden.js`): only the area being worked on, small, along
   the foot of the screen (about 15% of a computer's), with what's growing now in the middle in its own light, called "a
   seedling" until it has a species. It sways; no sun, no creatures: company, not something to watch. In a short window it
-  keeps clear of the buttons and the tools column, or isn't there. An area that isn't in today's focus grows nothing, so
-  there is no seedling and no name.
+  keeps clear of the buttons and the tools column, or isn't there. Any area's session grows, in today's focus or not.
 - **Your city** (Settings → General → Garden, 2026-12-16) — where the Garden's real sun and moon are drawn for. A search box over an offline list of ~290 cities (`js/core/places.js`; accents optional, best match first, arrows + Enter, Escape clears the search before it closes Settings); the chosen city shows above it with **Use my time zone** to go back. No geolocation, no network. Kept in `daybyday_place`. The city counts only while it's in the device's own time zone (maintainer, 2026-12-16): otherwise, and with no city, the device's zone stands in (a representative city per zone, `TZ_FALLBACK`), and a quiet note under the search says so. The sky itself (sunrise/sunset, sun and moon position, moon phase, season, dawn/day/dusk/night) is `js/core/sky.js`
 - **Category hours integrity** — `totalHours` is a running accumulator kept honest everywhere hours change: goal/quick-done hour edits accumulate deltas, changing a quick-done's category moves its hours between category totals, focus-session saves accumulate the capped goal-hours gain, `prevHours` accumulates across multi-day carryovers, and **deleting a quick win, a goal (active or completed) or a focus session takes its hours back out**. A deleted focus session hands back what it gave its goal: the exact `goalHoursAdded` it recorded at save (after the 24h/day cap), or its focused minutes for sessions saved before 2026-11, never more than the goal still holds. If the goal is gone, nothing is handed back, because deleting the goal already took its hours out. Undo re-adds exactly what was taken. For a carried-over goal only today's `hours` come out; `prevHours` were credited on earlier days and stay
 - **Checkpoints, attention check and Ultra Focus** — rules in `js/core/checkpoints.js`. Every **click, key press or scroll inside a running session** is a *checkpoint*: proof you were there, working on it. Starting the session is the first. Mouse movement and returning to the tab never count, and neither do the "I'm done for now" button and the X. Time up to the last checkpoint counts as **certain**; only the time since it can be in question. **An hour with no checkpoint** opens a calm "Still working on this?" dialog ("Your last activity here was at 11:42, 1h 5m ago") with four choices: **keep counting** (all of it confirmed; session becomes Ultra Focus), **don't count the time since the last activity** (only that stretch is trimmed, session continues), **wrap up with custom hours** (prefilled with the confirmed time, 0–24h validated, then the normal exit flow), or **scrap the session**. A new checkpoint can't silently bridge an hour-long gap: the first click after a laptop wakes from sleep asks the question instead. **Ultra Focus (a flame icon) turns on by itself once an hour is confirmed** (the first action past the hour mark), with no question: gold accent, badge under the clock, `ultraFocus: true` on the record, a flame in the journal. It waits for a checkpoint rather than the clock alone, so trimming away-time can never leave the badge on a session under an hour. The **exit screen** shows a quiet reference line, e.g. "40m confirmed by your activity · 30m since your last activity"; nothing is applied automatically. The **crash prompt** names the last activity and offers "Wrap it up — log 1h (up to your last activity)"; a resumed session asks straight away if it's been an hour since then. The last checkpoint is saved to the crash snapshot within 10s of each action
@@ -156,19 +179,36 @@ The app has two views in `#main-content`, and a dock to move between them and to
   820px wide (a container query, so it follows the sidebar) each tab becomes two columns: `.history-col-main` (the
   timeline, chart or calendar, and best hours) beside `.history-col-side` (the day's lists, or where the week/month
   went); everything else spans both. Phones keep one column.
-- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any recorded day. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
-  a week isn't seven taps); the date field jumps to any day; a day with nothing recorded is "A quiet day".
+- **History → Day** (2026-12-10, `js/ui/history/day.js`, worked out in `js/core/history.js`): any day back to a year ago, or to the first recorded one. Opens on today (live), or the day last looked at. ‹ › step through the days that hold a record (a gap of
+  a week isn't seven taps), but ‹ from today always stops at yesterday; the date field jumps to any day; a day with nothing recorded is "A quiet day".
   - **Hours by life area** for the day, largest first, from its tasks, Done Today and 5 to Avoid. Distraction time
     counts toward its area, as everywhere, and is also named ("15m of it drifted").
   - **The timeline:** each focus session as a block from its start to its end, tinted with its area. Sessions from
     before 2026-12-10 have no recorded start: they're placed from their end and length, drawn dashed and marked
     "approx." (maintainer, 2026-12-10). A session closed automatically says so. A session past midnight runs past
     the "Midnight" line (it counts on the day it began). Sessions under 3 hours apart share a stretch of the hour
-    scale; a longer empty gap folds into one line ("12 hours between sessions") instead of hours of blank grid.
+    scale; a longer empty gap folds into one line ("12 hours between") instead of hours of blank grid.
   - **The lists:** Top 5 (Done or its %, with hours), Done Today, 5 to Avoid, Wins, Lessons; empty ones are left out.
-  - Archived tasks, quick wins and distractions carry no times, so only sessions are on the timeline.
+  - **Time added by hand** is a block too, where it says it happened (`rec.placed`, 2026-12-28): solid when the user
+    said when, faint with "About" when the app guessed. Time from before starts and ends were kept has no place, so it
+    stays a small dot at the moment it was logged (`rec.logs`). Neither counts toward focus %, good spells or best hours.
+  - Short blocks close together stand side by side (`sideBySide`): at their least height they would cover each other.
   - A block too short for two lines (under ~40 minutes) puts the name and times on one line, the name first, so a
     30-minute session isn't cut in half (2026-12-14). Its note moves to the tooltip.
+- **Adding what was forgotten** (2026-12-28, `js/ui/history/timeline.js`, `timeline-drag.js`): "Add something you did" on History → Day,
+  opened that day or not: a name, the time picker, and a pill each for the area and (today) "A Top 5 task", whose lists open one at a time (all
+  open at once made the window too long; maintainer, 2026-12-28). No reason asked. On a past day it is a `past` entry in the hours record,
+  shown under Done Today with an × (and Undo); the archive is never touched. On today it is an ordinary Done today item, or time on one
+  of today's tasks. Dragging across empty hours opens the same window with that exact span; a finger holds first, so scrolling still
+  works. Folded gaps and the earlier and later hours open when tapped. An "about" block can be dragged to when it was: exact from then
+  on, its amount unchanged. Exact times count towards which plant grows, "about" ones only as hours and days; neither counts in focus %,
+  good spells or best hours.
+- **Changing what was added** (maintainer, 2026-12-28; app.js `editableTime`, `editTime`, `deleteTime`): tapping a block added by hand (Enter
+  on the keyboard, or the pencil in a past day's Done Today list) opens the same window filled in, with Save and Delete, and one Undo. What
+  was added to a past day, and today's Done today items, change whole: name, area, length, when. For one of today's tasks only the time
+  changes, and "Delete this time" leaves the task. In the hours record a change is a `delete` naming the old entry and a new entry. A
+  guess stays "about" until its time is moved. A block from when a past day was open is archived: tapping it opens Correct hours at that
+  item, which asks for a reason as before.
 - **A past day's task progress** (maintainer, 2026-12-14). On a past day each Top 5 task's progress is a button:
   it opens Today's slider (saved when let go) and **Mark done**. Only progress changes; the day's hours stay as they
   were. Marking a task done also takes its leftover out of the backlog (the copy with the same name and life area
@@ -220,7 +260,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
     (logged when typed, not worked), approximate and auto-closed sessions. Replaced H7a's "strong stretch" (50 of
     any 60 minutes), which the maintainer found too short to call a good spell.
   - **In History → Day:** "A good spell: 9:00 AM–11:55 AM, 2h 20m focused." in the summary, one warm band behind the
-    whole spell (breaks included), and small dots at the timeline's edge for hours logged by hand and journal
+    whole spell (breaks included), and small dots at the timeline's edge for hours that don't say when and journal
     entries (`rec.logs`).
   - **Live** (`js/ui/today-spell.js`): while you're in a spell (`activeSpell`: your last session or journal entry
     was no more than the break limit ago), a neon line glows across the full width of the top of the screen, its
@@ -258,7 +298,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   Settings' place (2026-12-25), and on phones Settings is the gear at the top of the Areas drawer. The top of the
   page is the garden's (below). The view you're on is marked
   (`aria-current="page"`). Sizes and behaviour: [design-system.md](design-system.md) § Dock.
-- **The + sheet** (`js/ui/add-sheet.js`): one button, six choices: **Task** (Top 5), **Done** (log a finished task),
+- **The + sheet** (`js/ui/add-sheet.js`): one button. **Start focus** first (asks which Top 5 task, or something else), then six things to add: **Task** (Top 5), **Done** (log a finished task),
   **Distraction**, **Backlog**, **Win**, **Lesson**. Each opens the flow its card already uses: the task window
   (`openAddGoalModal` / `openAddDistractionModal` in `js/ui/tasks.js`, `openAddToBacklogModal`), Log completed task
   (`openLogDoneModal`); wins and lessons, which have no window of their own, get a one-field window in the task window's
@@ -268,7 +308,7 @@ The app has two views in `#main-content`, and a dock to move between them and to
   opens the keyboard at once: the tap focuses a hidden stand-in field (`primeKeyboard`), since iPhone Safari opens
   the keyboard only for a field focused during the tap and the task windows focus theirs a moment later.
 - **Adding from History switches to Today first**, then opens the window over the card the item lands in (scrolled
-  into view if it isn't), so you see it arrive; Back returns to History. History is for looking back, not adding.
+  into view if it isn't), so you see it arrive; Back returns to History. Something forgotten on another day is added there, on its own day.
 - **Enter in a card's add row asks for the life area** (2026-12-10). Top 5, Backlog and 5 to Avoid open the task
   window pre-filled with what was typed; Done Today opens Log completed task (area and hours). Before, Enter filed the
   item under General without asking, and time logged on it went to the wrong area. Wins and lessons have no area, so
@@ -287,7 +327,7 @@ A visitor with **no Day by Day data at all** (`isFirstRun` in `js/core/onboardin
 - **The steps** (`js/ui/tour-steps.js`):
   1. **Start the day**, at the day modal's Start my day ("Each morning starts here, with a few life areas to focus on. Tap Start."). Moves on when the modal closes.
   2. **Your Top 5**: the + ("Five things at most: what matters today. Tap + to add one."; the card's own + on desktop, the dock's on a phone, then "Tap Task." in its sheet), then in the task window the name field ("Name one thing that matters today.") and, once named and the keyboard is down, the life areas down to Add Task as one area ("Pick its life area, then add it."). Not the whole window: on a phone the card then covered Add Task. Cancelling goes back to the +; Enter in the name field adds the task. Adding fills Top 5 with examples up to full (`exampleGoals(…, MAX_GOALS)`; yesterday's leftovers count), the two with logged time first.
-  3. **Log your time** ("Time is what grows your life areas. Tap ⋯ on a task." on a phone, then "Tap Focus / Add time."; on desktop the row's round button). In the window: the ring and its chips ("Tap 15m, or turn the ring, for time you've spent."), then, once there's time to add, the Add button ("Now add it to the task."). Focus Mode, between them, is never in the tap hole. Moves on once time is logged.
+  3. **Log your time** ("Time is what grows your life areas. Tap the hours on a task."). In the window: the chips ("Tap 15m, for time you've spent."), then, once there's time to add, the Add button ("Now add it to the task."). Focus Mode, between them, is never in the tap hole. Moves on once time is logged.
   4. **Your life areas**: on a phone, the dock's Areas ("Tap Areas, or swipe right, to open them.", no Next yet; the swipe works through the blockers on this step only, and no swipe can close the drawer during the tour); then the first focus card ("Time you give an area grows its plants in your garden.") with Next. The desktop sidebar is already open, so it starts at the card. If the drawer closes (a rotation), the highlight goes back to Areas. Two example tasks bring 30m/15m of logged time so today's bars have something in them.
 - **Ending:** skipping at any point, or finishing (`showFinish`: "That's the day", "Your real day starts empty. Replay this tour any time from Settings.", **"Start my first real day"**), writes `daybyday_onboarded` to real storage and reloads into an empty app. The tour never returns.
 - **Replay** (Settings → General → **The tour → Replay**): reloads with `?tour` in the address. That page boots on the sandbox exactly like a new visitor's (`isReplay` in `js/core/onboarding.js`), so the user's real data is never read or written during it; finishing or skipping returns to the plain address (`location.replace`), back to their own day.
@@ -364,13 +404,14 @@ While a **focus session** is running in the active tab, a new tab does not take 
 
 ## Hours record
 
-The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every way hours change goes through one door, `logHours()` in `app.js`, which changes the item, its life area's all-time total and appends an entry to `daybyday_ledger` in one call. Nothing the user does changes: today's hours stay freely editable and adding time stays one tap; each change is simply recorded, with when, which day it belongs to, how much and why:
+The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every way hours change goes through one door, `logHours()` in `app.js`, which changes the item, its life area's all-time total and appends an entry to `daybyday_ledger` in one call. Nothing the user does changes: today's hours stay freely changeable and adding time stays quick; each change is simply recorded, with when, which day it belongs to, how much and why:
 
 | How the hours changed | `source` |
 |---|---|
 | A focus session's wrap-up: its task, shared-time shares, the unfocused share on a distraction | `timer` |
-| Time ring / Add time, the log-completed modal's hours, typed distraction hours | `hand` |
-| An hours pill set to a new value (task row, focus modal, quick-win badge) | `edit` |
+| Added by hand: the Add time window, or with a finished task | `hand` |
+| One added time taken back in that window (`of` names it) | `delete`, then `undo` |
+| An hours pill typed over (until 2026-12-26; old entries only) | `edit` |
 | A session left running and retired onto the day it began | `auto-closed` |
 | A task, quick win, distraction or focus session deleted | `delete`, and `undo` when undone |
 | An item filed under another life area | `move` (a pair: out of the old area, into the new) |
@@ -440,7 +481,7 @@ The sidebar stops being a column beside the content and becomes a **drawer over 
 
 **The drawer stays open while scrolling** (fixed 2026-12-07): it used to close on every window `resize`, meant for crossing the phone/desktop breakpoint, but scrolling on an iPhone shows and hides Safari's toolbar, which fires `resize` too. It now closes only on an actual breakpoint crossing.
 
-The ⋯ menu's first entry is **Focus / Add time** (renamed 2026-12-07): the window it opens is where time is logged too, which "Focus" alone hid.
+Focus and Add time are two entries in the ⋯ menu since 2026-12-27 (one, "Focus / Add time", before): doing it now and having done it are different things.
 
 **No zoom on phones** (2026-12-07): the page fits the screen and only scrolls. Pinch and double-tap zoom are off via the viewport meta, `touch-action: pan-x pan-y` on `<html>` under `(hover: none)`, and an iOS `gesturestart` guard (`js/ui/no-zoom.js`).
 
@@ -451,7 +492,7 @@ Two different questions, answered by two kinds of CSS query (style.css § PHONE 
 - **Interaction follows the input** (`hover: none`), not the device: a phone can't hover, so the hover-revealed row buttons were invisible there. A touchscreen laptop used with a trackpad keeps the hover UI; an iPad switches live when a trackpad connects.
 
 On touch screens:
-- **Top 5 and Backlog rows show one ⋯ button** that opens a bottom sheet (`js/ui/row-menu.js`): *Focus · Move up · Move down · Move to backlog · Delete* for goals; *Move to Top 5 · Move up · Move down · Delete* for the backlog. The hover buttons (`.in-row-menu`) and drag handles are hidden; **Move up/down replaces dragging**. Moves step over rows not shown there, completed goals and backlog items hidden by today's focus areas (`neighbourIndex`/`moveOne` in `js/core/order.js`).
+- **Top 5 and Backlog rows show one ⋯ button** that opens a bottom sheet (`js/ui/row-menu.js`): *Start focus · Add time · Move up · Move down · Move to backlog · Delete* for goals; *Move to Top 5 · Move up · Move down · Delete* for the backlog. The hover buttons (`.in-row-menu`) and drag handles are hidden; **Move up/down replaces dragging**. Moves step over rows not shown there, completed goals and backlog items hidden by today's focus areas (`neighbourIndex`/`moveOne` in `js/core/order.js`).
 - **Rows whose only action is delete** (Avoid, Done Today, Journal) keep a visible, quiet (60%) delete button instead of a menu.
 - Tap targets are at least 36–40px; the progress slider's touch area is 28px tall while its drawn track stays 6px (`background-clip`, which is why `updateSliderFill` sets `backgroundImage`, never the `background` shorthand).
 

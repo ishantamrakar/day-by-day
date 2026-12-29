@@ -52,11 +52,38 @@ export async function pinRandom(pageOrContext, seed = 1) {
   }, seed);
 }
 
+// Today's garden and the drifting background shapes hold still in every suite
+// that isn't about them. CI's machines have no graphics chip: both together
+// cost a whole core for a page doing nothing (104% against 2%, 2026-12-29), in
+// each of the four suites running at once. Runs went from 4 minutes to 7, and
+// suites that had nothing to do with either failed for want of time. The garden
+// is still laid out and painted once; it's told it is off the screen, which is
+// how the app itself rests it. The shapes are off, as in Settings.
+// A suite about them says so: runSuite(…, { moving: true }).
+let moving = false;
+async function restDecoration(context) {
+  await context.addInitScript(() => {
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(callback, init) {
+        super((entries, self) => callback(entries.map((e) => (e.target.closest('.garden-scene') ? { target: e.target, isIntersecting: false } : e)), self), init);
+      }
+    };
+    // Answered, not stored: a single stored key makes a new user look like an
+    // existing one, and the tour never comes.
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function getItem(key) {
+      return read.call(this, key) ?? (key === 'daybyday_background' ? 'plain' : null);
+    };
+  });
+}
+
 // Every browser context a suite opens goes through here, so none can forget
 // the pinned randomness. Options are Playwright's newContext options.
 export async function newContext(browser, options = {}) {
   const context = await browser.newContext(options);
   await pinRandom(context);
+  if (!moving) await restDecoration(context);
   return context;
 }
 
@@ -72,11 +99,28 @@ export function noonToday() {
   return d.getTime();
 }
 
+// On a Mac the pages are drawn by its graphics chip. Headless Chromium draws on
+// the processor otherwise, and Today's garden and soft background then cost a
+// whole core for a page doing nothing (105% against 22%, measured 2026-12-28):
+// four suites at once had the maintainer's fans at full speed. CI's machines
+// have no graphics chip, so they draw as before.
+const GPU = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : [];
+
+// Picks a life area in the "something you did" window: its list opens from a
+// pill (js/ui/modals.js openLogDoneModal).
+export async function pickArea(page, id) {
+  await page.click('.quick-add-area-btn');
+  await page.click(`.quick-add-dest-chip[data-cat="${id}"]`);
+}
+
 // Each test file uses its own port so they can run concurrently later.
 export async function withApp(port, fn) {
   // Parallel worktrees run the suites at once: each sets its own offset (2026-12-10).
   port += Number(process.env.TEST_PORT_OFFSET || 0);
   const url = `http://localhost:${port}/index.html`;
+  // A server left over from a killed run would answer for ours, from another
+  // folder's code (2026-12-29: a branch "failed" on the next branch's page).
+  if (await fetch(url).then(() => true, () => false)) throw new Error(`port ${port} is taken: stop what is on it (lsof -i :${port})`);
   const server = spawn('python3', ['-m', 'http.server', String(port)], {
     cwd: process.cwd(),
     stdio: 'ignore',
@@ -86,15 +130,18 @@ export async function withApp(port, fn) {
   const failures = [];
   try {
     await waitForServer(url);
-    browser = await chromium.launch();
+    browser = await chromium.launch({ args: GPU });
     const context = await newContext(browser, { viewport: { width: 1400, height: 1000 } });
     const page = await context.newPage();
     await markOnboarded(page);
 
     // A page error during a data test invalidates whatever it claims to prove.
-    page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`));
+    // Said where it happens: it used to fail a suite with every check ticked
+    // and no word of why (CI, 2026-12-29).
+    const wentWrong = (what) => { console.log(`  ✗ ${what}`); failures.push(what); };
+    page.on('pageerror', (e) => wentWrong(`pageerror: ${e.stack || e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error') failures.push(`console.error: ${m.text()}`);
+      if (m.type() === 'error') wentWrong(`console.error: ${m.text()} (${m.location().url})`);
     });
 
     await page.goto(url, { waitUntil: 'networkidle' });
@@ -162,7 +209,8 @@ function makeCheck(failures) {
 }
 
 // Standard entry point: run a named suite and exit non-zero on any failure.
-export async function runSuite(name, port, fn) {
+export async function runSuite(name, port, fn, options = {}) {
+  moving = !!options.moving;
   console.log(`\n${name}`);
   let failures;
   try {
@@ -241,11 +289,15 @@ export const getCategoryHours = (page, id) =>
 
 // A real finger drag. Playwright's touchscreen only taps, so the touch
 // sequence goes through CDP: touchStart, `steps` touchMoves `stepMs` apart,
-// an optional still `holdMs` (no flick), then touchEnd. `during` runs before
+// a still `holdMs`, then touchEnd. `during` runs before
 // the finger lifts. Each event carries its own timestamp, so the swipe's
 // speed (a flick vs a slow drag) is what we say, not what CDP's round trips
 // make it on a loaded machine; nothing here waits in real time.
-export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 0, during } = {}) {
+// It holds still before lifting unless told not to: a flick leaves Chromium
+// gliding on, and on Linux the next tap only stops the glide, with no click.
+// Left to each call to remember, one was missed and failed CI now and then
+// (2026-12-29). Only a check about the flick itself passes `holdMs: 0`.
+export async function swipe(cdp, p, [x0, y0], [x1, y1], { steps = 8, stepMs = 16, holdMs = 150, during } = {}) {
   const at = (x, y) => [{ x: Math.round(x), y: Math.round(y) }];
   let t = Date.now() / 1000;
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t });
@@ -268,15 +320,32 @@ export async function booted(p) {
   await p.waitForFunction(() => !!window.DayByDayApp);
 }
 
-// From the focus modal (a task's Focus button, already clicked) into a
+// Picks `mins` in an open Add time or finished-task window (js/ui/time-picker.js):
+// a chip when there is one, else − and + from the nearest.
+export async function pickTime(page, mins) {
+  await page.evaluate((want) => {
+    const chips = [...document.querySelectorAll('.time-picker .time-chip')], of = (c) => (c.textContent.endsWith('h') ? 60 : 1) * parseInt(c.textContent, 10);
+    const near = chips.reduce((a, b) => (Math.abs(of(b) - want) < Math.abs(of(a) - want) ? b : a));
+    if (near.getAttribute('aria-pressed') !== 'true') near.click();
+    const [less, more] = document.querySelectorAll('.time-picker-step');
+    for (let at = of(near); at !== want; at += at < want ? 5 : -5) (at < want ? more : less).click();
+  }, mins);
+}
+
+// From a task's play button (already clicked) into a
 // running session, skipping the intention and the check-in. Each screen
 // stays clickable while the next one builds (transition() in
 // js/ui/focus-mode.js), and both have a .focus-skip-btn, so each is clicked by its
 // own text: Playwright waits for that screen's button and for it to be still.
 export async function startFocusSession(page) {
-  await page.click('.focus-enter-btn--secondary');
-  await page.click('.focus-skip-btn:text-is("Skip intention")');
-  await page.click('.focus-skip-btn:text-is("Skip")');
+  // Each screen slides in: clicked on the way, a press and its release can land
+  // either side of the button's edge, and nothing happens (seen once in a full
+  // run, 2026-12-26). So wait for it to be there and at rest.
+  for (const button of ['.focus-skip-btn:text-is("Skip intention")', '.focus-skip-btn:text-is("Skip")']) {
+    await page.waitForSelector(button);
+    await settled(page);
+    await page.click(button);
+  }
   await page.waitForSelector('.focus-ambient-screen .focus-col-right');
 }
 

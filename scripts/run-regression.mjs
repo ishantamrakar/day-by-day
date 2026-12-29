@@ -9,7 +9,7 @@
 // nothing is shared. Each suite's output is held back and printed whole when
 // it finishes, so the log stays readable.
 //
-// How many at once: half the cores, at most 4. Each suite is a whole
+// How many at once (CI; a Mac takes 2, below): half the cores, at most 4. Each suite is a whole
 // Chromium; with one per core (8 on a MacBook) they fought for the CPU, ran
 // slower than 4 (90s vs 70s) and pinned the machine at 99%. Override with
 // REGRESSION_JOBS=1 (one at a time) up to whatever the machine can take.
@@ -43,9 +43,12 @@ const SUITES = [
   'scripts/test-history-insights.mjs', // 5s (local, 2026-12-11)
   'scripts/test-dock.mjs',           //   8s (6s on a Mac, 2026-12-10)
   'scripts/test-shared-time.mjs',    //   8s
+  'scripts/test-focus-anything.mjs', //   9s (local, 2026-12-28)
   'scripts/test-focus-screen.mjs',   //   8s (local, 2026-12-24)
   'scripts/test-garden-page.mjs',    //   9s (local, 2026-12-25)
   'scripts/test-rollover.mjs',       //   5s
+  'scripts/test-hand-times.mjs',     //   5s (local, 2026-12-26)
+  'scripts/test-past-days.mjs',      //   6s (local, 2026-12-28)
   'scripts/test-sidebar.mjs',        //   3s (local, 2026-12-26)
   'scripts/test-quiet-today.mjs',    //   9s (local, 2026-12-16)
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
@@ -67,25 +70,50 @@ for (const suite of SUITES) {
   }
 }
 
-const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));
+// On a Mac, which someone is using meanwhile: two at a time, and as "utility"
+// work, which macOS keeps mostly on its efficient cores. Four at full priority
+// had the fans at full speed (maintainer, 2026-12-28). Pages are drawn by the
+// graphics chip there too (harness.mjs GPU), which saves far more.
+const MAC = process.platform === 'darwin';
+const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || (MAC ? 2 : Math.min(4, Math.floor(cpus().length / 2))));
+const quietly = (cmd, args) => (MAC ? ['taskpolicy', ['-c', 'utility', cmd, ...args]] : [cmd, args]);
 
 function run(suite) {
   return new Promise((resolve) => {
     const started = Date.now();
     let out = '';
-    const child = spawn(process.execPath, [suite], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(...quietly(process.execPath, [suite]), { stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
-      process.stdout.write(out.trimEnd() + `\n   (${suite}, ${Math.round((Date.now() - started) / 1000)}s)\n`);
+      const secs = Math.round((Date.now() - started) / 1000);
+      took.push([secs, suite]);
+      process.stdout.write(out.trimEnd() + `\n   (${suite}, ${secs}s)\n`);
+      // On the PR's own page, so nobody has to dig through the log for it.
+      if (code !== 0 && process.env.GITHUB_ACTIONS) {
+        const what = out.split('\n').filter((l) => l.includes('✗')).map((l) => l.trim()).join('%0A');
+        process.stdout.write(`::error title=${suite}::${what || 'failed'}\n`);
+      }
       resolve(code);
     });
   });
 }
 
+const took = []; // [seconds, suite]
 const started = Date.now();
 const failed = [];
-const queue = [...SUITES];
+// SHARD=2/3: the second of three machines' share (ci.yml). Dealt out from the
+// longest down, turning round at each end, so each gets about as much to do.
+const [shard, shards] = (process.env.SHARD || '1/1').split('/').map(Number);
+if (!(shard >= 1 && shard <= shards)) {
+  console.error(`❌ SHARD=${process.env.SHARD}: expected something like 2/3.`);
+  process.exit(1);
+}
+const mine = SUITES.filter((_, i) => {
+  const at = i % shards;
+  return (Math.floor(i / shards) % 2 ? shards - 1 - at : at) === shard - 1;
+});
+const queue = [...mine];
 await Promise.all(Array.from({ length: JOBS }, async () => {
   while (queue.length) {
     const suite = queue.shift();
@@ -94,10 +122,11 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
 }));
 
 console.log('\n' + '─'.repeat(52));
-console.log(`${SUITES.length} suites, ${JOBS} at a time, ${Math.round((Date.now() - started) / 1000)}s`);
+console.log(`${mine.length} suites${shards > 1 ? ` (share ${shard} of ${shards})` : ''}, ${JOBS} at a time, ${Math.round((Date.now() - started) / 1000)}s`);
+console.log(`Slowest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, name]) => `${name.slice('scripts/test-'.length, -'.mjs'.length)} ${s}s`).join(', ')}`);
 if (failed.length) {
-  console.error(`❌ ${failed.length}/${SUITES.length} suite(s) failed:`);
+  console.error(`❌ ${failed.length}/${mine.length} suite(s) failed:`);
   failed.forEach((f) => console.error(`   ${f}`));
   process.exit(1);
 }
-console.log(`✅ All ${SUITES.length} regression suites passed.`);
+console.log(`✅ All ${mine.length} regression suites passed.`);

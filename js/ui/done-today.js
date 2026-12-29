@@ -7,12 +7,12 @@
 // through an index into the live state arrays, which is why the core hands
 // back { item, index } pairs instead of a bare reversed copy.
 
-import { formatHours } from '../core/format.js';
 import { newestFirst, collapsedCounts, makeQuickDone } from '../core/done-today.js';
 import { pulseBlobEvent } from './blobs.js';
-import { makeInlineHoursEditor } from './time-ring.js';
+import { makeHoursButton } from './add-time.js';
 import { icon } from './icons.js';
 import { areaIcon } from './area-icon.js';
+import { syncFold } from './card-fold.js';
 
 let _ctx = null;
 export function configure(c) {
@@ -42,6 +42,7 @@ export function renderDone() {
   const quickItems = state.quickDone || [];
   const total = completedGoals.length + quickItems.length;
 
+  syncFold('done', false, total ? `${total} ${total === 1 ? 'thing' : 'things'}` : 'nothing yet');
   if (total === 0) return;
 
   if (completedGoals.length > 0) {
@@ -121,9 +122,7 @@ function createDoneGoalItem(goal, index, isLatest) {
   name.className = 'done-item-name';
   name.textContent = goal.name;
 
-  const meta = document.createElement('span');
-  meta.className = 'done-item-meta';
-  meta.textContent = goal.hours > 0 ? `${goal.hours}h` : '';
+  const meta = makeHoursButton('task', goal, 'done-item-meta done-hours-badge', 'done-hours-badge--empty');
 
   const reopenBtn = document.createElement('button');
   reopenBtn.className = 'btn-uncomplete';
@@ -170,28 +169,7 @@ function createDoneQuickItem(item, index, isLatest) {
   name.textContent = item.name;
   ctx.makeEditable(name, newVal => { ctx.state.quickDone[index].name = newVal; ctx.saveState(); });
 
-  // Hours: show badge if set, otherwise show inline input
-  const hoursBadge = document.createElement('span');
-  hoursBadge.className = 'done-item-meta done-hours-badge';
-  hoursBadge.title = 'Click to edit hours';
-
-  function renderHoursBadge() {
-    hoursBadge.textContent = formatHours(item.hours);
-    hoursBadge.classList.toggle('done-hours-badge--empty', !(item.hours > 0));
-  }
-  renderHoursBadge();
-
-  makeInlineHoursEditor(hoursBadge, {
-    getValue: () => item.hours,
-    onCommit: (v) => {
-      // `item` is the live array's object (newestFirst pairs them), so the
-      // door changes the one the state holds.
-      ctx.setHours(ctx.state.quickDone[index], 'quick', v);
-      ctx.saveState();
-      ctx.renderSummary();
-    },
-    render: renderHoursBadge,
-  });
+  const hoursBadge = makeHoursButton('quick', item, 'done-item-meta done-hours-badge', 'done-hours-badge--empty');
 
   const del = document.createElement('button');
   del.className = 'task-delete';
@@ -209,7 +187,8 @@ function createDoneQuickItem(item, index, isLatest) {
   return row;
 }
 
-export function addQuickDone(name, hours, catId) {
+// span: when it happened, if known (js/core/hand-times.js).
+export function addQuickDone(name, hours, catId, span) {
   const quickInputEl = ctx.quickInputEl;
   const n = name !== undefined ? name : (quickInputEl ? quickInputEl.value.trim() : '');
   if (!n) return;
@@ -219,7 +198,7 @@ export function addQuickDone(name, hours, catId) {
   // separately, after this.
   const item = makeQuickDone(n, 0, catId);
   ctx.state.quickDone.push(item);
-  if (hours > 0) ctx.addHours(item, 'quick', hours, 'hand');
+  if (hours > 0) ctx.addHours(item, 'quick', hours, 'hand', { span });
   if (quickInputEl && name === undefined) quickInputEl.value = '';
   doneExpanded.quick = false;
   ctx.saveState(); renderDone();

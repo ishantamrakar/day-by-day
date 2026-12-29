@@ -33,7 +33,7 @@ One shape for all task-like things, discriminated by `type`:
 }
 ```
 - `goal`: uses `progress`, `repeatable`, optional `prevHours`/`fromBacklog`/`completedAt`.
-- `distraction` / `quickDone`: `name`, `category`, `hours`.
+- `distraction` / `quickDone`: `name`, `category`, `hours`. A `quickDone` made by a focus session outside the Top 5 has `fromFocus: true` (since 2026-12-28): it goes when its last session is deleted and no time is left. One the user logged never does.
 - `backlog`: `name`, `category`, `repeatable`, `progress`, optional `prevHours` (no day membership — tracked by `backlogIds`). `hours` is carried generically for every entity type; `progress` and `prevHours` are persisted so a demoted or rescued goal keeps its bar and its "Xh prev" history.
 
 ### Session
@@ -45,9 +45,11 @@ One shape for all task-like things, discriminated by `type`:
   goalHoursAdded? /* since 2026-11: what the goal actually gained */,
   shares? /* since 2026-11, only when time was shared: [{ goalName, category, pct, hoursAdded }], main task first */,
   confirmedMins? /* since 2026-11: start → last checkpoint */, unattended? /* closed automatically overnight */,
+  quick?, doneId? /* since 2026-12-28: not on a Top 5 task, see below */,
   intention?, entryTag?, entryNote?, midNotes[], exitTag?, exitNote?
 }
 ```
+- `quick: true` is a session on something **outside the Top 5**. `goalIndex` is -1, `goalName` the name it was given (its area's, if none), and its hours are on the Done today entry whose `ledgerId` is `doneId` (absent when nothing was focused). Never look its task up by name: a Top 5 task may have the same one. With `shares`, only the first share is the entry's; the rest are Top 5 tasks.
 - `goalHoursAdded` is the goal's real gain after the 24h/day cap, so deleting the session can hand back exactly that (`sessionHoursOnGoal` in `js/core/journal.js`). Older records lack it and fall back to `focusMins / 60`.
 - `shares` is present only when the session's time was **shared** across tasks. Each entry records its percent and the hours it actually added (after the cap) to that task, credited to that task's own life area. Percents total 100, and the hours total exactly the session's focused hours (`splitHours` in `js/core/shared-time.js`). Deleting the session hands every share back (`sessionReturns` in `js/core/journal.js`). `goalHoursAdded` still equals the main task's share.
 - `confirmedMins` is the time the session's **checkpoints** confirm (`js/core/checkpoints.js`): start to the last click, key press or scroll. On live sessions it's for reference; the logged time is still the session × focus %. On `unattended` records (closed automatically overnight) it *is* the logged time: the session is counted up to its last checkpoint. `unattended` records without it come from snapshots before checkpoints and hold a capped 1h estimate.
@@ -72,13 +74,13 @@ reading the same data still has something to show; nothing reads it except that 
   date, goals, quickDone, distractions, successes, failures, focusSessions,
   focusIntentions? /* since 2026-12-11, only when set: { [catId]: hours } */,
   journalAt?       /* since 2026-12-11, only when set: [ms] */,
-  focusCategoryIds? /* since 2026-12-22, only when set: the day's focus areas */
+  focusCategoryIds? /* since 2026-12-22, only when set: the day's focus areas (intentions) */
 }
 ```
 Written once by `archiveDay` (`js/core/state.js`) and never edited (past hours change through the hours record,
 below). Optional fields are left out when empty, so an older version reading the archive sees the shape it knows.
-`focusCategoryIds` is what the garden needs: only a day an area was in focus feeds its nursery plant. Days archived
-before it have none, so the garden can't grow backwards.
+`focusCategoryIds` is kept as a record of what the day set out to. The garden used it until 2026-12-28; now any hours
+grow an area's plants, so nothing reads it yet.
 
 ### Garden: derived, then the choices applied
 `computeGarden(input, choices)` (`js/core/garden.js`) works in two layers (maintainer, 2026-12-16):
@@ -102,13 +104,13 @@ numbers for gardens already grown if that matters. Grid and footprints are `GRID
 {
   rulesVersion,
   points: { earned, spent, balance },
-  plots: [{ areaId, archived, inFocus, lastTendedDay, daysUntended,
+  plots: [{ areaId, archived, lastTendedDay, daysUntended,
             plants: [{ id, areaId, species, rarity, size, status /* healthy | wilting | withered */, points,
                        heritage, replanted, plantedOn, grownFrom, grownTo, hours, days, spanDays, facts,
                        pos: { x, y } | null /* null: the plot is full; it takes the next spot that frees */ }],
             seedlings: [{ id, areaId, species, seedling: true, size: 'small', plantedOn, pos,
                           hours, needHours, days, needDays, spanDays, needSpanDays }],
-            // One each, all fed by the same focus hours; null when nothing grows and the area isn't in focus.
+            // One each, all fed by the same hours; null for an archived area with nothing growing.
             nursery: { small, shrub, tree /* each { hours, needHours, days, needDays, spanDays, needSpanDays,
                                                     startedOn, leaning (null: too early to say) } */ } | null }],
   collection: [{ species, name, rarity, size, found, count, alive, lost, converted, lostOn,
@@ -143,7 +145,7 @@ turns anything unreadable into an empty log; a log with a newer `v` is not appli
 
 ## Hours record (`daybyday_ledger`)
 
-The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `setHours` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.
+The maintainer's rule (2026-12-10): **no tracked time is ever lost or changed without a record.** Every change to an item's `hours` or an area's `totalHours` goes through one door, `logHours()` in `app.js` (and its helpers `addHours` / `removeTime` / `moveHours`), which in one call changes the item, changes its area's total and appends an entry here. Rules and sums: `js/core/ledger.js`. `scripts/check-hours.mjs` fails the build on an hours assignment anywhere else.
 
 An append-only array of entries, under its own key (not inside the store: it only grows, and an absent key is how boot knows to write the opening balance):
 
@@ -160,12 +162,30 @@ An append-only array of entries, under its own key (not inside the store: it onl
   source,           // see below
   sessionId?,       // the focus session it came from (Session.id)
   note?,
+  startedAt?, endedAt?, // ms: when hand-added time happened (2026-12-26; on 'hand', 'past' and 'placed' entries)
+  about?,           // true: nobody confirmed that; the app placed it at the latest free moment
+  of?,              // on a 'delete' and its 'undo': the one added entry it takes away / puts back; on a 'placed': the one it says when
   noArea?,          // true: changes the item only (an item's opening balance)
   noItem?,          // true: changes the area only (an area's opening balance; hours following an item to another area)
 }
 ```
 
-`source`: `timer` (focus-session wrap-up, incl. shared-time shares and the distraction share), `hand` (time ring / Add time, the log-completed modal's hours, typed distraction hours), `edit` (an hours pill set to a new value), `auto-closed` (a session retired on its own day, `js/core/sessions.js`), `delete` (task / quick win / distraction / focus session deleted), `undo`, `move` (an item filed under another area), `opening` (first run with the record), `example` (the tour's example tasks; sandbox only), `correction` (a past day's hours corrected in History, with the user's reason in `note`), `review` (an auto-closed session looked at and kept: `delta100: 0`, `sessionId`).
+`source`: `timer` (focus-session wrap-up, incl. shared-time shares and the distraction share), `hand` (added in the Add time or finished-task window), `edit` (an hours pill typed over, until 2026-12-26), `auto-closed` (a session retired on its own day, `js/core/sessions.js`), `delete` (task / quick win / distraction / focus session deleted), `undo`, `move` (an item filed under another area), `opening` (first run with the record), `example` (the tour's example tasks; sandbox only), `correction` (a past day's hours corrected in History, with the user's reason in `note`), `review` (an auto-closed session looked at and kept: `delta100: 0`, `sessionId`), `past` (something done on a past day, added in History afterwards), `placed` (when an `about` time really happened: `delta100: 0`, `of`, `noArea`).
+
+**When hand-added time happened** (`js/core/hand-times.js`, 2026-12-26). `delta100` stays the only amount: the times never
+feed a total. `handSpans(ledger, date)` replays a day's entries into its blocks, `itemTimes(ledger, entity)` one item's into
+what its hours are made of (they add up to them): a removal with `of` takes that entry, any other comes off the newest
+first, a delete takes an item's blocks and its undo brings them back, a change of area takes them along. Entries from
+before, and hours typed on a pill, have no times. The fields are optional, so older versions read the record unchanged.
+An `about` time dragged to when it was (2026-12-28) gets a `placed` entry with the new `startedAt` / `endedAt`; the latest
+one holds, and undoing it writes another with the old times and `about`.
+
+**Work added to a past day** (maintainer, 2026-12-28; `js/core/additions.js`). An addition is one `past` entry on that
+`day`, kind `quick`, whose `entity` is an item of its own that exists nowhere else: the archive isn't edited, and a day the
+app was never opened gets no archive record. `dayRecord` lists it as a Done Today item (`added`: the entry's id), and
+`recordedDays(history, today, ledger)` counts its day. It can be corrected like any item of a past day; taking it away
+writes a `delete` with `of` for its hours as they are by then, corrections included, and `undo` puts them back. No reason
+is asked (a correction still asks). Added on today, it's an ordinary quick win or time on a task (`hand`).
 
 **Past days change only here** (maintainer, 2026-12-10, H4b). The archive (`daybyday_history`) is never edited. A correction (`correctPastHours` in app.js, from History → Day's "Correct hours" window or a session's "Correct it") is an entry on that `day`, flagged `noItem`: it changes the area total, never the frozen archived item or a live item that shares its `ledgerId`. `entity` is the item's `ledgerId`, or null for items archived before the record (then `kind` + `name` name it). A session's correction also carries its `sessionId` (the session's `id`, or `t<timestamp>` for records without one). History reads them back (`dayAdjustments` in `js/core/history.js`) and shows only the corrected numbers; the original and the reason stay here. A correction keeps an item within 0–24h and an area at or above zero (`correctionPlan`). Today is never corrected: it's edited directly.
 

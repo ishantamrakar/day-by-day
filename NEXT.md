@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-26*
+*Last updated: 2026-12-28*
 
 ## Where things stand
 
@@ -114,8 +114,24 @@
            the art's sources are in `scripts/art/` (rebuilds byte for byte).
         e. "Growing now" says the kind once, and none before 3 days and 3 sessions, or 5 days by hand (2026-12-26): the
            maintainer read Evenleaf on all three rows as a mistake. The kind is how you work, the size how much time.
-     Under discussion: start and end times for hand-added time (not agreed yet), as its own branch after the garden.
+     **Any hours grow an area's plants, whatever the day's focus (2026-12-28, on `feature/drag-time`; GARDEN_RULES 4).**
      **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
+     **Then `feature/drag-time`** (on top of the garden; merge after the garden and after 2027-01-01, as it adds optional
+     fields to the hours record). 1: one Add time window everywhere, built 2026-12-26 (no typed hours, no ring; chips, then
+     the day strip). 2: focus you can see, built 2026-12-27
+     (play buttons in front of Top 5 tasks, Start focus in the + sheet and ⋯; the tour points at the hours). 3: blocks on
+     History → Day (faint for "about"), built 2026-12-28. 4: forgotten work added to past days, drawn on or dragged along
+     the timeline, built 2026-12-28 (to try on the real iPhone: press and hold on the timeline).
+     5: focus on anything (+ → Start focus → Something else), built 2026-12-28.
+     6: grips on the time bar, every card folds (`daybyday_folded_cards`), built 2026-12-28.
+     7: tap anything added by hand on History's timeline to change or delete it, built 2026-12-28.
+     8: on a computer Start focus opens in a panel beside the +; the Add window shows the area and "A Top 5 task" as a pill
+     each (their lists open one at a time); test runs are gentle on a Mac. Built 2026-12-28.
+     9: a three-line task can be dragged to the top of Top 5 (slots come from each row's own place), fixed 2026-12-28.
+     Full test runs need the Mac's lid open: asleep, suites fail at random with 30 s timeouts. Livelier animals (`feature/garden-life`) go to `feature/garden-view`, after this branch.
+     **The Garden page as one meadow: mock-ups approved 2026-12-28 (`.claude/worktrees/garden6/`).** Conditions: a small about a
+     fifth and a shrub under half of a tree's height (the bakes are 35% and 61%), and light on battery. Plan: `~/.claude/plans/afb28d31-…-drafts/plan-for-review.md`. Drawing speed is the first
+     thing to solve: a still takes ~300 ms on a computer.
    - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
      "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
      its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom

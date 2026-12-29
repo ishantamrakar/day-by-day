@@ -43,7 +43,7 @@ export function renderBacklog() {
     backlogListEl.appendChild(createBacklogElement(item, i));
     shown++;
   });
-  syncFold('backlog', shown === 0);
+  syncFold('backlog', shown === 0, shown ? `${shown} waiting` : '');
   ctx.updateAddButtonVisibility();
 }
 

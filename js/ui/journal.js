@@ -77,7 +77,8 @@ export function renderJournal() {
   if (lessonsBlock) lessonsBlock.hidden = lessonsFolded;
   if (openLessons) openLessons.hidden = !lessonsFolded;
 
-  syncFold('journal', !sessions.length && !state.successes.length && !state.failures.length);
+  const n = sessions.length + state.successes.length + state.failures.length;
+  syncFold('journal', n === 0, n ? `${n} ${n === 1 ? 'entry' : 'entries'}` : '');
 }
 
 function createFocusSessionEntry(session, index) {
@@ -159,7 +160,15 @@ function createFocusSessionEntry(session, index) {
     // several if its time was shared) and their life areas; undo restores
     // the session and every share.
     const state = ctx.state;
-    const returns = sessionReturns(session, state.goals).map(({ goalIndex, hours }) => {
+    const returns = sessionReturns(session, state.goals, state.quickDone).map(({ goalIndex, doneIndex, hours }) => {
+      const done = doneIndex >= 0 ? state.quickDone[doneIndex] : null;
+      if (done && hours > 0) {
+        const taken = -ctx.logHours({ item: done, kind: 'quick', delta: -hours, source: 'delete', sessionId: session.id });
+        // An entry only sessions made, with no time left, goes with the last one.
+        const removed = !!done.fromFocus && !(done.hours > 0);
+        if (removed) state.quickDone.splice(doneIndex, 1);
+        return { done, removedFrom: removed ? doneIndex : null, goalHours: taken };
+      }
       const goal = goalIndex !== -1 ? state.goals[goalIndex] : null;
       if (!goal || hours <= 0) return null;
       // Off the task and its area, recorded against the session (undo in
@@ -170,15 +179,19 @@ function createFocusSessionEntry(session, index) {
     // …and the drifted time it gave a distraction, found through the hours
     // record (the session's own entries). Until 2026-12-10 that part stayed
     // behind, so deleting a session left its distraction time counted.
-    const distractionReturns = (ctx.getLedger() || [])
-      .filter(e => e.sessionId && e.sessionId === session.id && e.kind === 'distraction' && e.delta100 > 0)
-      .map(e => {
-        const d = (state.distractions || []).find(x => x.ledgerId && x.ledgerId === e.entity);
-        const hours = d ? Math.min(e.delta100 / 100, d.hours || 0) : 0;
-        if (hours <= 0) return null;
-        const taken = -ctx.logHours({ item: d, kind: 'distraction', delta: -hours, source: 'delete', sessionId: session.id });
-        return { ledgerId: d.ledgerId, hours: taken };
-      }).filter(Boolean);
+    // Added up per distraction: deleted, undone and deleted again, the record
+    // has the time twice, and taking both took another session's drift too.
+    const drift = new Map();
+    (ctx.getLedger() || [])
+      .filter(e => e.sessionId && e.sessionId === session.id && e.kind === 'distraction')
+      .forEach(e => drift.set(e.entity, (drift.get(e.entity) || 0) + e.delta100));
+    const distractionReturns = [...drift].map(([entity, delta100]) => {
+      const d = (state.distractions || []).find(x => x.ledgerId && x.ledgerId === entity);
+      const hours = d ? Math.min(delta100 / 100, d.hours || 0) : 0;
+      if (hours <= 0) return null;
+      const taken = -ctx.logHours({ item: d, kind: 'distraction', delta: -hours, source: 'delete', sessionId: session.id });
+      return { ledgerId: d.ledgerId, hours: taken };
+    }).filter(Boolean);
     ctx.undoStack.push({ type: 'focusSession', item: session, index, returns, distractionReturns });
     state.focusSessions.splice(index, 1);
     ctx.saveState();

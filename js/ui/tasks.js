@@ -13,15 +13,15 @@
 // and an area nobody chose is time logged to the wrong place. The same goes
 // for 5 to Avoid. Both respect their limits (MAX_GOALS, MAX_DISTRACTIONS).
 
-import { formatHours } from '../core/format.js';
 import { pulseBlobEvent } from './blobs.js';
-import { makeInlineHoursEditor } from './time-ring.js';
+import { makeHoursButton, openAddTime } from './add-time.js';
 import { makeEditable, updateSliderFill } from './editable.js';
 import { goalToBacklogItem } from '../core/backlog.js';
 import { isDragging } from './drag.js';
-import { makeRowMenuButton } from './row-menu.js';
+import { makeRowMenuButton, openActionSheet } from './row-menu.js';
 import { moveOne } from '../core/order.js';
 import { icon } from './icons.js';
+import { areaIcon } from './area-icon.js';
 import { syncFold } from './card-fold.js';
 
 let _ctx = null;
@@ -93,6 +93,21 @@ export function openAddDistractionModal(name = '') {
   });
 }
 
+// The + sheet's Start focus: a Top 5 task, or anything else in any life area
+// (maintainer, 2026-12-28: adding a task to the Top 5 just to focus on it was
+// cumbersome). It asks even with one task; the row's own play button doesn't.
+export function chooseFocus() {
+  const active = ctx.getActiveGoals();
+  if (!active.length) { ctx.chooseAnything(); return; }
+  openActionSheet('Focus on', [
+    ...active.map(goal => {
+      const area = ctx.getCategoryById(goal.category || 'general');
+      return { label: goal.name, icon: areaIcon(area, 18), color: area.color, onSelect: () => ctx.startFocus(goal) };
+    }),
+    { label: 'Something else…', icon: icon('dots-three', 18), lead: true, onSelect: () => ctx.chooseAnything() },
+  ], null, { beside: document.querySelector('#dock-rail-group [data-add-sheet]') });
+}
+
 export function renderGoals() {
   const goalsListEl = ctx.goalsListEl;
   goalsListEl.innerHTML = '';
@@ -105,6 +120,7 @@ export function renderGoals() {
   // adding lives.
   const hint = document.getElementById('goals-empty-hint');
   if (hint) hint.hidden = active.length > 0;
+  syncFold('goals', false, active.length ? `${active.length} left` : ctx.state.goals.length ? 'all done' : 'nothing yet');
 }
 
 function createGoalElement(goal, index, displayNumber) {
@@ -120,10 +136,6 @@ function createGoalElement(goal, index, displayNumber) {
   dragHandle.innerHTML = icon('dots-six-vertical-bold', 14);
   dragHandle.title = 'Drag to reorder';
 
-  const number = document.createElement('span');
-  number.className = 'task-number';
-  number.textContent = displayNumber;
-
   const name = document.createElement('span');
   name.className = 'task-name';
   name.textContent = goal.name;
@@ -136,11 +148,17 @@ function createGoalElement(goal, index, displayNumber) {
   deleteBtn.title = 'Remove';
   deleteBtn.addEventListener('click', () => { ctx.permanentlyDeleteGoal(index); });
 
+  // Focus, where the row's number was: always there, never behind a hover or a menu, and straight into a
+  // session (maintainer, 2026-12-27: nobody found it). Strongest on the first
+  // task, so the card has one clear way to begin and stays quiet. In front, not
+  // at the end: there it took the name's room. The order says which is first.
   const focusBtn = document.createElement('button');
-  focusBtn.className = 'task-focus-btn in-row-menu';
-  focusBtn.title = 'Focus on this task';
-  focusBtn.innerHTML = icon('radio-button', 13);
-  focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.openFocusModal(goal, index); });
+  focusBtn.type = 'button';
+  focusBtn.className = 'task-focus-btn' + (displayNumber === 1 ? ' task-focus-btn--first' : '');
+  focusBtn.title = 'Start focus';
+  focusBtn.setAttribute('aria-label', `Start focus on ${goal.name}`);
+  focusBtn.innerHTML = icon('play-fill', 12);
+  focusBtn.addEventListener('click', e => { e.stopPropagation(); ctx.startFocus(ctx.state.goals[index]); });
 
   const trailing = [];
   if (goal.prevHours > 0) {
@@ -177,9 +195,8 @@ function createGoalElement(goal, index, displayNumber) {
     const pos = ctx.getActiveGoals().indexOf(ctx.state.goals[index]);
     const count = ctx.getActiveGoals().length;
     return [
-      // Named for both jobs (2026-12): the window it opens is where time is
-      // logged too, which "Focus" alone hid.
-      { label: 'Focus / Add time', onSelect: () => ctx.openFocusModal(goal, index) },
+      { label: 'Start focus', onSelect: () => ctx.startFocus(ctx.state.goals[index]) },
+      { label: 'Add time', onSelect: () => openAddTime('task', goal) },
       { label: 'Move up', onSelect: move(-1), disabled: pos <= 0 },
       { label: 'Move down', onSelect: move(1), disabled: pos === -1 || pos >= count - 1 },
       { label: 'Move to backlog', onSelect: demote },
@@ -192,35 +209,16 @@ function createGoalElement(goal, index, displayNumber) {
   // Top 5 task); elsewhere the wrapper is display: contents.
   const tools = document.createElement('span');
   tools.className = 'task-row-tools';
-  tools.append(demoteBtn, focusBtn, deleteBtn);
+  tools.append(demoteBtn, deleteBtn);
   trailing.push(tools);
   trailing.push(menuBtn);
-  topRow.append(dragHandle, number, name, ...trailing);
+  topRow.append(dragHandle, focusBtn, name, ...trailing);
 
   const logRow = document.createElement('div');
   logRow.className = 'task-logging-row';
 
-  // Hours pill — clickable to edit inline, matches done-card badge style
-  const hoursPill = document.createElement('span');
-  hoursPill.className = 'goal-hours-pill';
-  hoursPill.dataset.goalIndex = index;
-
-  function renderHoursPill() {
-    const h = ctx.state.goals[index].hours || 0;
-    hoursPill.textContent = formatHours(h);
-    hoursPill.classList.toggle('goal-hours-pill--empty', h === 0);
-  }
-  renderHoursPill();
-
-  makeInlineHoursEditor(hoursPill, {
-    getValue: () => ctx.state.goals[index].hours,
-    onCommit: (v) => {
-      ctx.setHours(ctx.state.goals[index], 'task', v);
-      ctx.saveState();
-      ctx.renderSummary();
-    },
-    render: renderHoursPill,
-  });
+  // Its hours: a button that opens the Add time window.
+  const hoursPill = makeHoursButton('task', goal, 'goal-hours-pill', 'goal-hours-pill--empty');
 
   // No "Progress" word beside it (maintainer, 2026-12-16): the slider and its
   // % say it, and the aria-label names it.
@@ -244,7 +242,7 @@ function createGoalElement(goal, index, displayNumber) {
       // a drag or an open inline editor, which the rebuild would tear down
       // (losing the edit). Those finish first; then the row leaves Top 5.
       setTimeout(function settle() {
-        if (isDragging() || ctx.goalsListEl.querySelector('.inline-edit-input, .done-hours-input')) {
+        if (isDragging() || ctx.goalsListEl.querySelector('.inline-edit-input')) {
           setTimeout(settle, 200);
           return;
         }
@@ -295,7 +293,8 @@ export function renderDistractions() {
     distractionsListEl.appendChild(el);
     ctx.setupTaskDrag(el, distractionsListEl, 'distraction');
   });
-  syncFold('distractions', ctx.state.distractions.length === 0);
+  const n = ctx.state.distractions.length;
+  syncFold('distractions', n === 0, n ? `${n} on the list` : '');
 }
 
 function createDistractionElement(dist, index) {
@@ -336,20 +335,7 @@ function createDistractionElement(dist, index) {
 
   const logRow = document.createElement('div');
   logRow.className = 'task-logging-row';
-  const hg = document.createElement('div'); hg.className = 'log-group';
-  const hl = document.createElement('label'); hl.textContent = 'Hours spent';
-  const hi = document.createElement('input');
-  hi.type = 'number'; hi.className = 'hours-input'; hi.min = '0'; hi.max = '24'; hi.step = '0.25';
-  hi.value = dist.hours || 0;
-  hi.addEventListener('change', () => {
-    let v = Math.max(0, Math.min(24, parseFloat(hi.value) || 0));
-    hi.value = v;
-    // Typed by hand: recorded as 'hand' (the hours pills on tasks are 'edit').
-    ctx.setHours(ctx.state.distractions[index], 'distraction', v, 'hand');
-    ctx.saveState();
-    ctx.renderSummary();
-  });
-  hg.append(hl, hi);
+  const hoursPill = makeHoursButton('distraction', dist, 'goal-hours-pill', 'goal-hours-pill--empty');
 
   // Category pill for distractions
   const catPill = ctx.createCategoryPill(dist.category, newId => {
@@ -360,7 +346,7 @@ function createDistractionElement(dist, index) {
     ctx.renderSidebar();
   });
 
-  logRow.append(hg, catPill);
+  logRow.append(hoursPill, catPill);
 
   item.append(topRow, logRow);
   return item;

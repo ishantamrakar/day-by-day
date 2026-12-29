@@ -61,8 +61,6 @@ const forDevice = text => () => {
   const t = typeof text === 'function' ? text() : text;
   return touchUI() ? t : t.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
 };
-const sheetAction = label => [...document.querySelectorAll('.row-menu-sheet .row-menu-action')]
-  .find(b => b.textContent.trim() === label && !b.disabled) || null;
 const timeWindow = () => $('.focus-modal');
 const addTimeBtn = () => { const b = $('.focus-modal .focus-add-time-btn'); return b && !b.disabled ? b : null; };
 
@@ -104,25 +102,19 @@ function steps(ctx) {
       onExit: () => ctx.addExampleGoals(),
     },
     {
-      // Phone: ⋯ → Focus / Add time. Desktop: the row's round button. Then,
-      // in the window, a chip (or the ring), then Add. The highlight moves to
-      // Add only once there's time to add: the chips and Add as one target
-      // would put Focus Mode, between them, in the tap hole.
+      // The hours on a task open the window; then a chip, then Add. The
+      // highlight moves to Add only once there's time to add: with both lit,
+      // Start focus would be in the hole.
       title: 'Log your time',
       target: () => {
-        // The section and its chip row as a group: on a phone the row is
-        // wider than the section, and a group's outline is drawn rounded
-        // around both (the square section's own outline looked clipped).
         if (timeWindow()) {
-          return addTimeBtn() || [$('.focus-modal .focus-modal-chips-section'), $('.focus-modal .time-ring-chips')].filter(Boolean);
+          return addTimeBtn() || $('.focus-modal .time-picker-chips');
         }
-        if (touchUI()) return sheetAction('Focus / Add time') || inTop5('.row-menu-btn');
-        return inTop5('.task-focus-btn');
+        return inTop5('.goal-hours-pill');
       },
       text: () => {
-        if (timeWindow()) return addTimeBtn() ? 'Now add it to the task.' : 'Tap 15m, or turn the ring, for time you\'ve spent.';
-        if ($('.row-menu-sheet')) return 'Tap Focus / Add time.';
-        return touchUI() ? 'Time is what grows your life areas. Tap ⋯ on a task.' : 'Time is what grows your life areas. Click this circle.';
+        if (timeWindow()) return addTimeBtn() ? 'Now add it to the task.' : 'Tap 15m, for time you\'ve spent.';
+return 'Time is what grows your life areas. Tap the hours on a task.';
       },
       onEnter: () => { hoursBefore = totalHours(); },
       advance: () => totalHours() > hoursBefore,

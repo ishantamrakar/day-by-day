@@ -12,7 +12,7 @@ All drag uses Pointer Events API. No HTML5 drag, no touch hacks. Single module-l
 
 Drags entire `.draggable-card` elements between `.col-left` / `.col-right`. Clones the card as a ghost, shows `.card-drop-indicator` (animated green line, only re-renders on slot change). Saves order to `LAYOUT_KEY` on drop.
 
-A card folded to its slim row (empty 5 to Avoid, Journal, Backlog or This week, `js/ui/card-fold.js`, 2026-12-16) is the same `.draggable-card` and drags the same way; its handle sits centred left of the row's +. `test-quiet-today.mjs` drags one across columns.
+A card folded to its slim row (`js/ui/card-fold.js`) is the same `.draggable-card` and drags the same way; its handle sits centred left of the row's + or caret. A folded card is still a drop target for the systems below: a task lands at the end of it, and it stays folded. `test-quiet-today.mjs` drags one across columns.
 
 ---
 
@@ -27,6 +27,8 @@ Reorders rows within Top 5 or Distractions list. Item stays in DOM (`position: r
 - `stateIndex` — position in `state.goals` / `state.distractions`. May differ from `displayIndex` if completed goals sit earlier in the array. Identifies *which* goal is being moved.
 
 **On drop:** Reorder operates on `getActiveGoals()` only, then rebuilds: `state.goals = [...activeGoals, ...completedGoals]`. The moved goal is found **by identity** (`state.goals[stateIndex]`), never by `displayIndex`; the target slot is a display position. The Top 5 re-entry drop does the same with `goalData`.
+
+**Rows differ in height** (one to three lines), so a slot is found from each row's own middle (`middles`, `slotAt`), never from one row's height times a number. Before 2026-12-28 a three-line task could not reach the top.
 
 **The completion window.** When a slider hits 100 the row plays `.task-completing` for ~350 ms before Top 5 re-renders. During that window the row is done (not in `getActiveGoals()`) but still drawn. So: it can't be grabbed, every Top 5 row query in `js/ui/drag.js` skips `.task-completing`, and the delayed re-render waits while a drag (`isDragging()`) or an inline editor is open. Before 2026-11, dragging the row *below* a completing one moved the wrong goal.
 

@@ -197,9 +197,8 @@ export function archiveDay(ds) {
           ? { focusIntentions: { ...ds.focusIntentions } } : {}),
         // When its journal entries were written (H7b, since 2026-12-11).
         ...(Array.isArray(ds.journalAt) && ds.journalAt.length ? { journalAt: [...ds.journalAt] } : {}),
-        // The day's focus areas: only a focus day feeds an area's nursery
-        // plant (js/core/garden.js). Kept since 2026-12-22; earlier days
-        // never had them, so the garden can't grow backwards.
+        // The day's focus areas, as a record (since 2026-12-22). The garden
+        // no longer needs them: any hours grow (js/core/garden.js).
         ...(Array.isArray(ds.focusCategoryIds) && ds.focusCategoryIds.length
           ? { focusCategoryIds: [...ds.focusCategoryIds] } : {}),
       });

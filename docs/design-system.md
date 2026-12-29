@@ -114,10 +114,13 @@ Motion is split across two nested elements so drift and swirl never contend for 
 title, no banner above the cards, no explanatory sentences; titles are short (Top 5, Done today, Progress, This week,
 Journal). Don't add a line that restates what the card already shows.
 
-**Progressive cards** (`js/ui/card-fold.js`, style.css § Progressive cards): an empty 5 to Avoid, Journal, Backlog
-or This week is one **slim row**: no padding of its own, a 36px round icon tile in the card's ink, the title at
-`--fs-body` 600, and a 32px muted + (This week: a caret) on the right; the whole row is the button. Two slim rows
-in a column sit 16px apart (no chip sticks out above them). The card's drag handle stays, centred left of the +.
+**Folding cards** (`js/ui/card-fold.js`, style.css § Folding cards): every card folds to one **slim row**: no padding
+of its own, a 36px round icon tile in the card's ink, the title at `--fs-body` 600, what's inside in a few muted words
+("3 left"; `--fs-small`), and a 32px muted caret on the right (a + on an empty card, where a tap starts adding); the
+whole row is the button. 5 to Avoid, Journal, Backlog and This week fold by themselves while empty; any card folds by
+hand (maintainer, 2026-12-28) with the caret in its top right corner: 44px to tap, plain until hovered, in line with the
+row's. Two slim rows in a column sit 16px apart (no chip sticks out above them). The card's drag handle stays, left of
+the caret in both.
 
 ## Buttons — Liquid Glass Pattern
 
@@ -198,7 +201,7 @@ maintainer, not a new raw size.
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
 
 **Phones are dense, desktop is spacious** (2026-12-08). On a computer (≥801px) a Top 5 task is **one line**: name, hours,
-slider, %, life area; the drag handle in the row's left padding, the hover buttons floating on the gap above the row
+slider, %, life area; the play button in front, the drag handle in the row's left padding, the hover buttons floating on the gap above the row
 (`.task-row-tools`, a solid pill) so they take no room. On ≤800px: cards are padded 22px (top, for the floating chip)
 × 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
 then hours chip + slider + % + life area on **one** line. There is no "Progress" word (the slider has an
@@ -341,7 +344,7 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
 - **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
   the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
 - **The dock:** Today `sun-bold`, History `calendar-blank-bold`, Garden `flower-lotus-bold`, + `plus-bold`, Areas `plant-bold`, Settings
-  `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
+  `gear-six-bold`. **The + sheet:** Start focus `play-fill`, Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
   the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
   it replaced: `--danger`), plus `chart-bar` for

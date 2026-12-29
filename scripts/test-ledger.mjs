@@ -13,7 +13,7 @@
 //
 // Clicks, key presses and Undo here change hours inside their handlers, so
 // each is done when the call returns; nothing waits for them.
-import { runSuite, booted } from './harness.mjs';
+import { runSuite, booted, pickTime } from './harness.mjs';
 import {
   toHundredths, cappedGain100, makeEntry, applyEntry, sumByCategory, sumByEntity, sumByDay,
   openingEntries, reconcile,
@@ -114,10 +114,18 @@ await runSuite('Hours record: every way hours change', 8325, async ({ page, chec
   const rowOf = (list, name) => `${list} :is(.task-item, .done-item, .backlog-item):has-text("${name}")`;
   // A script click: the row's buttons can be hover-only (in-row-menu).
   const clickIn = (sel, inner) => page.locator(`${sel} ${inner}`).first().evaluate((el) => el.click());
-  const editPill = async (pillSel, value) => {
-    await page.click(pillSel);
-    await page.fill(`${pillSel} input`, String(value));
-    await page.keyboard.press('Enter');
+  // Through the Add time window, from the hours on the item's row.
+  const addTime = async (pill, mins) => {
+    await page.locator(pill).evaluate((b) => b.click());
+    await pickTime(page, mins);
+    await page.click('.focus-add-time-btn');
+  };
+  // Takes back its newest added time (or, last: its oldest).
+  const removeTime = async (pill, last) => {
+    await page.locator(pill).evaluate((b) => b.click());
+    await page.click('.add-time-link:text-is("Change")');
+    await page.locator('.add-time-remove')[last ? 'last' : 'first']().click();
+    await page.click('.focus-modal-close');
   };
   const pickArea = async (rowSel, name) => {
     await clickIn(rowSel, '.cat-pill');
@@ -135,19 +143,24 @@ await runSuite('Hours record: every way hours change', 8325, async ({ page, chec
   ]);
   check('…and it reconciles', await reconciled(), []);
 
-  // ── 2. By hand: the time ring's Add ──
+  // ── 2. By hand: the Add time window ──
   const chapter = rowOf('#goals-list', 'Write chapter');
-  await clickIn(chapter, '.task-focus-btn');
-  await page.evaluate(() => [...document.querySelectorAll('.time-ring-chip')].find((c) => c.textContent.trim() === '1h').click());
-  await page.click('.focus-add-time-btn');
+  await addTime(`${chapter} .goal-hours-pill`, 60);
   check('Add time: one "hand" entry on today, for the task\'s area', await fresh(),
     [{ source: 'hand', kind: 'task', day: today, delta100: 100, category: 'career' }]);
   check('…the area took it', await area('career'), 11);
 
-  // ── 3. An hours pill set to a new value ──
-  await editPill(`${chapter} .goal-hours-pill`, 0.5);
-  check('editing the pill: an "edit" entry for the difference', await fresh(),
-    [{ source: 'edit', kind: 'task', day: today, delta100: -150, category: 'career' }]);
+  // ── 3. Added time taken back ──
+  const added = (await ledger()).at(-1).id;
+  await removeTime(`${chapter} .goal-hours-pill`);
+  check('taken back: a "delete" for exactly that entry', [await fresh(), (await ledger()).at(-1).of === added],
+    [[{ source: 'delete', kind: 'task', day: today, delta100: -100, category: 'career' }], true]);
+  await undo();
+  check('undo puts it back, on the task and the area', [(await fresh()).map((e) => [e.source, e.delta100]), await area('career')], [[['undo', 100]], 11]);
+  await removeTime(`${chapter} .goal-hours-pill`);
+  await removeTime(`${chapter} .goal-hours-pill`, true); // what it had before the record began
+  await addTime(`${chapter} .goal-hours-pill`, 30);
+  check('…and added again, right', (await fresh()).map((e) => [e.source, e.delta100]), [['delete', -100], ['delete', -100], ['hand', 50]]);
 
   // ── 4. A task filed under another area takes its hours along ──
   await pickArea(chapter, 'Fitness');
@@ -159,11 +172,8 @@ await runSuite('Hours record: every way hours change', 8325, async ({ page, chec
 
   // ── 5. Distractions count toward their area, consistently ──
   const phone = rowOf('#distractions-list', 'Phone');
-  await page.locator(`${phone} .hours-input`).evaluate((inp) => {
-    inp.value = '1';
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  check('typed distraction hours: a "hand" entry, counted in the area', await fresh(),
+  await addTime(`${phone} .goal-hours-pill`, 30);
+  check('time on a distraction: a "hand" entry, counted in the area', await fresh(),
     [{ source: 'hand', kind: 'distraction', day: today, delta100: 50, category: 'general' }]);
   check('…general holds them', await area('general'), 1);
   await clickIn(phone, '.task-delete');
@@ -178,14 +188,15 @@ await runSuite('Hours record: every way hours change', 8325, async ({ page, chec
   // ── 6. Quick wins: logged with hours, edited, moved, deleted, undone ──
   await page.click('#add-quick-btn');
   await page.fill('.quick-add-input', 'Fixed the sink');
-  await page.fill('.quick-add-hours-input', '2');
+  await pickTime(page, 120);
   await page.click('.quick-add-actions .btn-primary');
   check('a quick win logged with hours: one "hand" entry (not a second area update)', await fresh(),
     [{ source: 'hand', kind: 'quick', day: today, delta100: 200, category: 'general' }]);
   const sink = rowOf('#done-list', 'Fixed the sink');
-  await editPill(`${sink} .done-hours-badge`, 1.5);
-  check('its badge edited: an "edit" entry', await fresh(),
-    [{ source: 'edit', kind: 'quick', day: today, delta100: -50, category: 'general' }]);
+  await removeTime(`${sink} .done-hours-badge`);
+  await addTime(`${sink} .done-hours-badge`, 90);
+  check('its time taken back and added again', (await fresh()).map((e) => [e.source, e.kind, e.delta100, e.category]),
+    [['delete', 'quick', -200, 'general'], ['hand', 'quick', 150, 'general']]);
   await pickArea(sink, 'Fitness');
   check('moved to another area: a pair of "move" entries', (await fresh()).map((e) => [e.source, e.category, e.delta100]),
     [['move', 'general', -150], ['move', 'fitness', 150]]);

@@ -9,7 +9,7 @@
 //
 // The rules are checked directly (js/core/history.js), then the page on a
 // fixed date: Thursday 10 December 2026.
-import { runSuite, booted } from './harness.mjs';
+import { runSuite, booted, pickTime } from './harness.mjs';
 import { weekStart, addDays, weekRecord, compareWeeks } from '../js/core/history.js';
 
 await runSuite('History week: the rules', 8332, async ({ check }) => {
@@ -81,8 +81,8 @@ await runSuite('History week: the page and the card', 8333, async ({ page, check
   // Logging something today updates the card at once.
   await page.fill('#quick-input', 'Tidied the desk');
   await page.press('#quick-input', 'Enter');
-  await page.waitForSelector('.quick-add-hours-input');
-  await page.fill('.quick-add-hours-input', '1');
+  await page.waitForSelector('.time-picker');
+  await pickTime(page, 60);
   await page.click('.quick-add-modal .btn-primary');
   check('…and follows every change today', await todayBar(), 35);
   // The same redraw fixed an older bug: logging or deleting a quick win left

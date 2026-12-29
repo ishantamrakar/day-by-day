@@ -64,7 +64,7 @@ export function renderWeek(panel, { goToDay } = {}) {
 
   panel.innerHTML = '';
   const root = el('div', 'history-week');
-  root.appendChild(buildNav(start, isThisWeek, recordedDays(history, state.date)));
+  root.appendChild(buildNav(start, isThisWeek, recordedDays(history, state.date, ledger)));
 
   if (wk.empty) {
     const quiet = el('div', 'history-day-quiet');

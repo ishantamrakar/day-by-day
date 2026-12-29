@@ -5,11 +5,14 @@
 //
 // The archive is never edited (maintainer, 2026-12-10). A past day's hours
 // change only through the hours record (js/core/ledger.js): a 'correction'
-// entry (with the user's reason) or a 'review' of an auto-closed session.
+// entry (with the user's reason), a 'review' of an auto-closed session, or
+// something added to the day afterwards (js/core/additions.js).
 // dayRecord reads those entries and shows the corrected numbers; the stored
 // day stays exactly as it was archived.
 
 import { dayIntentionsOutcome } from './intentions.js';
+import { handSpans } from './hand-times.js';
+import { addedDays, dayAdditions } from './additions.js';
 
 // Where a focus session sits in time.
 //   start, end   ms timestamps
@@ -85,10 +88,14 @@ export function dayAdjustments(ledger, date) {
 // the original and the reason).
 export function dayRecord(date, { history = [], today = null, ledger = [] } = {}) {
   const isToday = !!(today && today.date === date);
-  const raw = isToday ? today : (history || []).find(d => d && d.date === date);
+  // Once, here: a month reads its days one by one, each through the whole record.
+  const entries = (ledger || []).filter(e => e && e.day === date);
+  const added = dayAdditions(entries);
+  // A day the app was never opened has no archive, only what was added to it.
+  const raw = (isToday ? today : (history || []).find(d => d && d.date === date)) || (added.length ? {} : null);
   if (!raw) return null;
 
-  const adj = isToday ? { byItem: {}, bySession: {}, reviewed: new Set() } : dayAdjustments(ledger, date);
+  const adj = isToday ? { byItem: {}, bySession: {}, reviewed: new Set() } : dayAdjustments(entries, date);
   const dayStart = dayStartMs(date);
   const sessions = (raw.focusSessions || [])
     .map(session => {
@@ -123,7 +130,7 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
     return { kind, key, ledgerId: x.ledgerId || null, name: x.name || '', category: x.category || 'general', hours };
   };
   const tasks = (raw.goals || []).map(g => ({ ...item('task')(g), done: (g.progress || 0) >= 100, progress: g.progress || 0 }));
-  const quick = (raw.quickDone || []).map(item('quick'));
+  const quick = [...(raw.quickDone || []).map(item('quick')), ...added.map(a => ({ ...item('quick')(a), added: a.added }))];
   const distractions = (raw.distractions || []).map(item('distraction'));
 
   // Hours by life area. Distraction time counts toward its area, as it does
@@ -147,11 +154,22 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
   const givenByArea = Object.fromEntries(Object.entries(given100).map(([k, v]) => [k, v / 100]));
   const intentions = dayIntentionsOutcome(raw.focusIntentions, givenByArea);
 
-  // Hours logged by hand or set on a pill that day (task and quick win, not
-  // drift): ticks on the timeline at the moment they were logged (H7b). Not
-  // placed as blocks: when they were typed isn't when the work happened.
-  const logs = (ledger || [])
-    .filter(e => e && e.day === date && (e.source === 'hand' || e.source === 'edit') && e.delta100 > 0
+  // Time added by hand that says when it happened (js/core/hand-times.js):
+  // blocks on the timeline, beside the sessions. Kept apart from `sessions`,
+  // which feed focus %, good spells and best hours: this has no focus score.
+  const placed = handSpans(entries, date).map(p => ({
+    ...p,
+    minutes: (p.end - p.start) / 60000,
+    startMin: (p.start - dayStart) / 60000,
+    endMin: (p.end - dayStart) / 60000,
+    crossesMidnight: p.end > dayStart + 24 * 3600e3,
+  }));
+
+  // The rest of the hours logged by hand or set on a pill that day (task and
+  // quick win, not drift): ticks at the moment they were logged (H7b). Not
+  // blocks: when they were typed isn't when the work happened.
+  const logs = entries
+    .filter(e => (e.source === 'hand' || e.source === 'edit') && e.delta100 > 0 && !e.startedAt
       && (e.kind === 'task' || e.kind === 'quick') && Number.isFinite(e.at))
     .map(e => ({ at: e.at, atMin: (e.at - dayStart) / 60000, hours: e.delta100 / 100, name: e.name || '', kind: e.kind, category: e.category || 'general' }));
   // Journal entries, when they were written (recorded since 2026-12-11):
@@ -174,6 +192,7 @@ export function dayRecord(date, { history = [], today = null, ledger = [] } = {}
     totalHours: total100 / 100,
     driftedHours: drifted100 / 100,
     intentions, // null (none set) or { set, met, counted }
+    placed,
     logs,
     marks, // journal entry times, for goodSpells
     empty: !sessions.length && !tasks.length && !quick.length && !distractions.length
@@ -198,11 +217,21 @@ export function correctionPlan({ current, target, areaTotal }) {
   return { ok: true, delta100, before: cur / 100, after: want / 100, areaBefore: area / 100, areaAfter: (area + delta100) / 100 };
 }
 
-// Every day History can show, oldest first: the archive plus the open day.
-export function recordedDays(history = [], todayDate = null) {
+// Every day that holds something, oldest first: the archive, the open day, and
+// days only added to afterwards.
+export function recordedDays(history = [], todayDate = null, ledger = []) {
   const set = new Set((history || []).map(d => d && d.date).filter(Boolean));
+  addedDays(ledger).forEach(d => set.add(d));
   if (todayDate) set.add(todayDate);
   return [...set].sort();
+}
+
+// How far back a day can be opened even with nothing recorded on it, to add
+// what was forgotten: a year, or the first recorded day when that's earlier.
+export const DAYS_BACK = 365;
+export function earliestDay(days, todayDate) {
+  const limit = addDays(todayDate, -DAYS_BACK);
+  return days.length && days[0] < limit ? days[0] : limit;
 }
 
 // The recorded day before / after `date` (which need not be recorded itself),
@@ -215,6 +244,26 @@ export function stepDay(days, date, dir) {
     for (let i = 0; i < days.length; i++) if (days[i] > date) return days[i];
   }
   return null;
+}
+
+// Blocks drawn at least `leastMins` tall would cover each other when they are
+// short and close together (two 10-minute ones in a row), so those stand side
+// by side. Each block → { lane, lanes }: which column, out of how many.
+export function sideBySide(blocks, leastMins) {
+  const out = new Map();
+  let group = [], ends = [], until = -Infinity;
+  const close = () => { group.forEach(b => { out.get(b).lanes = ends.length; }); group = []; ends = []; };
+  [...blocks].sort((a, b) => a.startMin - b.startMin).forEach(b => {
+    if (b.startMin >= until) close();
+    const end = Math.max(b.endMin, b.startMin + leastMins), free = ends.findIndex(e => e <= b.startMin);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = end;
+    until = Math.max(until, end);
+    group.push(b);
+    out.set(b, { lane, lanes: 1 });
+  });
+  close();
+  return out;
 }
 
 // The stretches of the day the timeline draws. Whole hours around each
@@ -241,6 +290,20 @@ export function timelineStretches(sessions) {
   // Padding by at most one hour can't reach the next stretch: stretches are
   // at least GAP_FOLD_HOURS apart.
   out.forEach(r => { if (r.toHour - r.fromHour < MIN_STRETCH_HOURS) r.toHour = r.fromHour + MIN_STRETCH_HOURS; });
+  return out;
+}
+
+// The same stretches with some empty hours opened, to add something in them:
+// `ranges` ([{ fromHour, toHour }]) are drawn too, joined to what they touch.
+export function withOpened(stretches, ranges) {
+  const out = [];
+  [...stretches, ...ranges.map(r => ({ ...r, sessions: [] }))].sort((a, b) => a.fromHour - b.fromHour).forEach(r => {
+    const last = out[out.length - 1];
+    if (last && r.fromHour <= last.toHour) {
+      last.toHour = Math.max(last.toHour, r.toHour);
+      last.sessions.push(...r.sessions);
+    } else out.push({ ...r, sessions: [...r.sessions] });
+  });
   return out;
 }
 

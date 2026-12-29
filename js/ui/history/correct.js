@@ -42,19 +42,20 @@ function choices(rec, getCategoryById) {
     const ses = s.session;
     const name = ses.goalName || 'Focus session';
     const category = ses.category || 'general';
-    // The task the session's time went to, if it's on that day.
-    const task = rec.tasks.find(t => t.name === name) || null;
+    // What the session's time went to, if it's on that day: its task, or its
+    // Done Today entry when it wasn't on a Top 5 task.
+    const task = (ses.quick ? rec.quick.find(q => q.ledgerId && q.ledgerId === ses.doneId) : rec.tasks.find(t => t.name === name)) || null;
     const item = task || { name, category, ledgerId: null };
     out.push({
       id: `session:${s.key}`,
       label: label({ name, category }, ' (auto-closed session)'),
-      kind: 'task', item, task, sessionKey: s.key, current: s.minutes / 60,
+      kind: ses.quick ? 'quick' : 'task', item, task, sessionKey: s.key, current: s.minutes / 60,
     });
   });
   return out;
 }
 
-export function openCorrection({ rec, sessionKey = null, longDate, getCategoryById, onSave }) {
+export function openCorrection({ rec, sessionKey = null, entity = null, longDate, getCategoryById, onSave }) {
   const options = choices(rec, getCategoryById);
   if (!options.length) return;
 
@@ -193,10 +194,12 @@ export function openCorrection({ rec, sessionKey = null, longDate, getCategoryBy
 
   overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
 
-  what.value = (sessionKey && options.find(o => o.sessionKey === sessionKey)?.id) || options[0].id;
+  // Opened from a session, or from an item's time on the timeline (`entity`).
+  const asked = options.find(o => (sessionKey ? o.sessionKey === sessionKey : entity && !o.sessionKey && o.item.ledgerId === entity));
+  what.value = (asked || options[0]).id;
   setTime(chosen().current);
   update();
   document.body.appendChild(overlay);
   // preventScroll: focusing must not scroll the page behind (§ Modals).
-  (sessionKey ? hours : what).focus({ preventScroll: true });
+  (asked ? hours : what).focus({ preventScroll: true });
 }

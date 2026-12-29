@@ -1,48 +1,41 @@
 // Time logging integrity.
 //
 // Two things worth guarding:
-//   1. The time-add ring is *staged* — nothing reaches the task until "Add".
+//   1. The time picker is *staged* — nothing reaches the task until "Add".
 //      Dismissing must add nothing; a regression here logs phantom hours.
 //   2. category.totalHours is a running accumulator that is never recomputed
 //      from history, so a double-count is permanent corruption.
-import { runSuite, addGoal, getGoals, getCategoryHours, booted } from './harness.mjs';
+import { runSuite, addGoal, getGoals, getCategoryHours, booted, pickTime } from './harness.mjs';
 
-// Opening the time ring, tapping a chip, Add, delete and undo all run inside
-// their click or key handler (js/ui/focus-mode.js, time-ring.js, app.js):
+// Opening the Add time window, picking time, Add, delete and undo all run inside
+// their click or key handler (js/ui/add-time.js, time-picker.js, app.js):
 // each is done when the call returns, so nothing below waits for them.
 
-const openRing = async (page, name) => {
+const openWindow = async (page, name) => {
   await page.evaluate((n) => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes(n));
-    (row.querySelector('.btn-focus') || row.querySelector('[class*="focus"]')).click();
+    row.querySelector('.goal-hours-pill').click();
   }, name);
-};
-
-const tapChip = async (page, label) => {
-  await page.evaluate((l) => {
-    [...document.querySelectorAll('.time-ring-chip')]
-      .find((c) => c.textContent.trim() === l).click();
-  }, label);
 };
 
 const round = (n) => Math.round(n * 100) / 100;
 
-const ringAmount = (page) =>
-  page.evaluate(() => document.querySelector('.time-ring-amount').textContent);
+const amountShown = (page) =>
+  page.evaluate(() => document.querySelector('.time-picker-amount').textContent);
 
-await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
+await runSuite('Hours + Add time integrity', 8303, async ({ page, check }) => {
   await addGoal(page, 'Write the report');
   const catOf = (page) => page.evaluate(() =>
     window.DayByDayApp.getGoals().find((g) => g.name === 'Write the report').category || 'general');
   const cat = await catOf(page);
   const before = await getCategoryHours(page, cat);
 
-  // ── 1. Staged: chips accumulate but commit nothing ──
-  await openRing(page, 'Write the report');
-  await tapChip(page, '30m');
-  await tapChip(page, '1h');
-  check('ring shows the staged total', await ringAmount(page), '1h 30m');
+  // ── 1. Staged: picking commits nothing ──
+  await openWindow(page, 'Write the report');
+  await pickTime(page, 30);
+  await pickTime(page, 90);
+  check('the amount is what was picked last, not a sum', await amountShown(page), '1h 30m');
   check('nothing committed to the task yet',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
 
@@ -53,52 +46,17 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
   await page.waitForSelector('.focus-modal', { state: 'detached' });
   check('dismissing with ✕ adds nothing',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
-  await openRing(page, 'Write the report');
-  await tapChip(page, '1h');
+  await openWindow(page, 'Write the report');
+  await pickTime(page, 60);
   await page.keyboard.press('Escape');
   check('Escape closes the modal, like every other modal', !!(await page.$('.focus-modal')), false);
-  // …except from the logged-hours box, where Escape cancels the edit (as the
-  // same box on a task row does); the next Escape closes.
-  await openRing(page, 'Write the report');
-  await page.click('.focus-modal-hours-pill');
-  await page.waitForSelector('.focus-modal-hours-pill input');
-  await page.keyboard.press('Escape');
-  check('Escape in the hours box only cancels the edit', {
-    modal: !!(await page.$('.focus-modal')), editing: !!(await page.$('.focus-modal-hours-pill input')),
-  }, { modal: true, editing: false });
-  await page.keyboard.press('Escape');
-  check('…and the next Escape closes', !!(await page.$('.focus-modal')), false);
-
-  // The hours box itself (js/ui/time-ring.js makeInlineHoursEditor): Escape
-  // throws a typed value away, Enter keeps it, and either way the box goes.
-  // In the modal the box once stayed open after Enter, and ignored Escape.
-  const hoursNow = async () => (await getGoals(page)).find((g) => g.name === 'Write the report').hours;
-  const rowPill = '#goals-list .task-item:has-text("Write the report") .goal-hours-pill';
-  await page.click(rowPill);
-  await page.fill(`${rowPill} input`, '5');
-  await page.keyboard.press('Escape');
-  check('task row: Escape discards a typed value, and the box goes', [await hoursNow(), !!(await page.$(`${rowPill} input`))], [0, false]);
-  await openRing(page, 'Write the report');
-  await page.click('.focus-modal-hours-pill');
-  await page.fill('.focus-modal-hours-pill input', '5');
-  await page.keyboard.press('Escape');
-  check('modal: Escape discards a typed value, and the box goes', [await hoursNow(), !!(await page.$('.focus-modal-hours-pill input'))], [0, false]);
-  await page.click('.focus-modal-hours-pill');
-  await page.fill('.focus-modal-hours-pill input', '0.5');
-  await page.keyboard.press('Enter');
-  check('modal: Enter keeps it, and the box goes', [await hoursNow(), !!(await page.$('.focus-modal-hours-pill input'))], [0.5, false]);
-  await page.click('.focus-modal-hours-pill');
-  await page.fill('.focus-modal-hours-pill input', '0');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
   check('dismissing with Escape adds nothing',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 0);
   check('dismissing does not touch category totals', await getCategoryHours(page, cat), before);
 
   // ── 2. Committing adds exactly once ──
-  await openRing(page, 'Write the report');
-  await tapChip(page, '1h');
-  await tapChip(page, '30m');
+  await openWindow(page, 'Write the report');
+  await pickTime(page, 90);
   await page.click('.focus-add-time-btn');
   check('Add commits the staged amount',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 1.5);
@@ -106,8 +64,8 @@ await runSuite('Hours + time ring integrity', 8303, async ({ page, check }) => {
     round(await getCategoryHours(page, cat) - before), 1.5);
 
   // ── 3. A second pass accumulates, it does not double-count ──
-  await openRing(page, 'Write the report');
-  await tapChip(page, '30m');
+  await openWindow(page, 'Write the report');
+  await pickTime(page, 30);
   await page.click('.focus-add-time-btn');
   check('second commit accumulates on the task',
     (await getGoals(page)).find((g) => g.name === 'Write the report').hours, 2);
@@ -131,9 +89,9 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   const undo = () => page.keyboard.press('Control+z');
   const goalCat = (name) => page.evaluate((n) =>
     window.DayByDayApp.getGoals().find((g) => g.name === n).category || 'general', name);
-  const addHoursToGoal = async (name, chip) => {
-    await openRing(page, name);
-    await tapChip(page, chip);
+  const addHoursToGoal = async (name, mins) => {
+    await openWindow(page, name);
+    await pickTime(page, mins);
     await page.click('.focus-add-time-btn');
   };
   const deleteIn = (listSel, name) => page.evaluate(({ sel, n }) => {
@@ -145,10 +103,10 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   const qBefore = await getCategoryHours(page, 'general');
   await page.click('#add-quick-btn');
   await page.fill('.quick-add-input', 'Fixed the sink');
-  await page.fill('.quick-add-hours-input', '2');
+  await pickTime(page, 120);
   await page.click('.quick-add-actions .btn-primary');
-  // Exactly that name: a late focus timer once sent the "2" into the name
-  // field ("Fixed the sink2", no hours). See focusFirstField in js/ui/modals.js.
+  // Exactly that name: a late focus timer once sent a digit into the name
+  // field ("Fixed the sink2"). See focusFirstField in js/ui/modals.js.
   check('the quick win keeps the name typed for it', await page.evaluate(() =>
     window.DayByDayApp.getState().quickDone.map((q) => q.name)), ['Fixed the sink']);
   check('logging a quick win adds its hours', round(await getCategoryHours(page, 'general') - qBefore), 2);
@@ -166,7 +124,7 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   await addGoal(page, 'Plan the trip');
   const tripCat = await goalCat('Plan the trip');
   const gBefore = await getCategoryHours(page, tripCat);
-  await addHoursToGoal('Plan the trip', '1h');
+  await addHoursToGoal('Plan the trip', 60);
   check('goal hours reach the area', round(await getCategoryHours(page, tripCat) - gBefore), 1);
 
   await deleteIn('#goals-list .task-item', 'Plan the trip');
@@ -179,7 +137,7 @@ await runSuite('Hours: deletes and undo', 8307, async ({ page, check }) => {
   await addGoal(page, 'Send the invoice');
   const invCat = await goalCat('Send the invoice');
   const cBefore = await getCategoryHours(page, invCat);
-  await addHoursToGoal('Send the invoice', '30m');
+  await addHoursToGoal('Send the invoice', 30);
   await page.evaluate(() => {
     const row = [...document.querySelectorAll('#goals-list .task-item')]
       .find((r) => r.textContent.includes('Send the invoice'));

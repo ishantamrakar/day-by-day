@@ -28,10 +28,10 @@ export function configureStorage({ get, set }) {
 // throws in makeEntry rather than writing an entry nobody can classify.
 export const SOURCES = [
   'timer',       // a focus session's wrap-up (and its shared-time shares)
-  'hand',        // time ring / Add time / quick-done modal / typed distraction hours
-  'edit',        // an hours pill set to a new value
+  'hand',        // added by hand: the Add time window, the finished-task window
+  'edit',        // an hours pill typed over (until 2026-12-26; kept for old entries)
   'auto-closed', // a session retired on its own day (js/core/sessions.js)
-  'delete',      // an item or a focus session deleted
+  'delete',      // an item, a focus session or one added time (`of`) deleted
   'undo',        // the reverse of a delete
   'move',        // hours following an item to another life area
   'opening',     // the balance written the first time the ledger runs
@@ -40,6 +40,8 @@ export const SOURCES = [
   // entry here, never an edit of the archive (maintainer).
   'correction',  // hours on a past day corrected, with the user's reason (note)
   'review',      // an auto-closed session looked at and kept as is (0h)
+  'past',        // something done on a past day, added on History afterwards (2026-12-28, js/core/additions.js)
+  'placed',      // when an 'about' time really happened (0h; `of`: its entry, js/core/hand-times.js)
 ];
 
 // What an entry is about. 'area' is only the opening balance of a life area:
@@ -72,7 +74,7 @@ export function ensureLedgerId(item) {
 // noArea: the entry changes the item only (the area already holds the hours:
 // opening balances of today's items). noItem: the area only (an area's
 // opening balance, or hours following an item to another area).
-export function makeEntry({ at = Date.now(), day, kind, entity = null, name = '', category, delta100, source, sessionId, note, noArea, noItem }) {
+export function makeEntry({ at = Date.now(), day, kind, entity = null, name = '', category, delta100, source, sessionId, note, noArea, noItem, span, of }) {
   if (!SOURCES.includes(source)) throw new Error(`ledger: unknown source "${source}"`);
   if (!KINDS.includes(kind)) throw new Error(`ledger: unknown kind "${kind}"`);
   if (!Number.isInteger(delta100)) throw new Error('ledger: delta100 must be whole hundredths');
@@ -81,6 +83,13 @@ export function makeEntry({ at = Date.now(), day, kind, entity = null, name = ''
   if (note) e.note = note;
   if (noArea) e.noArea = true;
   if (noItem) e.noItem = true;
+  if (of) e.of = of; // the entry a 'delete' takes away, its 'undo' puts back, or a 'placed' says when
+  // When hand-added time happened, if it's known (js/core/hand-times.js).
+  if (span) {
+    e.startedAt = span.start;
+    e.endedAt = span.end;
+    if (span.about) e.about = true;
+  }
   return e;
 }
 

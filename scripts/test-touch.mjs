@@ -108,11 +108,12 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.waitForFunction(() => !document.documentElement.classList.contains('booting') && performance.now() > 1500);
   check('reloading never shows the drawer, not for a frame', await p.evaluate(() => window.__drawerSeen.length), 0);
 
-  check('touch: ⋯ shown, hover buttons hidden', await p.evaluate(() => ({
+  check('touch: ⋯ and play shown, hover buttons hidden', await p.evaluate(() => ({
     menu: getComputedStyle(document.querySelector('#goals-list .row-menu-btn')).display !== 'none',
-    focus: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
+    play: getComputedStyle(document.querySelector('#goals-list .task-focus-btn')).display !== 'none',
+    remove: getComputedStyle(document.querySelector('#goals-list .task-delete')).display !== 'none',
     handle: getComputedStyle(document.querySelector('#goals-list .task-drag-handle')).display !== 'none',
-  })), { menu: true, focus: false, handle: false });
+  })), { menu: true, play: true, remove: false, handle: false });
 
   check('nothing runs off the side of the screen', await p.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -276,9 +277,9 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 6, stepMs: 40, holdMs: 250 });
   check('a short slow drag snaps back closed',
     { open: await drawerOpen(p), settled: await drawerSettled(p) }, { open: false, settled: true });
-  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 3, stepMs: 16 });
+  await swipe(cdp, p, plain, [plain[0] + 60, plain[1]], { steps: 3, stepMs: 16, holdMs: 0 });
   check('…but the same distance flicked fast opens it', await drawerOpen(p), true);
-  await swipe(cdp, p, [250, 300], [190, 300], { steps: 3, stepMs: 16 });
+  await swipe(cdp, p, [250, 300], [190, 300], { steps: 3, stepMs: 16, holdMs: 0 });
   check('…and a quick short flick left closes it', await drawerOpen(p), false);
   await swipe(cdp, p, [Math.round(W * 0.6), plain[1]], [W - 10, plain[1]]);
   check('a swipe starting past the left 40% doesn\'t open it', await drawerOpen(p), false);
@@ -357,7 +358,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   await p.evaluate(() => document.querySelector('#goals-list .task-item .row-menu-btn').click());
   await p.waitForSelector('.row-menu-overlay', { timeout: 5000 });
   await swipe(cdp, p, [24, 200], [220, 205]);
-  await swipe(cdp, p, [24, 200], [100, 205], { steps: 3, stepMs: 10 });
+  await swipe(cdp, p, [24, 200], [100, 205], { steps: 3, stepMs: 10, holdMs: 0 });
   check('no swipe opens the drawer while the ⋯ menu is open', await drawerOpen(p), false);
   await p.evaluate(() => document.querySelector('.row-menu-cancel').click());
   await p.waitForSelector('.row-menu-overlay', { state: 'detached', timeout: 5000 });
@@ -365,8 +366,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
 
   console.log('  — focus mode\'s entry screens');
   await seed(p, { date: today(), goals: [{ name: 'Report', hours: 0, progress: 0, category: 'career' }] });
-  await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await menu(p, goalRow('Report'), 'Start focus');
   await p.waitForSelector('.focus-skip-btn:text-is("Skip intention")');
   // iPhone Safari zooms the page into any field under 16px when it's tapped.
   check('text fields are 16px (no zoom on tap)', await p.evaluate(() =>
@@ -417,8 +417,7 @@ await runSuite('Phones: the row menu and layout', 8318, async ({ page, check }) 
   // Fake timers from here, to skip the idle minute. Installed before the
   // session starts, so its idle interval and Date.now() are both faked.
   await p.clock.install({ time: noonToday() });
-  await menu(p, goalRow('Report'), 'Focus / Add time');
-  await p.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].find((x) => /focus mode/i.test(x.textContent))?.click());
+  await menu(p, goalRow('Report'), 'Start focus');
   await p.clock.runFor(700);
   await p.fill('.focus-intention-input', 'Draft the intro');
   await p.evaluate(() => [...document.querySelectorAll('.focus-fullscreen-overlay button')].find((x) => /next|continue/i.test(x.textContent))?.click());

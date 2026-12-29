@@ -635,8 +635,8 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 /* The card's icon (Phosphor, 2026-12-15; emoji before), in the card's
    colour: the same inks as the + sheet's tiles. Top 5's target is red, like
    the dart it replaced (maintainer, 2026-12-15). */
-#goals-section .card-chip { color: var(--danger); }
-#done-section .card-chip { color: var(--accent); }
+#goals-section :is(.card-chip, .card-slim-icon) { color: var(--danger); }
+#done-section :is(.card-chip, .card-slim-icon) { color: var(--accent); }
 
 /* A life area's icon (js/ui/area-icon.js): Phosphor duotone in the area's
    colour. Area colours are data, the same in every theme; on dark a little
@@ -711,11 +711,33 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
   line-height: 1.3;
 }
 
-/* === Progressive cards (js/ui/card-fold.js) ===
-   5 to Avoid, Journal, Backlog and This week, while empty, are one slim row:
-   the card's icon, its title, a + (or This week's caret). The row is a
-   button inside an h2, so the card keeps its heading. Its drag handle stays:
-   folded cards reorder like any other (docs/drag-drop.md). */
+/* === Folding cards (js/ui/card-fold.js) ===
+   Folded by hand, or by itself while empty, a card is one slim row: its
+   icon, its title, what's inside in a few words, a caret (a + where a tap
+   starts adding). The row is a button inside an h2, so the card keeps its
+   heading. Its drag handle stays: folded cards reorder like any other
+   (docs/drag-drop.md). */
+/* The caret in an open card's corner: 44px to tap, a quiet 32px tile to see. */
+.card-fold-btn {
+  position: absolute;
+  top: 2px;
+  right: 10px;   /* in line with the folded row's caret */
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.card-fold-btn > .icon { box-sizing: content-box; padding: 8px; border-radius: 10px; transform: rotate(180deg); }
+.card-fold-btn:hover > .icon { color: var(--text); background: rgba(var(--ink-rgb), 0.05); }
+.card-fold-btn:focus { outline: none; }
+.card-fold-btn:focus-visible > .icon { outline: 2px solid var(--primary); }
 .card.card-folded { padding: 0; }
 .card-folded > :not(.card-slim):not(.card-drag-handle) { display: none; }
 .card-slim { margin: 0; font-size: inherit; }
@@ -749,10 +771,18 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 }
 :root[data-theme="dark"] .card-slim-icon { border-color: rgba(var(--ink-rgb), 0.09); }
 .card-slim-title {
-  flex: 1;
-  min-width: 0;
+  flex-shrink: 0;
   font-size: var(--fs-body);
   font-weight: 600;
+}
+.card-slim-words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 .card-slim-action {
   display: flex;
@@ -970,29 +1000,6 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
   font-weight: 500;
 }
 
-.hours-input {
-  width: 64px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  font-size: var(--fs-small);
-  font-family: var(--font);
-  text-align: center;
-  background: rgba(var(--glass-rgb), 0.9);
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.hours-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-glow);
-}
-
-.distraction .hours-input:focus {
-  border-color: var(--ring-distraction);
-  box-shadow: 0 0 0 3px rgba(var(--ring-distraction-rgb), 0.2);
-}
-
 .progress-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -1050,16 +1057,17 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
 @media (min-width: 801px) {
   #goals-list .task-item {
     position: relative;
-    flex-direction: row;
+    flex-flow: row wrap; /* a narrow column: the controls take a second line, not the name's room */
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 12px 14px 12px 28px;
   }
-  #goals-list .task-top-row { flex: 1; min-width: 0; gap: 10px; }
+  #goals-list .task-top-row { flex: 1 1 128px; min-width: 0; gap: 10px; }
   #goals-list .task-drag-handle { position: absolute; left: 4px; top: calc(50% - 12px); padding: 4px 2px; }
   #goals-list .task-logging-row {
     flex-shrink: 0;
     flex-wrap: nowrap;
+    margin-left: auto;
     gap: 8px;
     padding-top: 0;
     border-top: 0;
@@ -1093,9 +1101,7 @@ html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene)
     opacity: 0;
     transition: opacity var(--transition);
   }
-  /* The tour points at the focus button (js/ui/tour-steps.js): shown then too. */
-  #goals-list .task-item:is(:hover, :focus-within) .task-row-tools,
-  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; pointer-events: auto; }
+  #goals-list .task-item:is(:hover, :focus-within) .task-row-tools { opacity: 1; pointer-events: auto; }
   #goals-list .task-row-tools > * { height: 22px; min-width: 22px; padding-block: 0; }
   #goals-list .task-item:focus-within .in-row-menu { opacity: 1; }
 }
@@ -1449,7 +1455,7 @@ footer {
 .card-drag-handle {
   position: absolute;
   top: 10px;
-  right: 12px;
+  right: 54px;   /* left of the fold caret */
   font-size: var(--fs-small);
   color: var(--text-muted);
   cursor: grab;
@@ -1720,6 +1726,8 @@ footer {
 
 /* Hours badge on quick items — clickable to edit, orange/yellow palette */
 .done-hours-badge {
+  font-family: var(--font);
+  border: none;
   font-size: var(--fs-label);
   font-weight: 600;
   color: var(--secondary-deep);
@@ -1742,18 +1750,6 @@ footer {
 .done-hours-badge:hover {
   background: rgba(var(--secondary-rgb), 0.2);
   color: var(--secondary-deep-hover);
-}
-
-.done-hours-input {
-  width: 48px;
-  font-size: var(--fs-small);
-  font-family: var(--font);
-  padding: 0 4px;
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  outline: none;
-  text-align: center;
 }
 
 /* Shared pill style for small inline buttons */
@@ -4252,6 +4248,13 @@ html.booting #main-content { transition: none !important; }
   color: var(--primary);
 }
 
+/* Something new, or one of today's tasks (History's add window). */
+.quick-add-modal:has(.time-picker) { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.quick-add-task-row .quick-add-dest-chip { max-width: 100%; }
+.quick-add-task-row .quick-add-dest-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-add-input:disabled { opacity: 0.6; }
+.quick-add-dest-row[inert] { opacity: 0.6; }
+
 /* Repeatable toggle row */
 .quick-add-repeat-row {
   display: flex;
@@ -4330,6 +4333,15 @@ html.booting #main-content { transition: none !important; }
   justify-content: flex-end;
 }
 
+.quick-add-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.quick-add-pill > svg:last-child { opacity: 0.55; transition: transform 0.15s; }
+.quick-add-pill[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.quick-add-pill:disabled { opacity: 0.6; cursor: default; }
+.quick-add-pill:disabled > svg:last-child { display: none; }
+.quick-add-pills ~ .quick-add-dest-row { margin: 8px 0 0; }
+.quick-add-pills ~ .quick-add-dest-row[hidden] { display: none; }
+.quick-add-delete { margin-right: auto; color: var(--danger-deep); }
+
 /* === Log Done modal extras === */
 .add-quick-btn-wrap {
   position: relative;
@@ -4381,24 +4393,6 @@ html.booting #main-content { transition: none !important; }
   color: var(--text-muted);
   font-weight: 500;
 }
-
-.quick-add-hours-input {
-  width: 80px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  font-family: var(--font);
-  background: rgba(var(--glass-rgb), 0.9);
-  text-align: right;
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-.quick-add-hours-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-glow);
-}
-
 
 /* Completed count badge on sidebar cat card */
 .sidebar-cat-completed {
@@ -4626,6 +4620,17 @@ html.booting #main-content { transition: none !important; }
   color: var(--primary);
 }
 
+/* Start focus → Something else (js/ui/focus-anything.js): the areas are the
+   whole question here, so their chips are big enough for a thumb. */
+.focus-anything-areas { gap: 8px; margin: 0 0 16px; }
+.focus-anything-areas .task-modal-cat-chip {
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 22px;
+  font-size: var(--fs-small);
+}
+.focus-anything-start:disabled { opacity: 0.5; cursor: default; }
+
 /* === Task modal: theme option ===
    openTaskDetailModal({ theme: { accent, dark } }). --modal-accent tints the
    primary button, toggle and focus ring; .task-modal--dark is the same modal
@@ -4715,6 +4720,7 @@ html.booting #main-content { transition: none !important; }
    ============================================================ */
 
 .goal-hours-pill {
+  font-family: var(--font);
   display: inline-flex;
   align-items: center;
   font-size: var(--fs-label);
@@ -4748,41 +4754,36 @@ html.booting #main-content { transition: none !important; }
   border-color: rgba(var(--accent-rgb), 0.3);
 }
 
-/* In the focus modal — slightly larger */
-.focus-modal-hours-pill {
-  font-size: var(--fs-small);
-  padding: 4px 12px;
-  margin-bottom: 4px;
-}
-
 /* ============================================================
    FOCUS BUTTON — on task rows
    ============================================================ */
 
+/* Always there; filled on the first task only (js/ui/tasks.js). */
 .task-focus-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(var(--primary-rgb), 0.2);
-  background: rgba(var(--primary-rgb), 0.06);
+  border: none;
+  background: rgba(var(--primary-rgb), 0.07);
   color: var(--primary);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--transition), background var(--transition), transform var(--transition);
   flex-shrink: 0;
+  transition: background var(--transition), color var(--transition);
 }
-
-.task-item:hover .task-focus-btn {
-  opacity: 1;
-}
-
-.task-focus-btn:hover {
-  background: rgba(var(--primary-rgb), 0.14);
-  border-color: var(--primary);
-  transform: scale(1.1);
+.task-focus-btn:hover { background: rgba(var(--primary-rgb), 0.18); }
+.task-focus-btn .icon { margin-left: 1px; } /* a triangle looks left of its middle */
+.task-focus-btn--first { background: var(--action); color: var(--on-color); }
+.task-focus-btn--first:hover { background: var(--primary); }
+.task-focus-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A finger's room around both, without growing the row. */
+@media (hover: none) {
+  .goal-hours-pill { position: relative; }
+  :is(.task-focus-btn, .goal-hours-pill)::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; min-width: 40px; transform: translateY(-50%); }
 }
 
 /* ============================================================
@@ -4882,232 +4883,209 @@ html.booting #main-content { transition: none !important; }
   line-height: 1.35;
 }
 
-/* .focus-modal-hours replaced by .goal-hours-pill.focus-modal-hours-pill */
-
-.focus-modal-chips-section {
-  margin-bottom: 20px;
-}
-
-.focus-modal-chips-label {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 10px;
-}
-
-/* ============================================================
-   TIME ADD RING
-   A staged time picker: the ring shows only what this interaction is about
-   to log, starting at zero. One full turn = 1 hour; whole hours collect as
-   pips beneath. Chips feed it, dragging scrubs it either way.
-   ============================================================ */
-.time-ring-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.time-ring-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.time-ring-dial {
-  position: relative;
-  width: 128px;
-  height: 128px;
-}
-
-.time-ring-dial--bump {
-  animation: time-ring-bump 0.34s cubic-bezier(0.34,1.56,0.64,1);
-}
-
-@keyframes time-ring-bump {
-  0%   { transform: scale(1); }
-  38%  { transform: scale(1.055); }
-  100% { transform: scale(1); }
-}
-
-.time-ring {
-  width: 128px;
-  height: 128px;
-  display: block;
-  touch-action: none;          /* dragging the ring must not scroll the modal */
-  cursor: grab;
-}
-
-.time-ring-wrap--dragging .time-ring { cursor: grabbing; }
-
-.time-ring:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 4px;
-  border-radius: 50%;
-}
-
-.time-ring-track {
-  fill: none;
-  stroke: rgba(var(--primary-rgb), 0.12);
-  stroke-width: 10;
-}
-
-.time-ring-fill {
-  fill: none;
-  stroke: var(--primary);
-  stroke-width: 10;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.32s cubic-bezier(0.4,0,0.2,1);
-}
-
-.time-ring-wrap--dragging .time-ring-fill {
-  transition: none;            /* scrubbing must track the finger exactly */
-}
-
-.time-ring-knob {
-  fill: var(--on-color);
-  stroke: var(--primary);
-  stroke-width: 3;
-  transition: opacity 0.2s;
-}
-
-.time-ring-wrap--dragging .time-ring-knob { r: 7; }
-
-/* At zero the knob sits at 12 o'clock as the "you can drag this" cue, so it
-   stays visible — just quieter until there's something staged. */
-.time-ring-wrap--empty .time-ring-knob {
-  stroke: rgba(var(--primary-rgb), 0.45);
-}
-
-.time-ring-centre {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;        /* the ring beneath owns the drag */
-}
-
-.time-ring-amount {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.time-ring-wrap--empty .time-ring-amount { color: var(--text-muted); }
-
-.time-ring-caption {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-top: 1px;
-}
-
-/* One pip per completed hour — a 3h log shouldn't look like a bare ring. */
-.time-ring-pips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 10px;
-}
-
-.time-ring-pip {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  animation: time-ring-pip-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
-}
-
-@keyframes time-ring-pip-in {
-  from { transform: scale(0); }
-  to   { transform: scale(1); }
-}
-
-.time-ring-pip-label {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  color: var(--primary);
-  margin-left: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Five presets on one row — wrapping orphans the last chip. */
-.time-ring-chips {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: nowrap;
-}
-
-/* Preset chip carrying a mini dial filled to its fraction of an hour. */
-.time-ring-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+/* What the task has already: one line, its times on Change. */
+.add-time-logged:empty { display: none; }
+.add-time-logged { font-size: var(--fs-small); color: var(--text-muted); }
+.add-time-logged-head { display: flex; align-items: center; gap: 12px; }
+.add-time-link {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
   font-family: var(--font);
-  font-size: var(--fs-label);
+  font-size: var(--fs-small);
   font-weight: 600;
-  padding: 6px 10px 6px 7px;
-  white-space: nowrap;
-  border-radius: 20px;
-  border: 1.5px solid rgba(var(--primary-rgb), 0.22);
-  background:
-    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.06) 100%),
-    rgba(var(--primary-rgb), 0.07);
   color: var(--primary);
   cursor: pointer;
-  transition: all var(--transition);
 }
-
-.time-ring-chip:hover {
-  border-color: var(--primary);
-  transform: translateY(-1px);
+.add-time-list { list-style: none; max-height: 168px; overflow-y: auto; overscroll-behavior: contain; }
+.add-time-list li { display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid rgba(var(--ink-rgb), 0.07); }
+.add-time-list-when { flex: 1; min-width: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.add-time-gone .add-time-list-when, .add-time-gone .add-time-list-hours { color: var(--text-muted); }
+.add-time-remove {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
 }
+.add-time-remove:hover { background: rgba(var(--danger-rgb), 0.1); color: var(--danger-deep); }
+.add-time-note { padding-top: 6px; font-size: var(--fs-label); }
 
-.time-chip-dial { flex-shrink: 0; }
-
-.time-chip-dial-track {
-  fill: none;
-  stroke: rgba(var(--primary-rgb), 0.22);
-  stroke-width: 3;
+/* ============================================================
+   TIME PICKER: how long, then when. The one way time is entered
+   by hand (js/ui/time-picker.js).
+   ============================================================ */
+.time-picker { margin: 18px 0 20px; }
+.time-picker-amount-row { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.time-picker-amount {
+  min-width: 128px;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
-
-.time-chip-dial-fill {
-  fill: none;
-  stroke: var(--primary);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-/* Two-action footer: focus mode (secondary) beside the commit button. */
-.focus-modal-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.focus-modal-actions .focus-enter-btn--secondary {
-  flex: 1;
-  background: rgba(var(--primary-rgb), 0.07);
+.time-picker--empty .time-picker-amount { color: var(--text-muted); }
+.time-picker-step {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(var(--primary-rgb), 0.08);
   color: var(--primary);
-  border-color: rgba(var(--primary-rgb), 0.22);
+  cursor: pointer;
+  touch-action: manipulation;   /* quick taps must not zoom the page */
 }
+.time-picker-step:hover:not(:disabled) { background: rgba(var(--primary-rgb), 0.16); }
+.time-picker-step:disabled { opacity: 0.35; cursor: default; }
+.time-picker-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 16px; }
+.time-chip {
+  min-height: 40px;
+  border: 1.5px solid rgba(var(--primary-rgb), 0.22);
+  border-radius: 20px;
+  background: rgba(var(--primary-rgb), 0.06);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+.time-chip:hover { border-color: var(--primary); }
+.time-chip[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-color); }
+:is(.time-chip, .time-picker-step, .add-time-link, .add-time-remove, .add-time-focus, .goal-hours-pill, .done-hours-badge):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The strip's height, kept while it isn't there. */
+.time-picker-when { min-height: 119px; display: grid; align-items: center; }
 
-.focus-modal-actions .focus-enter-btn--secondary:hover {
-  background: rgba(var(--primary-rgb), 0.14);
-  border-color: var(--primary);
+/* Nothing picked yet: the other thing you may have come for. */
+.add-time-now { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: var(--fs-small); color: var(--text-muted); }
+.add-time-now[hidden] { display: none; }
+.add-time-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid rgba(var(--primary-rgb), 0.28);
+  border-radius: 22px;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
 }
+.add-time-focus:hover { background: rgba(var(--primary-rgb), 0.08); border-color: var(--primary); }
+
+/* When it happened: today as a slim strip, the time being added
+   as a block on it (js/ui/day-strip.js). */
+.day-strip { width: 100%; margin-top: 18px; --cat-color: var(--primary); }
+.day-strip[hidden] { display: none; }
+.day-strip-track {
+  position: relative;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(var(--ink-rgb), 0.05);
+  touch-action: none;          /* dragging the block must not scroll the modal */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The time scale, narrower than the track by a grip's room at each end. */
+.day-strip-plane { position: absolute; top: 0; bottom: 0; left: 22px; right: 22px; }
+.day-strip-busy, .day-strip-span { position: absolute; top: 5px; bottom: 5px; }
+.day-strip-busy { min-width: 3px; border-radius: 6px; background: var(--cat-color); opacity: 0.22; }
+.day-strip-span { min-width: 6px; }
+.day-strip-span[hidden] { display: none; }
+/* Ties the grips to a block too short to touch them. */
+.day-strip-span::before, .day-strip-span::after { content: ''; position: absolute; top: calc(50% - 1px); height: 2px; left: min(0px, 50% - 15px); right: 100%; background: var(--cat-color); pointer-events: none; }
+.day-strip-span::after { left: 100%; right: min(0px, 50% - 15px); }
+.day-strip--about .day-strip-span::before, .day-strip--about .day-strip-span::after { opacity: 0.5; }
+.day-strip-block { position: absolute; inset: 0; border-radius: 6px; background: var(--cat-color); cursor: grab; }
+/* Not confirmed: an outline, faintly filled. */
+.day-strip--about .day-strip-block {
+  background: color-mix(in srgb, var(--cat-color) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--cat-color);
+}
+/* What takes hold: the middle is never under 26px and each grip has 40px,
+   mostly outside the block, so 10 minutes on a phone (7px) can still be moved
+   and still be stretched. The two 13px below belong together. The right
+   grip's reach ends inside the window's 28px padding: further out and the
+   window scrolls sideways. */
+.day-strip-block::before { content: ''; position: absolute; top: -5px; bottom: -5px; left: min(0px, 50% - 13px); right: min(0px, 50% - 13px); }
+.day-strip-grip { position: absolute; top: -5px; bottom: -5px; right: max(100% - 8px, 50% + 13px); width: 40px; z-index: 1; cursor: ew-resize; }
+.day-strip-grip--end { right: auto; left: max(100% - 8px, 50% + 13px); }
+.day-strip-grip::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 10px;
+  height: 26px;
+  margin-top: -13px;
+  box-sizing: border-box;
+  border: 2px solid var(--cat-color);
+  border-radius: 5px;
+  background: var(--on-color);
+  box-shadow: 0 1px 4px rgba(var(--shadow-rgb), 0.22);
+}
+.day-strip-grip--end::before { right: auto; left: 2px; }
+.day-strip-grip:hover::before { background: color-mix(in srgb, var(--cat-color) 30%, var(--on-color)); }
+.day-strip--dragging, .day-strip--dragging .day-strip-block { cursor: grabbing; }
+.day-strip--sizing, .day-strip--sizing .day-strip-block { cursor: ew-resize; }
+:is(.day-strip-block, .day-strip-grip):focus { outline: none; }
+.day-strip-block:focus-visible, .day-strip-grip:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* While dragging: when, above the finger rather than under it. */
+.day-strip-times {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: clamp(64px, var(--mid, 50%), 100% - 64px);
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--text);
+  color: var(--surface-solid);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.day-strip--dragging .day-strip-times { display: block; }
+.day-strip-hours { height: 18px; margin: 3px 22px 0; }
+.day-strip-scale { position: relative; }
+.day-strip-scale span { position: absolute; font-size: var(--fs-label); color: var(--text-muted); white-space: nowrap; }
+.day-strip-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.day-strip-words { font-size: var(--fs-small); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.day-strip--about .day-strip-words { font-weight: 500; color: var(--text-muted); }
+.day-strip-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.day-strip-btn[hidden] { display: none; }
+.day-strip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .focus-add-time-btn {
-  flex: 1;
+  width: 100%;
   font-size: var(--fs-small);
   font-weight: 700;
   padding: 13px 20px;
@@ -5118,57 +5096,6 @@ html.booting #main-content { transition: none !important; }
 .focus-add-time-btn:disabled {
   opacity: 0.42;
   cursor: default;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .time-ring-dial--bump { animation: none; }
-  .time-ring-pip { animation: none; }
-  .time-ring-fill { transition: none; }
-}
-
-.focus-modal-chips {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.focus-time-chip {
-  font-family: var(--font);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  padding: 7px 14px;
-  border-radius: 20px;
-  border: 1.5px solid rgba(var(--primary-rgb), 0.22);
-  background:
-    linear-gradient(180deg, rgba(var(--glass-rgb), 0.18) 0%, rgba(var(--glass-rgb), 0.04) 50%, rgba(var(--ink-rgb), 0.06) 100%),
-    rgba(var(--primary-rgb), 0.07);
-  color: var(--primary);
-  cursor: pointer;
-  transition: all var(--transition);
-}
-
-.focus-time-chip:hover {
-  background:
-    linear-gradient(180deg, rgba(var(--glass-rgb), 0.22) 0%, rgba(var(--glass-rgb), 0.06) 50%, rgba(var(--ink-rgb), 0.08) 100%),
-    rgba(var(--primary-rgb), 0.16);
-  border-color: var(--primary);
-  transform: translateY(-1px);
-}
-
-.focus-time-chip:active,
-.focus-time-chip-flash {
-  background:
-    linear-gradient(180deg, rgba(var(--glass-rgb), 0.1) 0%, rgba(var(--glass-rgb), 0.02) 50%, rgba(var(--ink-rgb), 0.1) 100%),
-    rgba(var(--primary-rgb), 0.28);
-  border-color: var(--primary);
-  color: var(--primary);
-  transform: translateY(1px);
-}
-
-.focus-modal-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(var(--primary-rgb), 0.12), transparent);
-  margin-bottom: 18px;
 }
 
 .focus-enter-btn {
@@ -5285,6 +5212,7 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* Entry screen */
+.focus-entry-task { font-size: var(--fs-body); font-weight: 600; color: rgba(var(--on-night-rgb), 0.7); overflow-wrap: anywhere; }
 .focus-entry-label {
   font-size: 1.4rem;
   font-weight: 700;
@@ -7478,7 +7406,7 @@ html.booting #main-content { transition: none !important; }
   }
 
   .modal-overlay .focus-entry-tag--compact { justify-content: center; } /* its words sat at the top of the taller chip */
-  .modal-overlay :is(.focus-tool-btn, .time-ring-chip, .focus-entry-tag--compact) {
+  .modal-overlay :is(.focus-tool-btn, .focus-entry-tag--compact) {
     min-height: 40px;
     padding-top: 0;
     padding-bottom: 0;
@@ -7534,6 +7462,7 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* ── The ⋯ menu's sheet (js/ui/row-menu.js) ── */
+.row-menu-x, .row-menu-icon { display: none; }
 .row-menu-overlay {
   background: rgba(var(--scrim-rgb), 0.45);
   backdrop-filter: blur(4px);
@@ -7609,6 +7538,11 @@ html.booting #main-content { transition: none !important; }
   cursor: default;
 }
 
+.row-menu-action--lead {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .row-menu-action--danger {
   color: var(--danger);
 }
@@ -7620,6 +7554,68 @@ html.booting #main-content { transition: none !important; }
   background: var(--surface-solid);
   box-shadow: var(--shadow-sm);
   font-weight: 600;
+}
+
+/* On a computer, a choice that follows from the + sheet opens where that was. */
+@media (min-width: 801px) {
+  .row-menu-overlay:has(.row-menu-sheet--beside) {
+    background: rgba(var(--scrim-rgb), 0.22);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  .row-menu-sheet--beside {
+    position: fixed;
+    left: calc(var(--sidebar-rail-w) + 12px);
+    top: var(--add-sheet-top, 80px);
+    width: 420px;
+    max-height: calc(100vh - 24px);
+    padding: 18px 18px 20px;
+    border-radius: 20px;
+    border: 1px solid rgba(var(--glass-rgb), 0.8);
+    box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.06),
+                0 16px 40px rgba(var(--shadow-rgb), 0.16),
+                inset 0 1px 0 rgba(var(--glass-rgb), 0.9);
+    animation-name: add-sheet-in;
+  }
+  .row-menu-sheet--beside .row-menu-title {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin-bottom: 14px;
+    padding: 0 40px 0 2px;
+    font-size: var(--fs-title);
+    font-weight: 700;
+    color: var(--text);
+  }
+  .row-menu-sheet--beside .row-menu-x { display: grid; position: absolute; top: 18px; right: 18px; }
+  .row-menu-sheet--beside .row-menu-actions { gap: 10px; overflow: visible; background: none; box-shadow: none; }
+  .row-menu-sheet--beside .row-menu-action {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: 8px 14px 8px 10px;
+    border: none;
+    border-radius: 14px;
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .row-menu-sheet--beside .row-menu-action:hover { background: var(--primary-light); }
+  .row-menu-sheet--beside .row-menu-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row-menu-sheet--beside .row-menu-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: var(--cat-color);
+    background: color-mix(in srgb, var(--cat-color) 14%, var(--surface-solid));
+  }
+  .row-menu-sheet--beside .row-menu-cancel { display: none; }
 }
 
 /* ── Undo toast (touch screens; js/ui/undo-toast.js) ──
@@ -8335,10 +8331,49 @@ html:not([data-view="history"]) #history-view { display: none; }
 
 /* The timeline: hour lines with a label column, sessions placed absolutely
    (top and height from js, one hour = HOUR_PX in day.js). */
+.history-timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.history-timeline-head .history-day-section-title { margin-bottom: 0; }
+.history-add-btn { min-height: 40px; padding: 8px 14px; color: var(--primary); }
+.history-day-quiet .history-add-btn { margin-top: 20px; }
 .history-timeline {
   position: relative;
   margin-left: 64px;
+  /* Dragging adds or moves (js/ui/history/timeline-drag.js). A finger still
+     scrolls: it has to hold first. */
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
+.history-session { cursor: default; }
+.history-session[role="button"] { cursor: pointer; }
+.history-session[role="button"]:hover { filter: brightness(0.98); }
+.history-session[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.history-session.about { cursor: grab; }
+.history-timeline--dragging, .history-timeline--dragging .history-session { cursor: grabbing; }
+/* The block being drawn. Solid at once under a held finger: the hold took. */
+.history-draft {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-height: 2px;
+  padding: 0 12px;
+  overflow: visible;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 22%, var(--surface-solid));
+  box-shadow: inset 0 0 0 1.5px var(--primary), 0 4px 14px rgba(var(--shadow-rgb), 0.14);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+  pointer-events: none;
+}
+.history-timeline-hint { font-size: var(--fs-small); color: var(--text-muted); margin-bottom: 18px; }
 .history-timeline-hour {
   position: absolute;
   left: 0;
@@ -8354,19 +8389,36 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text-muted);
 }
 /* A long empty gap between stretches, folded into one quiet line. */
-.history-timeline-fold {
+.history-timeline-fold, .history-timeline-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 64px);
+  min-height: 32px;
   margin: 14px 0 14px 64px;
   padding: 6px 12px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  cursor: pointer;
   border-top: 1px dashed rgba(var(--ink-rgb), 0.12);
   border-bottom: 1px dashed rgba(var(--ink-rgb), 0.12);
   font-size: var(--fs-label);
   color: var(--text-muted);
   text-align: center;
 }
+/* Before the first stretch and after the last: quieter, no lines. */
+.history-timeline-more { border-color: transparent; }
+.history-timeline-more.earlier svg { transform: rotate(180deg); }
+:is(.history-timeline-fold, .history-timeline-more):hover { color: var(--primary); }
+:is(.history-timeline-fold, .history-timeline-more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .history-session {
   position: absolute;
-  left: 6px;
-  right: 6px;
+  /* Side by side when short and close together (sideBySide, js/core/history.js). */
+  --wide: calc((100% - 12px) / var(--lanes, 1));
+  left: calc(6px + var(--wide) * var(--lane, 0));
+  width: calc(var(--wide) - 2px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -8385,6 +8437,20 @@ html:not([data-view="history"]) #history-view { display: none; }
   border: 1px dashed color-mix(in srgb, var(--cat-color, var(--primary)) 60%, var(--surface-solid));
   border-left: 4px dashed var(--cat-color, var(--primary));
   background: color-mix(in srgb, var(--cat-color, var(--primary)) 7%, var(--surface-solid));
+}
+/* Added by hand, and nobody said when: the app's guess, so it stays faint. */
+.history-session.about {
+  border-left-color: color-mix(in srgb, var(--cat-color, var(--primary)) 45%, var(--surface-solid));
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 6%, var(--surface-solid));
+  box-shadow: none;
+}
+/* …while it's dragged to when it was: lifted, over its neighbours. */
+.history-session.placing {
+  z-index: 2;
+  --lane: 0 !important;
+  --lanes: 1 !important;
+  box-shadow: inset 0 0 0 1.5px var(--cat-color, var(--primary)), 0 4px 14px rgba(var(--shadow-rgb), 0.14);
+  background: color-mix(in srgb, var(--cat-color, var(--primary)) 18%, var(--surface-solid));
 }
 .history-session-name {
   font-size: var(--fs-small);
@@ -8424,6 +8490,9 @@ html:not([data-view="history"]) #history-view { display: none; }
   color: var(--text);
 }
 .history-day-item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.history-day-item-remove { flex-shrink: 0; margin: -4px -6px -4px -8px; }
+.history-day-item-edit { flex-shrink: 0; margin: -4px -4px -4px -8px; }
+.history-day-item-edit:hover { background: rgba(var(--ink-rgb), 0.06); color: var(--text); }
 .history-day-item-hours { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
 .history-day-item-state { font-size: var(--fs-label); color: var(--text-muted); min-width: 36px; text-align: right; }
 .history-day-item.done .history-day-item-state { color: var(--primary); font-weight: 600; }
@@ -8563,7 +8632,7 @@ html:not([data-view="history"]) #history-view { display: none; }
 }
 .history-best-hour.peak { background: rgba(var(--secondary-rgb), calc(0.35 + 0.5 * var(--level, 0))); }
 .history-best-hours .history-day-insight { margin: 0 0 10px; }
-/* An hour logged by hand, or a journal entry: a small dot in the gap
+/* Hours that don't say when, or a journal entry: a small dot in the gap
    between the hour labels and the timeline. */
 .history-log-tick {
   position: absolute;
@@ -8934,7 +9003,7 @@ html.no-spell-glow .spell-glow { display: none; }
   .history-day-heading { flex-basis: calc(100% - 92px); }
   .history-day-pick { width: 100%; }
   .history-timeline { margin-left: 56px; }
-  .history-timeline-fold { margin-left: 56px; }
+  .history-timeline-fold, .history-timeline-more { margin-left: 56px; width: calc(100% - 56px); min-height: 40px; }
   .history-week-chart { gap: 2px; }
   .history-session { left: 2px; right: 0; }
 }
@@ -9040,6 +9109,8 @@ html.no-spell-glow .spell-glow { display: none; }
   background: var(--primary-light);
   color: var(--primary);
 }
+.add-sheet-item--focus { grid-column: 1 / -1; }
+.add-sheet-item--focus .add-sheet-icon { background: var(--action); color: var(--on-color); }
 .add-sheet-item--done .add-sheet-icon { background: var(--accent-light); color: var(--accent); }
 .add-sheet-item--distraction .add-sheet-icon { background: var(--ring-distraction-light); color: var(--danger); }
 .add-sheet-item--backlog .add-sheet-icon { background: var(--tile-blue); color: var(--tile-blue-ink); }

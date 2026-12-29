@@ -6,6 +6,7 @@
 //
 // The arithmetic comes from js/core/summary.js; this module only paints it.
 
+import { syncFold } from './card-fold.js';
 import { totalHours, averageProgress, ringFractions } from '../core/summary.js';
 
 let _ctx = null;
@@ -40,4 +41,5 @@ export function renderSummary() {
   setRingProgress(ctx.ringHours, rings.hours);
   setRingProgress(ctx.ringDistractionHours, rings.distraction);
   setRingProgress(ctx.ringQuickHours, rings.quick);
+  syncFold('summary', false, `${ap}%`);
 }

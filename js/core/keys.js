@@ -29,6 +29,11 @@ export const SPELL_GLOW_KEY = 'daybyday_spell_glow';
 // a restored city in another time zone is simply ignored (resolvePlace).
 export const PLACE_KEY = 'daybyday_place';
 
+// Cards on Today folded by hand: JSON array of data-card-id (js/ui/card-fold.js,
+// 2026-12-28). Absent = none. An independent key; like the sidebar's it's
+// this device's, but rides along in backups.
+export const FOLDED_CARDS_KEY = 'daybyday_folded_cards';
+
 // In-progress focus session. Written while a session runs and cleared on every
 // deliberate close, so a value here means the tab crashed or reloaded mid-session.
 export const FOCUS_SNAPSHOT_KEY = 'daybyday_focus_session';

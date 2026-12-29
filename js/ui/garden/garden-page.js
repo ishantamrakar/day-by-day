@@ -187,6 +187,7 @@ async function build() {
   const wanted = JSON.stringify([sized, reduced.matches, dark, slot, today, place.lat, place.lon, collecting, collecting && garden.collection, garden.points, editing, open ? openId : null, all.map(({ plot, area }) => [plot, area.name, area.color])]);
   if (wanted === shown) return;
   shown = wanted;
+  stage.soon();
 
   const mine = ++building;
   const page = collecting ? collectionPage(today) : open ? plotPage(open) : listPage(all);
@@ -200,6 +201,7 @@ async function build() {
       over.replaceChildren(...page.over);
       if (over.parentNode !== stage.el) stage.el.append(over);
     } else host.replaceChildren(...page.nodes);
+    showStory = page.show || (() => {});
     hold();
   };
   // Another place: its words at once, and the meadow glides there under them.
@@ -441,8 +443,7 @@ function plotPage({ plot, area }) {
   const top = el('div', 'garden-top');
   top.append(head, bar);
   view.append(wrap, side);
-  showStory = show;
-  return { over: [view, top], icons, stories: plot.plants.map(storyKey), ready() { addButtons(); if (picked) show(); } };
+  return { over: [view, top], show, icons, stories: plot.plants.map(storyKey), ready() { addButtons(); if (picked) show(); } };
 }
 
 // Edit's side: what can be done, the points, and clearing it all.
@@ -521,7 +522,8 @@ function dragPlants(wrap, plot) {
   return { justDropped: () => { const was = dropped; dropped = false; return was; } };
 }
 
-// Opens a plant's story, or closes it (null).
+// Opens a plant's story, or closes it (null), on the page that's in sight: one
+// still being painted takes over with its own.
 let showStory = () => {};
 function pick(id) {
   const was = picked;

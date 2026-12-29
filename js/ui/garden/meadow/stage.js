@@ -79,7 +79,8 @@ export function createStage({ wind, onOpen, memory }) {
       wind: (x, t, who) => wind.wind(x, t, who), stop: () => mine !== building,
     });
     if (!next || mine !== building) return false;
-    delete front.dataset.settled; // it says: at rest, painted, and nothing newer coming
+    coming = false;
+    delete front.dataset.settled;
     const first = !M, was = open;
     M = next;
     M.arrange(editing && openId !== null ? list.findIndex(a => a.id === openId) : null);
@@ -277,7 +278,7 @@ export function createStage({ wind, onOpen, memory }) {
         if (!M.frame(ms / 1000, still)) calmed = true;
       }
       if (M.settled) {
-        front.dataset.settled = 'true';
+        if (!coming) front.dataset.settled = 'true';
         if (!animals) { life.classList.remove('garden-life--away'); bringLife(); }
         animals?.tick(ms / 1000); // every frame: a wingbeat needs them
       }
@@ -293,9 +294,13 @@ export function createStage({ wind, onOpen, memory }) {
   }
   reduced.addEventListener('change', () => { size = ''; if (reduced.matches) sendAway(); play(); });
 
+  // For the tests: `settled` says it's at rest, painted, and nothing newer is coming.
+  let coming = false;
+  const soon = () => { coming = true; delete front.dataset.settled; };
+
   const index = () => areas.findIndex(a => a.id === open);
   return {
-    el: box, front, show, play, key,
+    el: box, front, show, soon, play, key,
     setPhase(p) { skyPhase = p; },
     // The open area's plants, in px of the stage; for its stories and Edit.
     picture: {

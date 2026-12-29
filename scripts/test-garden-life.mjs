@@ -296,10 +296,13 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   // gone (maintainer, 2026-12-28): so how they move is measured too, from one
   // 25th of a second to the next, all through every visit. The meadow is there
   // because nothing they do may count on Today's narrow strip.
-  const visits = await page.evaluate(async () => {
+  // Every creature on every stage each time, but on a pull request only some of
+  // the lucks: all of them took over two minutes there (maintainer, 2026-12-29).
+  const few = !!process.env.FEW_VISITS;
+  const visits = await page.evaluate(async (few) => {
     const [{ createLife }, { VISITORS: all }, { stream: luck }, { clearing }] = await Promise.all(
       ['life', 'visitors', 'rng', 'clearing'].map(f => import(`/js/ui/garden/${f}.js`)));
-    const DT = .04, SEEDS = [1, 2, 3, 4, 5, 6];
+    const DT = .04, SEEDS = few ? [1, 2] : [1, 2, 3, 4, 5, 6];
     const stream = v => 1100 + 260 * Math.sin(v * 4), wide = v => 4 + 34 * v * v;
     const meadow = { far: .05, near: 1.1, over: -.2, crest: () => 296,
       at: v => ({ y: v >= 0 ? 300 + 320 * v : v > -.2 ? 300 + 20 * v : 296 + 70 * (-.2 - v), k: Math.max(.1, .3 + .7 * v), haze: Math.max(0, .5 * (1 - v)) }),
@@ -314,7 +317,8 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
         { id, v: d, x: x * W, y: land.at(d, x * W).y, w: h * .7 * size, h: h * size, tree: h > 70 }));
       const seen = new Set(), name = `${v.id}${kind && ` (${kind})`}`, bad = (k, what = '') => wrong[k].push(`${name} ${what}`.trim());
       let turns = 0, roamed = 0, moving = 0, still = 0;
-      for (const seed of big ? SEEDS.slice(0, 3) : SEEDS) {
+      const seeds = big ? SEEDS.slice(0, few ? 1 : 3) : SEEDS;
+      for (const seed of seeds) {
         const front = document.createElement('div');
         front.style.cssText = `position:absolute;top:0;left:0;height:700px;width:${W}px`;
         document.body.append(front);
@@ -389,22 +393,22 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
         if (t >= 900) bad('endless');
         else if (t < 270 || t > (big ? 760 : 690)) bad('short', `${Math.round(t)}s`);
         seen.add(story);
-        roamed += Math.max(0, depths[1] - depths[0]) / (big ? 3 : 6); // in one visit, from resting place to resting place
+        roamed += Math.max(0, depths[1] - depths[0]) / seeds.length; // in one visit, from resting place to resting place
         life.clear();
         front.remove();
       }
-      if (seen.size < (big ? 3 : 6)) bad('alike');
-      if (v.id === 'fireflies' || v.id === 'sleigh') continue;
+      if (seen.size < seeds.length) bad('alike');
+      if (few || v.id === 'fireflies' || v.id === 'sleigh') continue; // averages: of a few visits they say nothing
       if (still / (still + moving) < .6) bad('restless', (still / (still + moving)).toFixed(2));
-      if (v.id !== 'owl' && turns < (big ? 3 : 6)) bad('oneWay', turns);
+      if (v.id !== 'owl' && turns < seeds.length) bad('oneWay', turns);
       if (v.lives === 'ground' && roamed < .3) bad('flat', roamed.toFixed(2));
     }
     return { ...Object.fromEntries(Object.entries(wrong).map(([k, l]) => [k, [...new Set(l)].slice(0, 6)])), drank: [...drank].sort(), ways: ['ground', 'bird', 'perch', 'air'].map(k => [...ways[k]].sort().join(' ')) };
-  });
+  }, few);
   check('every visit ends by itself', visits.endless, []);
   check('…after about five to ten minutes', visits.short, []);
   check('no two visits are alike', visits.alike, []);
-  check('they are mostly at rest', visits.restless, []);
+  if (!few) check('they are mostly at rest', visits.restless, []);
   check('nobody goes into the empty top of the scene', visits.tooHigh, []);
   check('nobody flies below the ground, where the cards would cut it off', visits.underground, []);
   check('on foot they are on the ground, as near as it goes and no nearer', visits.offGround, []);
@@ -413,8 +417,8 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   check('nobody is flipped from one way to the other: they turn', visits.face, []);
   check('no pose snaps into another', visits.pose, []);
   check('feet stay planted', visits.sliding, []);
-  check('they change direction', visits.oneWay, []);
-  check('…and go nearer and further off', visits.flat, []);
+  if (!few) check('they change direction', visits.oneWay, []);
+  if (!few) check('…and go nearer and further off', visits.flat, []);
   check('they come by the sides, over the hill and out from behind plants', visits.ways, ['hill plant side', 'hill plant side', 'hill plant side', 'hill side']);
   check('nobody is ever drawn nowhere', visits.broken, []);
   check('birds, squirrels, foxes and reindeer drink, and only from the stream', [visits.drank, visits.drySips], [['bluebird', 'fox', 'reindeer', 'robin', 'squirrel'], []]);
@@ -572,8 +576,9 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   await settled(p);
   check('…nor does putting it back', [await inside(), (await whole())[0]], [[true, true, true], wide]);
   const before = await pose(p);
-  await p.clock.runFor(8000);
-  check('it moves', await pose(p) !== before, true);
+  let moved = false; // within 8 seconds; it may be resting
+  for (let i = 0; i < 40 && !moved; i++) { await p.clock.runFor(200); moved = await pose(p) !== before; }
+  check('it moves', moved, true);
   await p.evaluate(() => { location.hash = '#history'; });
   await p.waitForFunction(() => document.documentElement.dataset.view === 'history');
   const paused = await pose(p);
@@ -596,4 +601,4 @@ await runSuite('Garden: light and life', 8348, async ({ page, check }) => {
   await settled(still);
   check('reduce motion: no creatures', await still.evaluate(() => [document.querySelectorAll('.garden-life [data-creature]').length, !!document.querySelector('canvas[data-plants]')]), [0, true]);
   await still.context().close();
-}, { moving: true });
+}, { moving: 'garden' });

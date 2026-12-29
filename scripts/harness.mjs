@@ -59,16 +59,19 @@ export async function pinRandom(pageOrContext, seed = 1) {
 // suites that had nothing to do with either failed for want of time. The garden
 // is still laid out and painted once; it's told it is off the screen, which is
 // how the app itself rests it. The shapes are off, as in Settings.
-// A suite about them says so: runSuite(…, { moving: true }).
+// A suite about them says so: runSuite(…, { moving: true }), or 'garden' for
+// the garden without the shapes.
 let moving = false;
 async function restDecoration(context) {
-  await context.addInitScript(() => {
+  if (!moving) await context.addInitScript(() => {
     const Real = window.IntersectionObserver;
     window.IntersectionObserver = class extends Real {
       constructor(callback, init) {
         super((entries, self) => callback(entries.map((e) => (e.target.closest('.garden-scene') ? { target: e.target, isIntersecting: false } : e)), self), init);
       }
     };
+  });
+  await context.addInitScript(() => {
     // Answered, not stored: a single stored key makes a new user look like an
     // existing one, and the tour never comes.
     const read = Storage.prototype.getItem;
@@ -78,12 +81,27 @@ async function restDecoration(context) {
   });
 }
 
+// SLOW_PAGES=1: pictures and unhurried work take a third of a second, as on a
+// busy CI machine. Finds a test, or a page, that only works when nothing has
+// to be waited for: on a Mac those pass every time (2026-12-29: a plant moved
+// on the Garden page, then tapped before the page had redrawn).
+async function slowDown(context) {
+  await context.addInitScript(() => {
+    const later = window.setTimeout, decode = HTMLImageElement.prototype.decode, settle = Promise.allSettled.bind(Promise);
+    const wait = (ms) => new Promise((done) => later(done, ms));
+    window.setTimeout = (fn, ms, ...rest) => later(fn, ms === undefined ? 350 : ms, ...rest);
+    HTMLImageElement.prototype.decode = function slowDecode() { return wait(120).then(() => decode.call(this)); };
+    Promise.allSettled = (all) => settle(all).then((r) => wait(300).then(() => r));
+  });
+}
+
 // Every browser context a suite opens goes through here, so none can forget
 // the pinned randomness. Options are Playwright's newContext options.
 export async function newContext(browser, options = {}) {
   const context = await browser.newContext(options);
   await pinRandom(context);
-  if (!moving) await restDecoration(context);
+  if (moving !== true) await restDecoration(context);
+  if (process.env.SLOW_PAGES) await slowDown(context);
   return context;
 }
 
@@ -210,7 +228,7 @@ function makeCheck(failures) {
 
 // Standard entry point: run a named suite and exit non-zero on any failure.
 export async function runSuite(name, port, fn, options = {}) {
-  moving = !!options.moving;
+  moving = options.moving || false;
   console.log(`\n${name}`);
   let failures;
   try {

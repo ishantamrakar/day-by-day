@@ -21,10 +21,10 @@ import { cpus } from 'node:os';
 // the slowest suite does, so the slow ones must not start last. Re-sort when
 // a suite's time changes a lot; a new suite goes where its time puts it.
 const SUITES = [
+  'scripts/test-garden-life.mjs',    // 138s (CI, 2026-12-29; plays out whole visits)
   'scripts/test-first-run.mjs',      // 105s
   'scripts/test-touch.mjs',          //  96s
   'scripts/test-backlog.mjs',        //  43s
-  'scripts/test-garden-life.mjs',    //  27s (plays out whole visits)
   'scripts/test-checkpoints.mjs',    //  23s
   'scripts/test-rollover-edges.mjs', //  20s
   'scripts/test-hours.mjs',          //  19s

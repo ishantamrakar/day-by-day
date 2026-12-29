@@ -474,4 +474,4 @@ await runSuite('Garden page', 8351, async ({ page, check }) => {
   await p.tap('#sidebar-settings-btn');
   check('Settings opens from the top of Areas', await p.waitForSelector('.settings-modal').then(() => true), true);
   await ctx.close();
-}, { moving: true });
+}, { moving: 'garden' });

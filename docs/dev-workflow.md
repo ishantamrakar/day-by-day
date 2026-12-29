@@ -120,6 +120,8 @@ Every page and context the suites create is marked onboarded first (`markOnboard
 - **An empty card is a slim row** (js/ui/card-fold.js): 5 to Avoid, Journal, Backlog and This week have no add row to type in until opened. Any card can also be folded by hand. `openCard(page, id)` in harness.mjs opens either kind (`addBacklogItem` does it for you).
 - **Hover, then measure.** Hovering a row reveals its controls and moves things; a position measured before the hover is pressed on the wrong element. Hover (Playwright waits until stable), settle, then measure.
 - **A swipe holds still before it lifts (`swipe`, harness.mjs); only a check about a flick passes `holdMs: 0`.** A flick leaves Chromium a fling running: on Linux the next tap only stops it (no click), and a coasting page can carry the next target away from under the finger.
+- **Passes here, fails on CI? Try `SLOW_PAGES=1 npm run test:regression`** (or one suite) first: it makes pictures and
+  drawing late, which is most of what differs (2026-12-29).
 - **Reproduce CI-only failures in the CI image**: `docker run --rm --cpus=2 -v "$PWD":/src:ro mcr.microsoft.com/playwright:v1.61.0-noble` (copy /src elsewhere, `npm ci`, run). Throttling a Mac never reproduced them.
 
 **The garden and the background shapes hold still in tests** (`restDecoration`, harness.mjs, 2026-12-29): drawn without a
@@ -174,7 +176,8 @@ Every existing user sees the new notes once, as a card ([features.md](features.m
 **CI is several jobs at once** (`ci.yml`, 2026-12-29; one job had grown to 7 minutes): *Quick checks* (commits, lint, source
 checks, HTML, smoke) answers first, *Tests 1/3 … 3/3* share out the suites (`SHARD`, run-regression.mjs), and *checks* is
 their one verdict, the name `main`'s ruleset requires. A failed suite shows on the PR's own page with what failed. If a run
-creeps past about 3 minutes, look at "Slowest" at the end of each share before adding machines.
+creeps past about 3 minutes, look at "Slowest" at the end of each share before adding machines. On a PR into `develop` the
+garden creatures play out a few visits each (`FEW_VISITS`); a PR into `main`, the deploy gate and `npm run check` play them all.
 
 **CI runs on pull requests only** (2026-12). It used to run on pushes to `develop` and `main` too: a merge then ran the whole suite again on the code its PR had just checked (a PR run tests the merge result), and a push to `main` is what this gate already verifies. The regression suites start longest first (`run-regression.mjs`), since with 4 at a time the run ends when the slowest suite does.
 

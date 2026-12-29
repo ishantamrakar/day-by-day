@@ -150,4 +150,4 @@ await runSuite('Garden: Today', 8349, async ({ page, check }) => {
   const none = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, []);
   check('no focus areas: the empty meadow keeps its place, so cards never jump', [await plants(none), await top5(none)], ['0', 116]);
   await none.context().close();
-}, { moving: true });
+}, { moving: 'garden' });

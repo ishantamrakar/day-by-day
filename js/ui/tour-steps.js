@@ -136,7 +136,7 @@ function steps(ctx) {
         ? $('#life-sidebar .sidebar-cat-focused')
         : firstVisible('#dock-areas-btn', '#sidebar-expand-btn')),
       text: () => (sidebarOpen()
-        ? 'Each plant grows a stage for every 24 hours you invest in its area.'
+        ? 'Time you give an area grows its plants in your garden.'
         : 'Tap Areas, or swipe right, to open them.'),
       // No Next until the drawer is open: there'd be nothing to see yet.
       next: () => (sidebarOpen() ? 'Next' : null),

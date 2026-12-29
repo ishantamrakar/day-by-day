@@ -3,7 +3,7 @@
 > **For Claude:** read this at the start of every session. Rewrite it (don't append) at every commit point and before the session ends,
 > so it always describes *now*. Keep it under ~40 lines. History lives in git; the backlog lives in [docs/roadmap.md](docs/roadmap.md).
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-26*
 
 ## Where things stand
 
@@ -80,15 +80,49 @@
    - Merged: `feature/short-tour` (#75, 2026-12-22): the tour is one welcome card, 4 steps and a finish card, one sentence each
      (was 3 cards + 41 steps). A step that takes several taps stays one step (tour.js: `next` may be a function).
      Started the 0.14.0 entry (package.json bumped).
-   - The quieter Today (`feature/quiet-today`, this branch): mock-up B, with the progress rings KEPT: 5 to Avoid,
-     Journal, Backlog and an empty This Week fold to slim rows until used; subtitles, tagline, quote banner and
-     helper sentences go; task rows one line on desktop, row buttons on hover.
-   - Then the garden (0.15.0; plan: the same `~/.claude/plans/` file as History, now rewritten for it). Glass plants
-     grown from logged hours and days, a plot per area, a Garden page with a Collection, points, a real sky. Built
-     and tested, no UI yet: `feature/garden-core`, then `feature/garden-sky`, once this merges.
-   - Garden look, round 5 (2026-12-22), mock-ups in progress: plants baked from 3D as white glass and tinted per
-     area; the home header goes (name to the sidebar's foot, clock moved); a small Today card with only the focus
-     areas; focus mode shows only the current area, about the bottom 15%; irregular gusts, rare and seasonal visitors.
+   - Merged: `feature/quiet-today` (#76, 2026-12-22): empty cards fold to slim rows, helper text gone, rings kept.
+   - **The garden (0.15.0)**; plan: the same `~/.claude/plans/` file as History, now rewritten for it. **One branch,
+     `feature/garden`, one commit per step, one PR at the end** (maintainer, 2026-12-22). Merge develop into it now
+     and then. Steps:
+     1. The rules, pure and tested, no UI (`js/core/garden.js`); each archived day now keeps its focus areas, which
+        is what plants grow from.
+     2. The sky (`js/core/sky.js`, `js/core/places.js`): real sun, moon and seasons, and "Your city" in Settings.
+        Nothing draws it yet.
+     3. The Today scene (`js/ui/garden/`, art in `art/flora/`), 2026-12-23. Started the 0.15.0 entry.
+     3b. Shadows fixed (they pointed at the sun) and the creatures (`art/life/`), moved up from last. Then, on the
+        maintainer's word (2026-12-23): the top of the scene stays empty, and every visit is drawn at random.
+     3c. The sun and moon keep under that empty top too; clouds are back, and they and the stars go a little higher.
+     4. Focus mode, 2026-12-24: the area's garden at the foot of the session, the phone's "one quiet row"
+        (`js/ui/focus-phone.js`, replaces focus-boxes.js), and the wrap-up (Save & close, Back to the session, Discard
+        asks once). To try on the real iPhone: the note sheet above the keyboard, the swipe, VoiceOver.
+     5. The Garden page, in four commits; look approved 2026-12-25 (mock-ups: `garden5/page/`, drawn in the real app):
+        a. The page, its plots, one opened with "Growing now", Garden in the dock (Settings left the phone's bar), 2026-12-25.
+        a2. The growth rule settled (2026-12-25): sizes side by side, species from how you work (as decided 2026-12-16; don't
+           propose a fixed order again), later smalls slower, the seedling taller every session, one line on the wrap-up.
+        a3. Today's garden, the maintainer's list (2026-12-25): the areas panel resets nothing, slower creatures that stay for
+           minutes, no bird under the cards, clouds as light haze (not blobs), high and slow, a sun and moon clear of the hill, a grey-brown squirrel, the good-spell glow a neon of the area's own colour.
+        a4. Top 5 hover buttons lie on the gap above the row, so they never cover a short task's slider (2026-12-25).
+        a5. A higher noon sun, and golden sunrises and sunsets: silhouettes, banded sky, light on the stream (2026-12-25).
+            Offered next: morning mist, seasons on the ground.
+        a6. The sun and moon cross steadily everywhere, right to left south of the equator (`acrossSky`, 2026-12-26).
+        b. Built 2026-12-26: a plant's story (`plant-story.js`; a sheet when stacked), the Collection tab
+           (`#garden-collection`), a butterfly or two (`PLOT_VISITORS`; none by day in winter, moths from dusk).
+        c. Built 2026-12-26: Edit (drag or arrow keys, Trade, Clear this plot) and bringing back a lost kind from the
+           Collection. A plant finishing later the same day never undoes a choice (`newcomer`, core/garden.js).
+           To try on the real iPhone: dragging a plant with a finger.
+        d. Built 2026-12-26: the sidebar cards' old growth stages are gone (plant, 24h bar, toast, `js/core/growth.js`), and
+           the art's sources are in `scripts/art/` (rebuilds byte for byte).
+        e. "Growing now" says the kind once, and none before 3 days and 3 sessions, or 5 days by hand (2026-12-26): the
+           maintainer read Evenleaf on all three rows as a mistake. The kind is how you work, the size how much time.
+     Under discussion: start and end times for hand-added time (not agreed yet), as its own branch after the garden.
+     **Next: the one PR, `feature/garden` into `develop`.** Then 0.14.0 and 0.15.0 when the maintainer asks.
+   - Look (2026-12-22): plants baked from 3D as white glass, tinted per area (approved; a little more glassy). Today:
+     "the clearing", across the whole top, clock at the left, no header; the name moves to the sidebar's foot. Phones:
+     its own space above all cards, never on a card (cards move). Focus mode: only the current area, about the bottom
+     15%, a larger "seedling" until it has a species. A good spell replaces the date.
+   - Decided 2026-12-22: seed and seedling at the small size; Top 5 stays at y 160 on desktop, plants a little larger;
+     the phone strip is 80 px, an empty meadow when no area is in focus; phone focus mode is "one quiet row" (Note,
+     Tools, Done, no X), with "Discard this session" on the wrap-up. Built 2026-12-24.
    - **Patches against b943d71 and the mock-ups are in `.claude/worktrees/patches/` and `.claude/worktrees/garden5/`**
      (git-ignored). Not in the session scratchpad: that gets cleaned, and lost them once.
 5. **No emojis anywhere: done** (2026-12-15); only area-icons.js's old-emoji map carries `emoji-ok:`.

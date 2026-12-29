@@ -4,7 +4,8 @@
 // you want the whole picture from one run.
 //
 // In parallel (2026-12: one after another took ~4 minutes). Safe because
-// every suite starts its own server on its own port and its own browser, so
+// every suite starts its own server on its own port and its own browser (or,
+// like test-garden-core, is plain node over js/core and needs neither), so
 // nothing is shared. Each suite's output is held back and printed whole when
 // it finishes, so the log stays readable.
 //
@@ -12,6 +13,7 @@
 // Chromium; with one per core (8 on a MacBook) they fought for the CPU, ran
 // slower than 4 (90s vs 70s) and pinned the machine at 99%. Override with
 // REGRESSION_JOBS=1 (one at a time) up to whatever the machine can take.
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 
@@ -22,6 +24,7 @@ const SUITES = [
   'scripts/test-first-run.mjs',      // 105s
   'scripts/test-touch.mjs',          //  96s
   'scripts/test-backlog.mjs',        //  43s
+  'scripts/test-garden-life.mjs',    //  27s (plays out whole visits)
   'scripts/test-checkpoints.mjs',    //  23s
   'scripts/test-rollover-edges.mjs', //  20s
   'scripts/test-hours.mjs',          //  19s
@@ -40,11 +43,29 @@ const SUITES = [
   'scripts/test-history-insights.mjs', // 5s (local, 2026-12-11)
   'scripts/test-dock.mjs',           //   8s (6s on a Mac, 2026-12-10)
   'scripts/test-shared-time.mjs',    //   8s
+  'scripts/test-focus-screen.mjs',   //   8s (local, 2026-12-24)
+  'scripts/test-garden-page.mjs',    //   9s (local, 2026-12-25)
   'scripts/test-rollover.mjs',       //   5s
-  'scripts/test-growth.mjs',         //   5s
+  'scripts/test-sidebar.mjs',        //   3s (local, 2026-12-26)
   'scripts/test-quiet-today.mjs',    //   9s (local, 2026-12-16)
   'scripts/test-area-icons.mjs',     //   5s (local, 2026-12-15)
+  'scripts/test-garden-core.mjs',    //  <1s, node only: no server, no browser (2026-12-16)
+  'scripts/test-garden-today.mjs',   //   6s (local, 2026-12-23)
+  'scripts/test-sky.mjs',            //  <1s (node only, no browser; 2026-12-16)
 ];
+
+// Two suites on one port pass alone and kill each other's server when they
+// happen to run together (two did, 2026-12-23).
+const ports = new Map();
+for (const suite of SUITES) {
+  for (const [, port] of readFileSync(suite, 'utf8').matchAll(/runSuite\([^\n]*?, (\d{4}),/g)) {
+    if (ports.has(port) && ports.get(port) !== suite) {
+      console.error(`❌ ${suite} and ${ports.get(port)} both use port ${port}: give one its own.`);
+      process.exit(1);
+    }
+    ports.set(port, suite);
+  }
+}
 
 const JOBS = Math.max(1, Number(process.env.REGRESSION_JOBS) || Math.min(4, Math.floor(cpus().length / 2)));
 

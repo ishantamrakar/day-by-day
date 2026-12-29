@@ -54,7 +54,7 @@ export function dayBefore(today) {
 }
 
 // Storage contents for the tour: a lived-in yesterday, a short backlog, and
-// some invested hours so two areas have visible plants (24h per stage).
+// some invested hours so the sidebar's totals aren't all empty.
 export function mockSeed(today = getTodayString()) {
   const yesterday = Object.assign(getDefaultState(dayBefore(today)), {
     focusCategoryIds: ['career', 'fitness'],
@@ -74,14 +74,11 @@ export function mockSeed(today = getTodayString()) {
       { name: 'Book a dentist appointment', category: 'chores' },
     ]),
     // Merged over the defaults by id (loadCategories), so partial is fine.
-    // Every area the day modal is likely to suggest (the least-invested ones
-    // with backlog tasks: Chores, General) is past 24h, so the life-areas step
-    // can show a real plant rather than a seed.
     [CATEGORIES_KEY]: JSON.stringify([
-      { id: 'career', totalHours: 52 },        // potted
-      { id: 'fitness', totalHours: 30 },       // seedling
-      { id: 'chores', totalHours: 25 },        // seedling
-      { id: 'general', totalHours: 26 },       // seedling
+      { id: 'career', totalHours: 52 },
+      { id: 'fitness', totalHours: 30 },
+      { id: 'chores', totalHours: 25 },
+      { id: 'general', totalHours: 26 },
       { id: 'relationships', totalHours: 8 },
     ]),
   };

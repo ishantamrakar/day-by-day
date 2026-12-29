@@ -1,6 +1,16 @@
 /* === Day by Day — "Daily Spark" Design System === */
 
 :root {
+  /* The garden's creatures (js/ui/garden/life.js): their shade on the grass,
+     and the small lights. The rest of the garden is painted from the areas'
+     own colours and the light of the sky. */
+  --garden-shade: rgba(20, 40, 30, .3);
+  --garden-light: #fff;
+  --garden-ripple: rgba(70, 110, 130, .6);
+  --garden-firefly: #e4ff8a;
+  --garden-gold: #ffd98a;
+  --garden-rein: #e0b566;
+
   /* Type scale: the only text sizes. Pick one of these, never a raw value.
      Bigger display text (app title, focus timer, emoji icons) is set where
      it's used, at 1.3rem and up. See docs/design-system.md § Type scale. */
@@ -180,6 +190,7 @@
    dark. The night surfaces (focus mode, the undo toast) are already dark
    and stay as they are. Life-area colours are content, not theme: fixed. */
 :root[data-theme="dark"] {
+  --garden-ripple: rgba(225, 238, 255, .7);
   color-scheme: dark;
   /* The good-spell glow on dark: less wash (it carries on its own), the
      line's core burning toward white. */
@@ -497,86 +508,74 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
 }
 
 /* === Header === */
-/* Title | good-spell status | clock: the middle column keeps the status
-   centred however wide the title and the clock are (2026-12-15). */
+/* The clock stands at the left, on the garden's open sky (js/ui/garden/).
+   Its height is fixed: the cards start where they did when the app's name
+   stood here (maintainer, 2026-12-22), and a good spell moves nothing. */
 #header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 24px;
-  padding: 20px 0 28px;
+  position: relative;
+  height: 112px;
+  padding-top: 6px;
 }
-.header-left { grid-column: 1; }
-.header-right { grid-column: 3; justify-self: end; }
-#header > .spell-status { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 0; white-space: nowrap; }
-/* Too narrow to fit between them: under the title, as it used to be. */
-@container main-content (max-width: 900px) {
-  #header > .spell-status { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 10px; }
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
+/* Still the page's heading, for screen readers only. */
 .app-title {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: 2.6rem;
-  font-weight: 900;
-  letter-spacing: -1.5px;
-  line-height: 1;
-  /* Solid dark base so shadows have something to push against */
-  color: var(--text);
-  text-shadow:
-    /* Sharp white highlight on the very top edge — the "lit" face */
-    0 1px 0 rgba(var(--glass-rgb), 0.95),
-    /* Second softer highlight — fills the top curve */
-    0 2px 2px rgba(var(--glass-rgb), 0.5),
-    /* Mid lift — color-tinted haze, gives the floating feeling */
-    0 4px 12px rgba(var(--primary-rgb), 0.35),
-    /* Long tail — the cast shadow on the surface below */
-    0 12px 32px rgba(var(--primary-rgb), 0.22),
-    0 24px 48px rgba(var(--primary-rgb), 0.10);
-}
-
-.header-right {
-  text-align: right;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 #clock {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  gap: 6px;
 }
 
 #time {
   font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: 2.6rem;
-  font-weight: 900;
-  letter-spacing: -1.5px;
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -1px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--primary);
-  text-shadow:
-    0 1px 0 rgba(var(--glass-rgb), 0.95),
-    0 2px 2px rgba(var(--glass-rgb), 0.5),
-    0 4px 12px rgba(var(--primary-rgb), 0.35),
-    0 12px 32px rgba(var(--primary-rgb), 0.22),
-    0 24px 48px rgba(var(--primary-rgb), 0.10);
+  color: var(--text);
+  text-shadow: 0 1px 0 rgba(var(--glass-rgb), 0.7);
 }
 
 #date {
   font-family: 'DM Sans', system-ui, sans-serif;
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.2px;
   color: var(--text-muted);
-  text-shadow:
-    0 1px 0 rgba(var(--glass-rgb), 0.9),
-    0 2px 8px rgba(var(--shadow-rgb), 0.08);
+}
+/* A good spell takes the date's line while it lasts. */
+#header:has(.spell-status.active) #date { display: none; }
+
+/* History names its own day and the Garden is one: neither needs these. */
+html:is([data-view="history"], [data-view="garden"]) :is(#header, .garden-scene) { display: none; }
+
+/* === The garden across the top of Today (js/ui/garden/today-garden.js) ===
+   Behind the page, out of its flow: nothing on Today depends on it. */
+.garden-scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.garden-scene canvas { display: block; position: relative; }
+/* The creatures' stage, over the plants. Clipped, so nobody
+   walks out over the page's edge and gives it a sideways scroll. */
+.garden-life {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  contain: strict;
 }
 
 /* === Two-Column Layout === */
@@ -1069,16 +1068,24 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   #goals-list .progress-slider { width: 64px; }
 }
 .task-row-tools { display: contents; }
+/* The pill lies on the gap between two rows: the space from one row's controls
+   to the next row's is always the same (padding, gap, padding), however long
+   the names are. Taller or lower, it covered the slider and life area of a
+   one-line row (maintainer, 2026-12-25). Hidden, it lets the pointer through:
+   its upper part lies on the row above. */
 @media (min-width: 801px) and (hover: hover) {
   #goals-list .task-row-tools {
     position: absolute;
-    top: -12px;
+    top: -20px;
+    height: 28px;
+    box-sizing: border-box;
+    pointer-events: none;
     right: 14px;
     z-index: 2;
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 3px;
+    padding: 2px;
     border-radius: 20px;
     background: var(--surface-solid);
     border: 1px solid var(--border-subtle);
@@ -1088,7 +1095,8 @@ html.no-blobs .blob-layer > :not(.spell-glow) { display: none; }
   }
   /* The tour points at the focus button (js/ui/tour-steps.js): shown then too. */
   #goals-list .task-item:is(:hover, :focus-within) .task-row-tools,
-  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; }
+  #goals-list .task-row-tools:has(.tour-target) { opacity: 1; pointer-events: auto; }
+  #goals-list .task-row-tools > * { height: 22px; min-width: 22px; padding-block: 0; }
   #goals-list .task-item:focus-within .in-row-menu { opacity: 1; }
 }
 
@@ -2003,6 +2011,26 @@ html.booting #main-content { transition: none !important; }
   box-shadow: 4px 0 40px rgba(var(--shadow-rgb), 0.12), 2px 0 12px rgba(var(--primary-rgb), 0.08);
 }
 
+.brand-rail {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  margin-top: 6px;
+  color: var(--primary);
+  opacity: 0.75;
+}
+.brand-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 18px 4px 2px;
+  color: var(--text-muted);
+  font: 700 var(--fs-small)/1 'DM Sans', system-ui, sans-serif;
+}
+/* Beside the rail's own mark it would show twice; a phone has no rail. */
+.brand-foot .brand-mark { display: none; color: var(--primary); }
+
 .life-sidebar.collapsed .sidebar-panel {
   opacity: 0;
   pointer-events: none;
@@ -2447,9 +2475,9 @@ html.booting #main-content { transition: none !important; }
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-bottom: 5px;
   min-width: 0;
 }
+.sidebar-cat-top:not(:last-child) { margin-bottom: 5px; }
 
 .sidebar-cat-emoji {
   font-size: var(--fs-body);
@@ -2457,57 +2485,12 @@ html.booting #main-content { transition: none !important; }
   flex-shrink: 0;
 }
 
-/* Card body — content column plus the growth chamber on the right.
-   The chamber is the plant's dedicated home: a fixed narrow strip separated
-   by a hairline, so the marker reads as its own thing rather than another
-   item crowded into the title row. */
-.sidebar-cat-body {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.sidebar-cat-content {
-  flex: 1;
-  min-width: 0;
-}
-
-/* The content column carries the hairline that separates it from the chamber,
-   so the chamber's own box stays square (a border-left there would be
-   subtracted from its width under border-box). Scoped to focused cards: the
-   chamber only exists there, and unscoped this would draw a rule with nothing
-   on the other side of it on every remaining card. */
-.sidebar-cat-focused .sidebar-cat-content {
-  padding-right: 8px;
-  border-right: 1px solid rgba(var(--ink-rgb), 0.06);
-}
-
-/* A square chamber. The earlier bump to a 30px basis looked like nothing
-   changed because box-sizing is border-box globally: the 8px padding and the
-   1px rule were being subtracted from that 30px, leaving ~21px of actual room
-   — narrower than before. So the separator now lives on the BODY as a
-   border-right on the content column, and the chamber's own box is pure
-   content: 34px wide, with min-height matching so it reads square whatever
-   the plant and its ×N count come to.
-   The card body's budget follows --sidebar-panel-w (currently 320px, less 32
-   panel padding, 20 card padding and 2 border = 266px), so the chamber and
-   its 6px gap leave the bars ~217px. */
-.sidebar-cat-chamber {
-  flex: 0 0 34px;
-  min-height: 34px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 0;
-}
-
-/* Today's intention pipe — stacked directly above the growth bar so the two
-   read as one instrument: today on top, the long climb beneath. */
+/* Today's intention pipe: today's time, toward what was meant for it. */
 .sidebar-intention-container {
   height: 5px;
   background: rgba(var(--ink-rgb), 0.05);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
 /* Caption under a pipe — the numbers live with the bar they describe, which
@@ -2516,17 +2499,11 @@ html.booting #main-content { transition: none !important; }
   font-size: var(--fs-label);
   font-weight: 600;
   color: var(--text-muted);
-  margin: 3px 0 7px;
+  margin-top: 3px;
   line-height: 1.2;
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.sidebar-bar-label--muted {
-  opacity: 0.65;
-  font-weight: 500;
-  margin-bottom: 5px;
 }
 
 .sidebar-bar-tick {
@@ -2534,14 +2511,11 @@ html.booting #main-content { transition: none !important; }
   font-weight: 700;
 }
 
-/* The lower pipe (long-term stage climb) stays thinner and quieter so the two
-   read as separate instruments rather than one thick bar. */
-.sidebar-cat-focused .sidebar-cat-bar-container:not(.sidebar-intention-container) {
-  height: 2px;
-  opacity: 0.55;
-}
 
 .sidebar-intention-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
   transition: width 0.45s cubic-bezier(0.4,0,0.2,1);
 }
 
@@ -2550,99 +2524,40 @@ html.booting #main-content { transition: none !important; }
   box-shadow: 0 0 0 1px rgba(var(--primary-rgb), 0.28) inset;
 }
 
-/* Growth milestone toast — a quiet acknowledgement at the top of the sidebar
-   when an area crosses another 24h. Lives only while the panel is open; it is
-   never a modal or an interruption. */
-.sidebar-growth-toast {
+/* A quiet line at the top of the sidebar when a day's intentions are met.
+   Lives only while the panel is open; never a modal or an interruption. */
+.sidebar-toast {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   margin-bottom: 8px;
-  background: rgba(var(--primary-rgb), 0.07);
-  border: 1px solid rgba(var(--primary-rgb), 0.16);
+  background: rgba(var(--accent-rgb), 0.09);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
   border-radius: 10px;
 }
 
 /* Only on the toast's first paint — it is rebuilt on every re-render while
    live, and replaying the entrance each time would make it twitch. */
-.sidebar-growth-toast-enter {
-  animation: growth-toast-in 0.4s cubic-bezier(0.4,0,0.2,1);
-}
+.sidebar-toast-enter { animation: sidebar-toast-in 0.4s cubic-bezier(0.4,0,0.2,1); }
 
-/* Intentions-met variant. Same shape as the growth toast, warmer accent so
-   the two read as different events at a glance. The mark is drawn in the
-   accent rather than the plant's green: this is today's news, not the long
-   climb the growth toast reports. */
-.sidebar-intentions-toast {
-  background: rgba(var(--accent-rgb), 0.09);
-  border-color: rgba(var(--accent-rgb), 0.22);
-}
-
-.sidebar-intentions-toast .sidebar-growth-toast-art {
-  color: var(--accent);
-  font-weight: 800;
-}
-
-@keyframes growth-toast-in {
+@keyframes sidebar-toast-in {
   from { opacity: 0; transform: translateY(-4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.sidebar-growth-toast-art {
+.sidebar-toast-mark {
   font-size: var(--fs-body);
+  font-weight: 800;
   line-height: 1;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
-.sidebar-growth-toast-text {
+.sidebar-toast-text {
   font-size: var(--fs-label);
   line-height: 1.4;
   color: var(--text-muted);
-}
-
-.sidebar-growth-toast-text strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-/* Growth marker — the plant that advances one stage per 24h invested. Sits
-   between the name and the hours; quiet by default so it reads as a reward
-   noticed rather than a metric demanded. */
-.sidebar-cat-growth {
-  /* Nudged up with the chamber that holds it — a wider strip around a plant
-     the same size would read as padding, not as more room for the plant. */
-  font-size: var(--fs-title);
-  line-height: 1;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
-}
-
-/* Nothing earned yet: the seed recedes rather than reading as a zero
-   score. */
-.sidebar-cat-growth-empty { opacity: 0.55; }
-.sidebar-cat-growth-empty .area-icon { color: var(--text-muted); }
-
-.sidebar-cat-growth-mult {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Celebrates a freshly crossed stage the first time the sidebar shows it. */
-@keyframes growth-pop {
-  0%   { transform: scale(1); }
-  40%  { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-
-.sidebar-cat-growth-new {
-  animation: growth-pop 0.5s cubic-bezier(0.4,0,0.2,1);
 }
 
 .sidebar-cat-name {
@@ -2684,20 +2599,6 @@ html.booting #main-content { transition: none !important; }
 .sidebar-hours-total {
   color: var(--text-muted);
   font-weight: 600;
-}
-
-.sidebar-cat-bar-container {
-  height: 3px;
-  background: rgba(var(--ink-rgb), 0.06);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.sidebar-cat-bar {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
-  min-width: 2px;
 }
 
 .sidebar-cat-expanded {
@@ -3660,32 +3561,6 @@ html.booting #main-content { transition: none !important; }
 
   .col {
     gap: 30px;
-  }
-
-  #header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 6px 0 14px;
-  }
-
-  .header-right {
-    text-align: left;
-  }
-
-  #clock {
-    align-items: flex-start;
-  }
-
-  #time {
-    font-size: 2rem;
-    letter-spacing: -0.5px;
-  }
-
-  .app-title {
-    font-size: 1.75rem;
-    letter-spacing: -0.5px;
   }
 
   /* Phone density (2026-12-08): a phone has little room, so cards, rows
@@ -5807,6 +5682,15 @@ html.booting #main-content { transition: none !important; }
   background: rgba(var(--on-night-rgb), 0.1);
 }
 
+/* What the session grew. Its height is kept while it's empty, so the buttons
+   don't move under a finger on the slider. */
+.focus-growth-line {
+  min-height: 1lh;
+  margin: 0;
+  text-align: center;
+  color: rgba(var(--on-night-rgb), 0.7);
+}
+
 .focus-exit-actions {
   display: flex;
   flex-direction: column;
@@ -5814,6 +5698,37 @@ html.booting #main-content { transition: none !important; }
   gap: 8px;
   width: 100%;
   max-width: 300px;
+}
+
+/* Under Save & close: back to the session, or discard it. Words, not
+   buttons: Save is what the screen is for. */
+.focus-exit-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 12px;
+}
+.focus-quiet-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: rgba(var(--on-night-rgb), 0.6);
+  cursor: pointer;
+  transition: color var(--transition);
+}
+.focus-quiet-btn:hover,
+.focus-discard-yes { color: rgba(var(--on-night-rgb), 0.92); }
+.focus-discard-question {
+  width: 100%;
+  padding-top: 8px;
+  text-align: center;
+  font-size: var(--fs-small);
+  color: rgba(var(--on-night-rgb), 0.75);
 }
 
 /* ── Intention screen ───────────────────────────────────── */
@@ -6204,6 +6119,42 @@ html.booting #main-content { transition: none !important; }
 .settings-row-controls:empty { display: none; }
 .settings-value { font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .settings-body > .settings-page > .settings-status { margin: 10px 4px 0; }
+/* Your city (Settings → General → Garden, 2026-12-16): the search sits
+   under the city's row in the same card; results open in place below it
+   (not a floating popup, so nothing hangs off a phone's screen). */
+.settings-card > .settings-place-search { padding: 0 18px 14px; }
+.settings-place-current { text-align: right; }
+/* .btn sets a display, which beats the hidden attribute: without this the
+   button showed with no city to clear (2026-12-22). */
+.settings-place-clear[hidden] { display: none; }
+.settings-place-input { padding: 10px 14px; }
+.settings-place-input::-webkit-search-cancel-button { display: none; }
+.settings-place-results {
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  background: var(--surface-solid);
+}
+.settings-place-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: var(--fs-body);
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-place-option:hover,
+.settings-place-option[aria-selected="true"] { background: rgba(var(--primary-rgb), 0.1); }
+.settings-place-option[aria-selected="true"] .settings-place-name { color: var(--primary); }
+.settings-place-name { font-weight: 600; }
+.settings-place-country { font-size: var(--fs-small); color: var(--text-muted); text-align: right; }
+.settings-place-note { margin: 8px 2px 0; }
 
 @media (max-width: 800px) {
   .settings-overlay { align-items: stretch; justify-content: stretch; }
@@ -6287,6 +6238,9 @@ html.booting #main-content { transition: none !important; }
   .settings-theme-row .settings-segment { display: flex; }
   .settings-theme-row .settings-segment-btn { flex: 1; padding: 8px 12px; }
   .settings-card .settings-row .btn { flex: 1; }
+  /* Your city: the chosen city reads as a line above its button. */
+  .settings-card .settings-row-controls:has(.settings-place-current) { flex-direction: column; align-items: stretch; }
+  .settings-place-current { text-align: left; }
 }
 @keyframes settings-in {
   from { opacity: 0; transform: translateY(12px); }
@@ -6915,15 +6869,20 @@ html.booting #main-content { transition: none !important; }
     display: none;
   }
 
-  /* No title on phones either (maintainer, 2026-12-12): the
-     screen goes to the cards. The header stays, empty and flat, as the home
-     of the good-spell status (js/ui/today-spell.js), which shows only while
-     you're in one. */
-  .app-title { display: none; }
-  #header { padding: 0; gap: 0; }
-  #header:has(.spell-status.active) { padding: 4px 0 14px; }
-  /* Centred at the top, the only thing in the header. */
-  #header > .spell-status { align-self: center; margin-top: 0; }
+  /* The garden has the top of the page to itself, whatever card comes first
+     (cards can be moved anywhere; maintainer, 2026-12-22). */
+  #header { height: 80px; padding: 0; }
+  .brand-foot .brand-mark { display: block; }
+  /* No clock here: a good spell stands in the open sky at the garden's left. */
+  #header > .spell-status {
+    position: absolute;
+    top: -2px;
+    left: 4px;
+    margin: 0;
+    max-width: 92px;
+    font-size: var(--fs-label);
+    line-height: 1.35;
+  }
 
   /* The rail (and its gear) is hidden on phones; Settings, and with it
      export, needs a way in from the drawer. */
@@ -7110,177 +7069,392 @@ html.booting #main-content { transition: none !important; }
   }
 }
 
-/* ── The running session on phones ──
-   js/ui/focus-boxes.js adds a header button to the This session and Focus
-   tools columns, a Back button and the phone bar (Add a note / I'm done),
-   and toggles .focus-box-open (+ .focus-box-active on the open column) and
-   .focus-composing on the screen. The centre column is flattened with
-   display: contents so its pieces can be ordered around the boxes:
-   task emoji + name on top, boxes, then the note box. */
-.focus-box-head,
-.focus-box-back,
-.focus-phone-bar {
+/* ── The running session on phones: one quiet row ──
+   js/ui/focus-phone.js moves the note box, the tools and this session's notes
+   into .focus-sheet, and adds .focus-row and .focus-aim. The centre column is
+   flattened with display: contents, so what's left of it stacks in the middle:
+   icon, task, intention. --focus-foot: the row's distance from the edge. */
+.focus-row,
+.focus-aim,
+.focus-sheet,
+.focus-sheet-scrim,
+.focus-breathe-ring {
   display: none;
 }
-/* The header is a column's first child; on desktop it's hidden, so the
-   centring auto margin moves to the next one. */
-.focus-col > .focus-box-head + * { margin-top: auto; }
 
 @media (max-width: 800px) {
-  .focus-ambient-screen {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
-    padding: 64px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  .focus-fullscreen-overlay:has(> .focus-ambient-screen) {
+    overflow: hidden; /* Safari before 16 */
+    overflow: clip;   /* hidden can still be scrolled, by a text box coming into view */
   }
 
+  .focus-ambient-screen {
+    --focus-foot: max(18px, env(safe-area-inset-bottom, 0px));
+    --focus-tint: color-mix(in srgb, rgb(var(--focus-cat-color-rgb)) 55%, var(--on-night));
+    display: block;
+    bottom: auto;
+    height: 100%;
+    padding: 0;
+  }
+  .focus-ambient-close { display: none; }
+
   .focus-ambient-grid {
+    position: absolute;
+    inset: 0 0 212px; /* the garden and the row have the rest */
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    flex: 1;
-    min-height: 0;
+    gap: 12px;
+    height: auto;
     max-height: none;
+    padding: 40px 30px 0;
     overflow-y: auto;
     scrollbar-width: none;
   }
   .focus-ambient-grid::-webkit-scrollbar { display: none; }
-  /* Centre the resting screen without justify-content: center, which cuts
-     off the top once the keyboard leaves too little room. */
+  /* Centred without justify-content: center, which cuts off the top of a long
+     task name on a small phone. */
   .focus-ambient-grid::before,
   .focus-ambient-grid::after {
     content: '';
     flex: 1 1 0;
   }
-  .focus-ambient-grid::before { order: 0; }
+  .focus-ambient-grid::before { order: 0; flex-grow: 1.1; }
   .focus-ambient-grid::after { order: 99; }
 
   .focus-col-center { display: contents; }
-  .focus-ambient-cat { order: 1; font-size: 2.2rem; align-self: center; }
+  .focus-ambient-cat { order: 1; align-self: center; cursor: pointer; }
+  .focus-ambient-cat svg { width: 28px; height: 28px; }
   .focus-ambient-name {
     order: 2;
     align-self: center;
-    font-size: 1.45rem;
     text-align: center;
-    margin-bottom: 10px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    cursor: pointer;
   }
-  .focus-ultra-badge { order: 3; }
-  .focus-col-left { order: 4; }
-  .focus-col-right { order: 5; }
-  .focus-note-input-wrapper { order: 6; max-width: none; }
+  .focus-name-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .focus-aim {
+    display: block;
+    order: 3;
+    align-self: center;
+    max-width: 320px;
+    text-align: center;
+    text-wrap: balance;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: rgba(var(--on-night-rgb), 0.62);
+    cursor: pointer;
+  }
+  .focus-aim:empty { display: none; }
+  .focus-ultra-badge { order: 4; }
 
-  /* The phone's status bar has the time; the bar has "I'm done". */
+  /* The phone's status bar has the time; the row has Done. */
   .focus-ambient-clock,
   .focus-col-center > .focus-done-btn { display: none; }
 
-  .focus-box-head {
+  .focus-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--focus-foot);
+    display: flex;
+    justify-content: center;
+    gap: clamp(8px, 5vw, 24px);
+  }
+  .focus-ambient-screen .focus-row .focus-row-btn { /* outranks the 48px-button rule below, which has a larger type */
     display: flex;
     align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 18px;
-    border-radius: 18px;
-    background: rgba(var(--on-night-rgb), 0.06);
-    border: 1px solid rgba(var(--on-night-rgb), 0.1);
-    box-shadow: 0 8px 24px rgba(var(--night-shade-rgb), 0.25);
-    color: rgba(var(--on-night-rgb), 0.92);
+    justify-content: center;
+    gap: 8px;
+    min-width: 88px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    backdrop-filter: none;
+    transform: none;
     font-family: var(--font);
-    text-align: left;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: rgba(var(--on-night-rgb), 0.78);
     cursor: pointer;
-    animation: focusIdleIn 0.35s ease both;
+    -webkit-tap-highlight-color: transparent;
   }
-  .focus-box-head:active { background: rgba(var(--on-night-rgb), 0.1); }
+  .focus-row .focus-row-btn:active { color: var(--on-night); }
+  .focus-row-done .icon { color: var(--focus-tint); }
 
-  .focus-box-icon {
-    display: flex;
-    flex-shrink: 0;
-    color: rgba(var(--on-night-rgb), 0.85);
+  /* Left alone, what isn't the task steps back a little. */
+  .focus-row,
+  .focus-aim { transition: opacity 0.9s ease; }
+  .focus-settled .focus-row { opacity: 0.74; }
+  .focus-settled .focus-aim { opacity: 0.82; }
+
+  /* The sheet */
+  .focus-sheet-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(var(--night-shade-rgb), 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
   }
-  .focus-box-text {
+  .focus-sheet-open .focus-sheet-scrim { opacity: 1; pointer-events: auto; }
+  .focus-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    min-width: 0;
+    max-height: min(76%, 600px);
+    padding: 0 22px calc(var(--focus-foot) + 6px);
+    border-radius: 24px 24px 0 0;
+    background:
+      linear-gradient(rgba(var(--on-night-rgb), 0.075), rgba(var(--on-night-rgb), 0.045)),
+      var(--night);
+    box-shadow: 0 -16px 48px rgba(var(--night-shade-rgb), 0.4), inset 0 1px 0 rgba(var(--on-night-rgb), 0.1);
+    color: rgba(var(--on-night-rgb), 0.9);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.42s;
   }
-  .focus-box-title {
-    font-size: var(--fs-body);
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .focus-sheet:focus { outline: none; }
+  .focus-sheet-open .focus-sheet {
+    /* Above the keyboard, whose height focus-phone.js measures. */
+    transform: translateY(calc(var(--focus-keyboard, 0px) * -1));
+    visibility: visible;
+    transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .focus-box-summary {
-    font-size: var(--fs-small);
-    color: rgba(var(--on-night-rgb), 0.5);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Resting: each box is just its header; the note box only when asked. */
-  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) {
-    overflow: visible;
-    flex: none;
-  }
-  .focus-ambient-screen:not(.focus-box-open) :is(.focus-col-left, .focus-col-right) > :not(.focus-box-head) {
-    display: none !important;
-  }
-  .focus-ambient-screen:not(.focus-composing) .focus-note-input-wrapper { display: none; }
-
-  /* The bar under everything: Add a note / Cancel, and I'm done. */
-  .focus-ambient-screen:not(.focus-box-open) .focus-phone-bar {
-    display: flex;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-  .focus-phone-bar .focus-bar-btn { flex: 1; margin: 0; }
-  .focus-composing .focus-bar-done { display: none; }
-
-  /* A box open: the task name stays on top, the box fills the rest, Back
-     under it. */
-  .focus-box-open .focus-ambient-grid::before,
-  .focus-box-open .focus-ambient-grid::after { display: none; }
-  .focus-box-open :is(.focus-col-left, .focus-col-right):not(.focus-box-active) { display: none; }
-  .focus-box-open .focus-box-head { display: none; }
-  .focus-box-open .focus-note-input-wrapper { display: none; }
-  .focus-box-open .focus-col.focus-box-active {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    animation: focusIdleIn 0.3s ease both;
-  }
-  .focus-box-open .focus-box-back {
-    display: block;
+  .focus-sheet-open .focus-sheet-dragged { transition: none; }
+  .focus-sheet-grab {
     align-self: center;
     flex-shrink: 0;
-    min-width: 160px;
+    display: grid;
+    place-items: center;
+    width: 88px;
+    height: 32px;
+    background: none;
+    border: none;
+    cursor: grab;
   }
+  .focus-sheet-grab::after {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(var(--on-night-rgb), 0.28);
+  }
+  .focus-sheet-title {
+    margin: 4px 0 8px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: rgba(var(--on-night-rgb), 0.92);
+  }
+  .focus-sheet-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .focus-sheet-body::-webkit-scrollbar { display: none; }
+  .focus-sheet-body > [hidden] { display: none; }
+  .focus-sheet-body > .focus-col { overflow: visible; }
+  .focus-sheet .focus-col-title { display: none; }
+  .focus-sheet :is(.focus-col > :first-child, .focus-col > .focus-col-title + *) { margin-top: 0; }
+  .focus-sheet .focus-col > :last-child { margin-bottom: 0; }
 
-  /* One size for the screen's pill buttons on a phone. */
-  .focus-box-back,
-  .focus-bar-btn,
-  .focus-note-save-btn {
+  /* …the note: only the words and Save. */
+  .focus-sheet[data-part="note"] { padding-bottom: 10px; }
+  .focus-sheet[data-part="note"] .focus-sheet-title { display: none; }
+  .focus-sheet .focus-note-input-wrapper { max-width: none; gap: 4px; }
+  .focus-sheet .focus-notes-input {
+    min-height: 84px;
+    padding: 4px 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    line-height: 1.5;
+    color: rgba(var(--on-night-rgb), 0.94);
+    resize: none;
+  }
+  .focus-sheet .focus-notes-input::placeholder { color: rgba(var(--on-night-rgb), 0.5); }
+  .focus-sheet .focus-note-save-btn {
+    align-self: flex-end;
+    min-width: 88px;
     min-height: 48px;
-    padding: 0 24px;
-    border-radius: 24px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    text-align: right;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: var(--focus-tint);
+  }
+  .focus-notes-input:placeholder-shown + .focus-note-save-btn { opacity: 0.45; }
+
+  /* …this session: intention, state of mind, notes. */
+  .focus-sheet .focus-col-left { gap: 16px; align-items: stretch; padding-bottom: 8px; }
+  .focus-sheet .focus-journal-block { gap: 2px; }
+  .focus-sheet .focus-journal-block-label {
+    font-size: var(--fs-small);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgba(var(--on-night-rgb), 0.55);
+  }
+  .focus-sheet .focus-journal-block-text { font-size: var(--fs-body); color: rgba(var(--on-night-rgb), 0.9); }
+  .focus-sheet .focus-notes-list { gap: 14px; }
+  .focus-sheet .focus-journal-block ~ .focus-notes-list {
+    padding-top: 16px;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
+  }
+  .focus-sheet .focus-notes-empty { font-size: var(--fs-small); font-style: normal; color: rgba(var(--on-night-rgb), 0.55); }
+  .focus-sheet .focus-note-item { font-size: var(--fs-body); color: rgba(var(--on-night-rgb), 0.86); overflow-wrap: anywhere; }
+  .focus-sheet .focus-note-dot { display: none; }
+  .focus-sheet .focus-note-time { margin-left: auto; padding-left: 14px; white-space: nowrap; color: rgba(var(--on-night-rgb), 0.55); }
+
+  /* …the tools: one plain list. */
+  .focus-sheet-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
     font-family: var(--font);
     font-size: var(--fs-body);
     font-weight: 600;
+    color: rgba(var(--on-night-rgb), 0.9);
     cursor: pointer;
   }
-  .focus-bar-note {
-    background: rgba(var(--focus-cat-color-rgb, var(--accent-rgb)), 0.25);
-    border: 1.5px solid rgba(var(--focus-cat-color-rgb, var(--accent-rgb)), 0.45);
+  .focus-sheet-link .icon { opacity: 0.5; }
+  .focus-sheet .focus-col-right { gap: 0; }
+  .focus-sheet .focus-tool-pair { display: contents; }
+  .focus-sheet .focus-tool-card {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    gap: 0 12px;
+    align-items: center;
+    padding: 13px 0;
+    background: none;
+    border: none;
+    border-top: 1px solid rgba(var(--on-night-rgb), 0.08);
+    border-radius: 0;
+  }
+  .focus-sheet .focus-wisdom-card > .focus-tool-icon { padding: 0; }
+  .focus-sheet .focus-wisdom-card > .focus-tool-text { grid-column: 2 / -1; }
+  .focus-sheet .focus-tool-label {
+    grid-column: 1 / 3;
+    position: relative;
+    padding-left: 36px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
     color: rgba(var(--on-night-rgb), 0.9);
   }
-  .focus-box-back,
-  .focus-bar-btn:not(.focus-bar-note),
-  .focus-composing .focus-bar-note {
-    background: rgba(var(--on-night-rgb), 0.08);
-    border: 1.5px solid rgba(var(--on-night-rgb), 0.16);
-    color: rgba(var(--on-night-rgb), 0.75);
+  .focus-sheet .focus-tool-label > .focus-tool-icon { position: absolute; left: 0; top: 4px; margin: 0; }
+  .focus-sheet .focus-tool-text { grid-column: 2; line-height: 1.45; color: rgba(var(--on-night-rgb), 0.6); }
+  .focus-sheet .focus-tool-card:not(.focus-wisdom-card) > .focus-tool-text { font-style: normal; }
+  .focus-sheet .focus-tool-btn {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    min-width: 56px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    text-align: right;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--focus-tint);
   }
-  .focus-note-save-btn { align-self: stretch; }
+  .focus-sheet .focus-share-chips { grid-column: 1 / -1; grid-row: 3; padding-top: 10px; }
+
+  /* Box breathing has the sheet to itself. */
+  .focus-breathing > :not(.focus-tool-pair),
+  .focus-breathing .focus-tool-card:not(.focus-breathe-card),
+  .focus-breathing .focus-breathe-card .focus-tool-label { display: none; }
+  .focus-sheet .focus-breathing .focus-breathe-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 18px 0 0;
+    border: none;
+  }
+  .focus-breathing .focus-breathe-ring {
+    display: block;
+    width: 112px;
+    height: 112px;
+    margin: 10px 0 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--focus-cat-color-rgb), 0.05) 40%, rgba(var(--focus-cat-color-rgb), 0.34) 72%);
+    box-shadow: inset 0 0 0 1.5px var(--focus-tint);
+    transform: scale(0.5);
+    transition: transform 4s ease-in-out;
+  }
+  .focus-breathe-ring:is([data-phase="0"], [data-phase="1"]) { transform: scale(1); }
+  .focus-sheet .focus-breathing .focus-tool-text { min-height: 2rem; font-size: var(--fs-title); color: var(--focus-tint); }
+  .focus-sheet .focus-breathing .focus-tool-btn { align-self: center; padding: 0 20px; text-align: center; color: rgba(var(--on-night-rgb), 0.7); }
+
+  .focus-ambient-screen :is(.focus-row-btn, .focus-name-btn, .focus-sheet-link, .focus-tool-btn, .focus-note-save-btn, .focus-sheet-grab):focus-visible {
+    outline: 2px solid rgba(var(--on-night-rgb), 0.5);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+}
+
+/* The garden at the foot of a running session (js/ui/garden/focus-garden.js). */
+.garden-focus {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.garden-focus[hidden] { display: none; }
+.garden-focus canvas { display: block; }
+.garden-focus-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  text-align: center;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(var(--on-night-rgb), 0.5);
+}
+/* Computers: the columns stay over it. Not on phones, where the sheet comes over them. */
+@media (min-width: 801px) { .focus-ambient-grid { position: relative; z-index: 1; } }
+@media (max-width: 800px) { .garden-focus-words { bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 58px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-sheet,
+  .focus-sheet-open .focus-sheet,
+  .focus-sheet-scrim,
+  .focus-breathe-ring { transition: none; }
 }
 
 /* ── One button size in every modal on touch screens (2026-12) ──
@@ -7293,7 +7467,7 @@ html.booting #main-content { transition: none !important; }
    keep their own size. Desktop sizing is unchanged. */
 @media (hover: none) {
   .modal-overlay :is(.btn, .focus-enter-btn, .focus-skip-btn, .focus-done-btn,
-    .focus-note-save-btn, .focus-idle-btn, .focus-box-back, .focus-bar-btn,
+    .focus-note-save-btn, .focus-idle-btn, .focus-quiet-btn,
     .cat-picker-done-btn) {
     min-height: 48px;
     padding-top: 0;
@@ -7303,6 +7477,7 @@ html.booting #main-content { transition: none !important; }
     white-space: nowrap;
   }
 
+  .modal-overlay .focus-entry-tag--compact { justify-content: center; } /* its words sat at the top of the taller chip */
   .modal-overlay :is(.focus-tool-btn, .time-ring-chip, .focus-entry-tag--compact) {
     min-height: 40px;
     padding-top: 0;
@@ -7715,11 +7890,191 @@ html.booting #main-content { transition: none !important; }
 }
 
 /* ============================================================
-   VIEWS — Today and History (js/ui/views.js)
+   VIEWS — Today, History and Garden (js/ui/views.js)
    ============================================================
    <html data-view> says which; nothing is rebuilt on a switch. */
-html[data-view="history"] .today-only { display: none !important; }
+html:is([data-view="history"], [data-view="garden"]) .today-only { display: none !important; }
+html:not([data-view="garden"]) #garden-view { display: none; }
 html:not([data-view="history"]) #history-view { display: none; }
+
+/* ── Garden page (js/ui/garden/garden-page.js) ──
+   Headings are History's. Each plot is a button: its picture (a canvas,
+   sized by the script to its column), the area's name, one line. */
+.garden-view { margin: 0 0 40px; container-type: inline-size; }
+.garden-title:focus { outline: none; } /* focused by script, to be read out */
+
+.garden-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px 12px;
+}
+/* By the page's own width, so the areas panel opening counts too. */
+@container (min-width: 560px) { .garden-plots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 820px) { .garden-plots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 1500px) { .garden-plots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1900px) { .garden-plots { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.garden-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 0 8px;
+  border: none;
+  border-radius: 24px;
+  background: none;
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+}
+.garden-plot:focus-visible, .garden-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.garden-bed { display: block; position: relative; }
+.garden-bed canvas { display: block; }
+.garden-plot .garden-bed { transition: transform 0.35s ease; }
+@media (hover: hover) { .garden-plot:hover .garden-bed { transform: translateY(-4px); } }
+.garden-plot-name { margin-top: 2px; font-size: var(--fs-title); font-weight: 700; color: var(--text); }
+.garden-plot-line { margin-top: 2px; font-size: var(--fs-small); color: var(--text-muted); }
+
+.garden-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px 0 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.garden-bar { display: flex; align-items: center; justify-content: space-between; }
+.garden-edit {
+  min-height: 40px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.08), 0 4px 12px rgba(var(--primary-rgb), 0.08);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.garden-quiet {
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--primary);
+  text-wrap: balance;
+  cursor: pointer;
+}
+.garden-edit:focus-visible, .garden-quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.garden-edit-lead { font-size: var(--fs-body); line-height: 1.55; color: var(--text); }
+.garden-points { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; color: var(--text); }
+.garden-points strong { font-size: var(--fs-title); }
+.garden-points .icon { color: var(--accent); }
+.garden-said:not(:empty) { margin-top: 10px; color: var(--text); }
+.garden-side > .garden-quiet { margin-top: 10px; }
+/* A finger on a plant moves it; anywhere else it scrolls the page. */
+.garden-open--editing .garden-bed { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.garden-open--editing .garden-plant { touch-action: none; cursor: grab; }
+
+.garden-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: center;
+}
+.garden-stage { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.garden-stage .history-head { margin-bottom: 4px; }
+.garden-side-title { margin-bottom: 16px; font-size: var(--fs-title); font-weight: 700; color: var(--text); }
+.garden-side-lead { margin: -8px 0 20px; font-size: var(--fs-body); line-height: 1.5; color: var(--text); }
+.garden-grow { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 22px; }
+.garden-grow-pic { display: flex; justify-content: center; align-items: flex-end; height: 44px; }
+.garden-grow-top { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-small); color: var(--text-muted); }
+.garden-grow-top strong { color: var(--text); }
+.garden-grow-bar { display: block; height: 5px; margin: 6px 0 5px; border-radius: 5px; overflow: hidden; background: rgba(var(--grey-rgb), 0.2); }
+.garden-grow-bar span { display: block; height: 100%; border-radius: 5px; background: var(--area-color); }
+.garden-flyers { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+/* Over each plant of an open plot: seen only by the keyboard. */
+.garden-plant { position: absolute; padding: 0; border: none; border-radius: 12px; background: none; cursor: pointer; }
+.garden-plant:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A plant's story: beside its plot, or in a sheet (js/ui/garden/plant-story.js). */
+.garden-story { position: relative; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-body); line-height: 1.55; color: var(--text); }
+.garden-story-pic { display: flex; align-items: flex-end; min-height: 60px; }
+.garden-story-title { margin-top: 4px; font-size: var(--fs-title); font-weight: 700; }
+.garden-story-now { font-size: var(--fs-small); color: var(--text-muted); }
+/* Answers share the row; a list to choose from wraps. */
+.garden-story-actions, .garden-story-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.garden-story-actions .btn { flex: 1; }
+.garden-story-close { position: absolute; top: 0; right: 0; }
+.garden-story-overlay {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(var(--scrim-rgb), 0.22); /* light: the plant it's about is behind it */
+  z-index: 2100;
+}
+.garden-story-sheet {
+  width: min(480px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 20px 22px calc(26px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+  box-shadow: 0 -12px 40px rgba(var(--shadow-rgb), 0.16), inset 0 1px 0 rgba(var(--glass-rgb), 0.9);
+  animation: add-sheet-up 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+/* With room beside a plot, what still needs a window (bringing a kind back) is a card in the middle. */
+@media (min-width: 1101px) {
+  .garden-story-overlay { align-items: center; }
+  .garden-story-sheet { width: 420px; border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .garden-story-sheet { animation: none; } }
+
+/* The Collection */
+.garden-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+@container (min-width: 700px) { .garden-cards { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 16px; } }
+.garden-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 20px 12px 16px;
+  border-radius: 20px;
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--area-color) 11%, var(--surface-solid)), var(--surface-solid));
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.05), 0 6px 18px rgba(var(--shadow-rgb), 0.05), inset 0 1px 0 rgba(var(--glass-rgb), 0.8);
+}
+.garden-card-pic { display: flex; align-items: flex-end; height: 114px; }
+.garden-card strong { margin-top: 10px; font-size: var(--fs-body); color: var(--text); }
+.garden-card-note { font-size: var(--fs-label); }
+.garden-card--unknown { background: none; box-shadow: inset 0 0 0 1.5px rgba(var(--grey-rgb), 0.25); }
+.garden-card--unknown strong { font-weight: 600; color: var(--text-muted); }
+
+.garden-grow-note, .garden-side-note { font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted); }
+
+@media (max-width: 1100px) {
+  .garden-open { display: block; }
+  .garden-side { max-width: 460px; margin: 12px auto 0; }
+}
 
 /* ── History page (js/ui/history/history-page.js) ──
    A shell until its tabs are filled: title, three tabs, one calm card. */
@@ -7735,9 +8090,6 @@ html:not([data-view="history"]) #history-view { display: none; }
 /* Heading and tabs: stacked on a phone, one row on a wide screen, so the
    day starts higher up the page. */
 @media (min-width: 900px) {
-  /* History has no banner under the header, so the header's own bottom
-     padding and the view's top margin left a gap (maintainer, 2026-12-12). */
-  html[data-view="history"] #header { padding-bottom: 20px; }
   html[data-view="history"] .history-view { margin-top: 0; }
   .history-top {
     display: flex;
@@ -8269,11 +8621,13 @@ html:not([data-view="history"]) #history-view { display: none; }
    fades in and out over seconds and never takes a tap. Light and dark tune
    it separately (--spell-* in :root and the dark theme): on a light page a
    glow needs more colour to show; on dark the line burns white at its core.
-   The neon is the area's hue at a set lightness and at least neon chroma
-   (--spell-neon), so a dark or muted area colour still glows. */
+   --spell-neon turns any area colour neon by boosting it relative to itself:
+   its hue, nearly twice its own strength (up to a neon's), its lightness most
+   of the way to the theme's --spell-l. Not one strength for all: a floor under
+   it made General's grey glow Fitness blue (maintainer, 2026-12-25). */
 .spell-glow {
   --spell-color: var(--secondary);
-  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
+  --spell-neon: oklch(from var(--spell-color) calc(l + (var(--spell-l) - l) * 0.65) min(calc(c * 1.9), max(c, 0.21)) h);
   position: fixed;
   top: 0;
   left: 0;
@@ -8314,17 +8668,10 @@ html:not([data-view="history"]) #history-view { display: none; }
 .spell-glow.active { opacity: 1; }
 .spell-status {
   --spell-color: var(--secondary);
-  --spell-neon: oklch(from var(--spell-color) var(--spell-l) max(c, 0.17) h);
-  display: inline-block;
-  margin-top: 8px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--spell-neon) 16%, transparent);
-  box-shadow:
-    0 0 0 1px var(--spell-neon),
-    0 0 12px color-mix(in srgb, var(--spell-neon) 75%, transparent),
-    0 0 28px color-mix(in srgb, var(--spell-neon) 40%, transparent);
-  color: var(--text);
+  --spell-neon: oklch(from var(--spell-color) calc(l + (var(--spell-l) - l) * 0.65) min(calc(c * 1.9), max(c, 0.21)) h);
+  margin-top: 6px; /* the clock's own gap: exactly the date's line */
+  color: color-mix(in srgb, var(--spell-neon) 55%, var(--text));
+  font-family: 'DM Sans', system-ui, sans-serif;
   font-size: var(--fs-small);
   font-weight: 600;
   opacity: 0;
@@ -8340,7 +8687,7 @@ html:not([data-view="history"]) #history-view { display: none; }
 @supports not (color: color-mix(in srgb, red 50%, white)) {
   .spell-glow::before { background: linear-gradient(180deg, rgba(var(--secondary-rgb), 0.45), rgba(var(--secondary-rgb), 0.12) 35%, transparent); }
   .spell-glow::after { background: var(--secondary); box-shadow: 0 0 18px 4px rgba(var(--secondary-rgb), 0.8); }
-  .spell-status { background: rgba(var(--secondary-rgb), 0.16); box-shadow: 0 0 0 1px var(--secondary); }
+  .spell-status { color: var(--text); }
 }
 /* One breath: low to full and back, line and light together. */
 .spell-glow { --spell-breath: 3.5s; }

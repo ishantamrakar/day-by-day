@@ -31,7 +31,9 @@ that section header and is headed for the named file.
 | How data is persisted | ✅ `js/platform/storage.js` |
 | Freezing the page behind a modal | ✅ `js/ui/scroll-lock.js`, called from the modal observer in `app.js` |
 | Keeping an overlay above the on-screen keyboard | ✅ `js/ui/keyboard-fit.js` (`fitToVisibleViewport`), used by focus mode |
-| Focus mode's running session on phones (task on top, two boxes, note bar, idle reset) | ✅ `js/ui/focus-boxes.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
+| Focus mode's running session on phones (the row, the sheets, swipe, idle, keyboard) | ✅ `js/ui/focus-phone.js`, set up at the end of `buildAmbientScreen` in `js/ui/focus-mode.js` |
+| The Garden page: the plots, one plot opened, the Collection, when it draws | ✅ `js/ui/garden/garden-page.js`; its words `plot-words.js` (no DOM), painting a plot `plot.js` (canvas), a plant's story card and sheet `plant-story.js`, bending a plant `bend.js` (shared with `scene.js`) |
+| The garden at the foot of a focus session | ✅ `js/ui/garden/focus-garden.js` (its own layout, painted by `scene.js`) |
 | Intention − / + steppers | ✅ `js/ui/intentions.js`; the step rule is `stepIntention()` in `js/core/intentions.js` |
 | First-run tour: who's new, the example data | `js/core/onboarding.js` (`isFirstRun`, `mockSeed`); detected at the top of the boot IIFE in `app.js` |
 | Tour engine: welcome cards, spotlight + coach card, finish card | `js/ui/tour.js` (generic: knows nothing about Day by Day's screens; reusable for later one-off hints). Publishes its state on `<html>` for the tests: `data-tour-seq` (step changes), `data-tour-ready` (a tick judged the step and its target is still). Honours reduced motion (instant scroll) |
@@ -45,7 +47,7 @@ that section header and is headed for the named file.
 | Touch row menu (⋯ bottom sheet) | ✅ `js/ui/row-menu.js`; moves via `js/core/order.js`; wired in `js/ui/tasks.js` and `js/ui/backlog.js` |
 | One active tab: the lock, "Use here" | ✅ `js/platform/tab-lock.js`; overlay in `js/ui/tab-elsewhere.js`; claimed at the top of `app.js` before boot |
 | Hours/colour formatting | ✅ `js/core/format.js` |
-| Growth stages, milestones, baselining | ✅ `js/core/growth.js` |
+| The Garden's rules: parallel nursery (small, shrub, tree), plots, species and rarity, neglect, heritage, collection, points, choices replay (convert, clear, replant, place), layout grid | ✅ `js/core/garden.js` (`computeGarden(input, choices)`, `GARDEN_RULES`, `GRID`, `SPECIES`, `focusByDayFrom`, `decideSpecies`, `plantPoints`, `replantCost`, `canConvert`, `canReplant`, `placeOk`, `layoutPlot`, `readChoices`); growth derived from history (per-day hours via `dayRecord`), the user's choices from `daybyday_garden`; `archiveDay` (state.js) keeps `focusCategoryIds`. Tested in node by `scripts/test-garden-core.mjs`. No UI yet |
 | Daily intentions rules (reading, input parsing, selection filter) | ✅ `js/core/intentions.js` |
 | Intention fields under the focus pickers (`makeIntentionFields`) | ✅ `js/ui/intentions.js` |
 | Dates, `dayHasWork`, `findLastActiveDay`, default state | ✅ `js/core/day.js` |
@@ -54,13 +56,22 @@ that section header and is headed for the named file.
 | Consuming carryover: rescue to backlog, delete-scrub | ✅ `js/core/carryover.js` |
 | Store shape, entities, hydrate/sync adapter | ✅ `js/core/store.js` |
 | Which colours the blobs wear | ✅ `js/core/blob-colors.js` |
+| The Garden's sky: sun position, sunrise/sunset, moon phase and position, season, dawn/day/dusk/night, where a body stands across the view (`acrossSky`) | ✅ `js/core/sky.js` (pure; NOAA solar equations, Meeus ch. 47 truncated for the moon). Tested in `scripts/test-sky.mjs` |
+| The city list, time-zone stand-ins, city search, which place the sky uses (`resolvePlace`) | ✅ `js/core/places.js` (pure data) |
+| The saved city and the device's time zone → the sky's place (`currentPlace`) | ✅ `js/ui/place.js`; the picker is `placePicker` in `js/ui/settings.js` § General |
+| The live garden from the app's data, and the day it began | ✅ `js/ui/garden/garden-data.js` (`currentGarden`; every screen reads this one) |
+| The garden across the top of Today: when it draws and when it moves | ✅ `js/ui/garden/today-garden.js` |
+| Which plants show; where they stand; painting them | ✅ `js/ui/garden/showcase.js`, `clearing.js` (both no DOM), `scene.js` (canvas) |
+| The garden's clouds | ✅ `js/ui/garden/clouds.js` (painted by `scene.js`) |
+| The garden's creatures: who comes and what they do; when; drawing them | ✅ `js/ui/garden/visitors.js` (add one here, with its art in `art/life/`), `schedule.js` (pure), `life.js` (DOM sprites, ticked by today-garden.js's one loop) |
+| The plants' art and colours; the wind | ✅ `art/flora/` (baked glass, one neutral set) + `js/ui/garden/tint.js`; `js/ui/garden/wind.js`. How the art is baked: `scripts/art/README.md` |
 | Blob motion, drift, swirl pulses | ✅ `js/ui/blobs.js` |
 | Backup export/import rules | ✅ `js/core/backup.js` |
 | Time-add ring, chip dials, inline hours editor | ✅ `js/ui/time-ring.js` |
 | Day transition (morning review) modal | ✅ `js/ui/day-transition.js` |
 | Drag & drop (all three systems) | ✅ `js/ui/drag.js`, see [drag-drop.md](drag-drop.md) |
 | Focus mode screens (sheet + fullscreen session) | ✅ `js/ui/focus-mode.js` |
-| Today / History: which view shows, the `#history` hash, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
+| Today / History / Garden: which view shows, the `#history` and `#garden` hashes, Back | ✅ `js/ui/views.js` (`initViews`, `showView`, `currentView`); wired in `app.js` § DOCK. CSS: style.css § VIEWS |
 | The History page: title, Day / Week / Month tabs | ✅ `js/ui/history/history-page.js` (`mountHistoryPage`: built on first visit, redraws the open tab on each). Each tab's content is its own module in `js/ui/history/`, plugged in through `TABS[].render` |
 | History → Day: one day's sessions on a timeline, lists, hours by area | ✅ `js/core/history.js` (`dayRecord`, `sessionSpan`, `recordedDays`, `stepDay`, `timelineStretches`); drawn by `js/ui/history/day.js` (`renderDay`, configured in app.js with `configureDay`) |
 | History → Week: hours per day by area, last week compared | ✅ `js/core/history.js` (`weekStart`, `addDays`, `weekRecord`, `compareWeeks`); drawn by `js/ui/history/week.js` (`renderWeek`, `configureWeek`). A day's column opens the Day tab through `goToDay`, which history-page.js passes to every tab's render |
@@ -70,7 +81,7 @@ that section header and is headed for the named file.
 | History: needs a look, Correct hours (past days) | ✅ the window: `js/ui/history/correct.js` (`openCorrection`); the numbers: `js/core/history.js` (`dayAdjustments`, `correctionPlan`, `itemKey`, `sessionKey`); the writes: app.js `correctPastHours` (through `logHours`) and `recordReview`. data-model.md § Hours record |
 | The dock: rail buttons (desktop), bottom bar (phones) | `index.html` (`.dock-group` in the rail, `#dock-bar`); behaviour in `js/ui/views.js`, `js/ui/add-sheet.js`, Areas in `js/ui/sidebar.js`. CSS: style.css § Dock (rail), the mobile block (bar). See design-system.md § Dock |
 | The + sheet and its choices; the win/lesson window | ✅ `js/ui/add-sheet.js`, configured in `app.js` § DOCK with each card's add flow |
-| Sidebar rail/panel, category cards, growth toasts | ✅ `js/ui/sidebar.js` |
+| Sidebar rail/panel, category cards, the intentions toast | ✅ `js/ui/sidebar.js` |
 | Swipe to open/close the phone sidebar drawer | ✅ `js/ui/swipe.js`, wired from `initSidebar()` in `js/ui/sidebar.js` |
 | Category/quick-add/new-area/task-detail modals | ✅ `js/ui/modals.js` |
 | Settings dialog, backup UI, focus editor | ✅ `js/ui/settings.js` |
@@ -95,12 +106,12 @@ that section header and is headed for the named file.
 | Backlog visibility (focus filter, General as inbox, visible slot → index) | ✅ `js/core/backlog.js` |
 | Empty cards folding to a slim row, and opening from it | ✅ `js/ui/card-fold.js` (`syncFold(id, empty)`, called by each card's renderer: tasks.js, journal.js, backlog.js, week-card.js); `.card-slim` rows in index.html. A phone's row opens add-sheet.js `runChoice` |
 
-**Core modules take their data as arguments.** `pendingGrowthMilestones(cats)`,
+**Core modules take their data as arguments.** `getIntentionFor(state, catId)`,
 `intentionsAllMetToday(state, categories)` and friends never read module state,
 so they stay portable *and* directly unit-testable in Node with no browser:
 
 ```
-node --input-type=module -e "import {getGrowthStage} from './js/core/growth.js'; console.log(getGrowthStage(24))"
+node --input-type=module -e "import {parseIntentionInput} from './js/core/intentions.js'; console.log(parseIntentionInput('2.4'))"
 ```
 
 `app.js` keeps same-named thin wrappers that bind them to the live `state` /
@@ -124,7 +135,7 @@ too early (`ctx` is not set yet — and a `try/catch` there will hide it), while
 an `initX()` called from boot may be too late if anything renders before it.
 `js/ui/sidebar.js` reads its collapsed preference in `configure()` for exactly
 this reason: reading it in `initSidebar()` let the boot render see the sidebar
-as open and silently consume a pending growth milestone.
+as open and mark a toast seen that nobody saw.
 
 `npm run check:configure-tdz` guards a related hazard: a `configure({...})`
 object literal is evaluated where it appears, so passing a `const`/`let`
@@ -210,19 +221,22 @@ The layering above exists so a native port is a port, not a rewrite:
 |-----|----------|
 | `daybyday_store` | **Unified store (source of truth, Phase 3).** See [data-model.md](data-model.md). |
 | `daybyday_data` | Today's state object — legacy, still written as a backup |
-| `daybyday_history` | Every archived day, kept for good: `{date, goals, quickDone, distractions, successes, failures, focusSessions, focusIntentions?}` (`archiveDay`, `js/core/state.js`). Until 2026-12-10 only the last 30 were kept and `quickDone` was left out; `focusIntentions` and `journalAt` (only when set) since 2026-12-11 |
+| `daybyday_history` | Every archived day, kept for good: `{date, goals, quickDone, distractions, successes, failures, focusSessions, focusIntentions?, journalAt?, focusCategoryIds?}` (`archiveDay`, `js/core/state.js`). Until 2026-12-10 only the last 30 were kept and `quickDone` was left out; `focusIntentions` and `journalAt` (only when set) since 2026-12-11; `focusCategoryIds` (only when set) since 2026-12-16, for the garden |
 | `daybyday_layout` | Card column order (JSON) |
 | `daybyday_backlog` | Persistent backlog array |
 | `daybyday_categories` | Categories with all-time `totalHours` |
 | `daybyday_sidebar` | `'collapsed'` or `'open'` |
 | `daybyday_background` | `'plain'` = background shapes off (Settings → Appearance, 2026-12-09). Absent = on. `BACKGROUND_KEY` in `js/core/keys.js`; read at boot, after the FIRST RUN block |
-| `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "In a good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
+| `daybyday_spell_glow` | `'off'` = no good-spell glow across the top (Settings → Appearance, 2026-12-15); the "Good spell" words stay. Absent = on. `SPELL_GLOW_KEY` in `js/core/keys.js`; read at boot next to the background shapes (app.js `setSpellGlow`, a `no-spell-glow` class on `<html>`) |
+| `daybyday_place` | The Garden's city: an id from `js/core/places.js` (Settings → General → Your city, 2026-12-16). Absent = the device's time zone stands in. `PLACE_KEY` in `js/core/keys.js`; read and written by `js/ui/place.js`. Used only while the city's time zone is the device's (`resolvePlace`), so a backup restored elsewhere, or travel, falls back to the device's zone by itself |
 | `daybyday_theme` | `'light'` / `'dark'` (Settings → Appearance → Theme, 2026-12-12). Absent = follow the device. `THEME_KEY` in `js/core/keys.js`; read twice: by index.html's head script before first paint (no light flash), then by app.js before the tab lock and the FIRST RUN sandbox (`js/ui/theme.js` keeps `<html data-theme>` in step, live with the device while on System). Rule: `js/core/theme.js` |
 | `daybyday_last_seen_version` | The newest release notes this browser has shown, e.g. `"0.10.0"` (2026-12-09; `js/core/releases.js`). Written by "Got it" on the What's new card, and by the end of the first-run tour (real storage). Absent = an existing user from before notes existed: they see the latest release only |
 | `daybyday_hints_seen` | JSON array of the one-off tips already shown, e.g. `["focus-session"]` (2026-12-10; `HINT_IDS` in `js/core/onboarding.js`, shown by `js/ui/hints.js`). Written when a tip appears, not when it's dismissed, so a reload can't repeat it. Absent = none shown |
 | `daybyday_onboarded` | Present once the first-run tour was finished or skipped (2026-12). Written straight to real storage (`realStorageSet`) even from inside the tour's sandbox. Any `daybyday_*` key means "not a new visitor" (`isFirstRun` in `js/core/onboarding.js`) |
 | `daybyday_prefs` | *Retired 2026-11* — held the notification-prompt dismissed flag. No longer read or written; may linger in older browsers' storage (and so in their backups), harmlessly |
 | `daybyday_ledger` | The hours record (2026-12-10): an append-only array of every change to tracked hours, `{ id, at, day, kind, entity, name, category, delta100, source, sessionId?, noArea?, noItem? }` (`LEDGER_KEY`, `js/core/ledger.js`). Absent = write the opening balance at boot. See [data-model.md](data-model.md) § Hours record |
+| `daybyday_visitors` | When each rare creature last came, `{ id: { day, n } }` (2026-12-23), so its limits outlive a reload. `VISITORS_KEY` in `js/core/keys.js`; a damaged value counts as none |
+| `daybyday_garden` | The day the garden began, and its choices (2026-12-16): an append-only log `{ v: 1, startedOn, actions: [{ type: 'convert' \| 'clear' \| 'replant' \| 'place', on, at, … }] }` (`GARDEN_KEY`, `js/core/keys.js`), replayed on top of the garden grown from history; the points balance is derived from it. Absent = no choices yet. See [data-model.md](data-model.md) § Garden choices |
 | `daybyday_focus_session` | In-progress focus session snapshot (crash recovery) — written while a session runs, cleared on every deliberate close; same-day snapshots trigger a resume prompt on load |
 
 ## Data model
@@ -258,7 +272,7 @@ day-rollover detection in `loadState()`.
 [{ id, name, icon, emoji?, color, totalHours, vision?, seenStage? }]   // icon: data-model.md § Categories
 ```
 - 5 defaults: fitness, career, relationships, chores, general
-- `seenStage` — last growth stage acknowledged by the milestone toast (see [features.md](features.md) § Growth stages). Baselined at boot by `baselineGrowthStages()` so existing hours never toast.
+- `seenStage`: left on areas by the growth stages retired 2026-12-26. Nothing reads or writes it.
 - Custom ids start with `custom_`
 - `totalHours` is a **running total** — never recomputed from history; changed only through the hours door (`logHours()` in `app.js`), which records every change in `daybyday_ledger`. The total always equals the sum of its entries there (checked by `reconcileHours()`), so it is rebuildable. See [data-model.md](data-model.md) § Hours record.
 
@@ -269,9 +283,9 @@ IIFE in `'use strict'`. What it does, top to bottom:
 
 **Wiring.**
 - Injects storage into core: `CoreState` / `CoreStore` / `CoreSessions` / `CoreLedger` / `CoreBackup` `.configureStorage(...)`, before anything persists (see § Dependency injection at the composition root).
-- Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array; `baselineGrowthStages()` runs once the categories are store-backed.
+- Boots state: `CoreState.initState()` returns the previous day when it detected a rollover (`_prevDayForModal`); `state` / `backlog` are mirrored into local `let`s; the unified store is built by `CoreStore.migrateToStore()` and shares the live `categories` array.
 - Calls each UI module's `configure(ctx)` in turn (Sidebar, Modals, Carryover, FocusMode, DoneToday, Backlog, Journal, Summary, Tasks, Drag, Settings, DayTransition, Intentions, blob colour source). `state` / `backlog` / `categories` are always passed as getters (§ The injected-context pattern).
-- Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `pendingGrowthMilestones`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
+- Thin wrappers that bind core rules to the live data, so call sites stay short: `getCategoryById`, `activeCategories`, `intentionsAllMetToday`, `getIntentionFor`, `isBacklogItemVisible`, `backlogVisibleSlotToIndex`, `findLastActiveDay`, `rescueCarryoverToBacklog`, plus the store bindings (`syncDayToStore`, `hydrateDayType`, …). Several are function declarations rather than consts on purpose: they hoist, so a `configure()` call higher up can pass them by value (`npm run check:configure-tdz`).
 - Persistence: `saveState()` (store sync + legacy `daybyday_data`), `saveBacklog()`, `saveCategories()` (legacy key + store).
 - Category lifecycle: `archiveCategory` / `restoreCategory` / `deleteCategory` (tombstone: `deleted: true`, live backlog items and today's active goals move to General, taking their hours along via `moveHours`).
 - Hours (2026-12-10): `logHours({ item, kind, delta, source, day?, category? })` is the **one door** for every change to an item's `hours` or an area's `totalHours`: it changes both and appends an entry to the hours record (`js/core/ledger.js`) in one call. Helpers: `addHours` (capped at 24h), `setHours` (an edit, recorded as the difference), `moveHours` (an item filed under another area), `creditAutoClosed` (a retired session, on its own day). `reconcileHours()` checks the invariants; both it and `getLedger()` are on `window.DayByDayApp`. The opening balance is written at boot when `daybyday_ledger` is absent. `npm run check:hours` fails on an hours assignment anywhere else.
@@ -317,7 +331,7 @@ Notes on code that used to live in `app.js`, kept here because they explain *why
 **Day transition:**
 - `getTodayString()` (`js/core/day.js`) — local date `YYYY-MM-DD`, never UTC.
 - `loadState(archiveDay)` (`js/core/state.js`) — detects a new day on boot → archives the stored day → builds fresh state with `_carryover` (`buildCarryover`) and returns the previous day, which `initState()` hands to app.js as `_prevDayForModal`.
-- `archiveDay()` (`js/core/state.js`) — pushes snapshot to history (max 30). Does not touch `totalHours`. The snapshot carries `focusSessions` (added so a session retired at rollover isn't dropped the moment it's recorded); days archived before that change simply have no key, and every reader defaults it to `[]`.
+- `archiveDay()` (`js/core/state.js`) — pushes snapshot to history (every day is kept). Does not touch `totalHours`. The snapshot carries `focusSessions` (added so a session retired at rollover isn't dropped the moment it's recorded); days archived before that change simply have no key, and every reader defaults it to `[]`.
 - `dayHasWork(d)` (`js/core/day.js`) — true if a day has any goal hours/progress, quick wins, distraction hours, or successes. Distinguishes a real working day from one where the app was merely opened.
 - Demote/promote preserve `hours` + `progress` both ways, so a shelved task resumes where it left off.
 - `rescueCarryoverToBacklog()` (app.js wrapper over `rescueItems()` in `js/core/carryover.js`) — **the only place `_carryover` may be cleared.** Moves every leftover unfinished task into `backlog` (skipping ones already in Top 5 or already in the backlog), then deletes `_carryover`. Returns the count rescued. Both exit paths (day-modal "Start my day" / "Start fresh") call it, as does boot's last-resort fallback in `settlePendingCarryover()`, so unfinished work can never be silently dropped. Not filtered by focus categories — see [features.md](features.md) § Unfinished task rollover.

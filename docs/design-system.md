@@ -142,7 +142,8 @@ background:
 
 ## Glass Text
 
-Used on app title and clock only. Requires `font-weight: 800`.
+No longer used on Today (2026-12-23): the clock is plain `--text` on the garden's sky, and the app title is for screen
+readers only. Requires `font-weight: 800`.
 
 ```css
 background: linear-gradient(160deg, rgba(27,67,50,0.9), rgba(45,106,79,0.65), rgba(64,145,108,0.5));
@@ -165,7 +166,7 @@ Never combine with `text-shadow` — incompatible with `background-clip: text`.
 | `--fs-body` | 15px (0.9375rem) | task names, body text |
 | `--fs-title` | 18px (1.125rem) | card titles |
 
-**Display text is the only exception:** the app title, the clock, focus-mode timers, big stat numbers and emoji icons are
+**Display text is the only exception:** the clock, focus-mode timers, big stat numbers and emoji icons are
 set where they're used, at 1.3rem (about 21px) and up.
 
 **Why:** by December 2026 the stylesheet had 43 font sizes, some only 0.3px apart, down to 9px. Life-area names in the
@@ -186,7 +187,7 @@ maintainer, not a new raw size.
 - **Typography:** Plus Jakarta Sans → system-ui fallback. Sizes come from the type scale (above), never raw values.
 - **Radii:** 16px cards · 12px buttons/inner · 8px small · 20px pills
 - **Shadows:** always 2–3 layers + `inset 0 1px 0` highlight. Never a single flat shadow.
-- **Icons:** Phosphor, every one from the sprite `icons.svg` (§ Icons). **No emojis anywhere** (maintainer, 2026-12-15), life areas and growth stages included; the ones left are being replaced (NEXT.md). Drag handles use `DotsSixVertical`.
+- **Icons:** Phosphor, every one from the sprite `icons.svg` (§ Icons). **No emojis anywhere** (maintainer, 2026-12-15), life areas included; the ones left are being replaced (NEXT.md). Drag handles use `DotsSixVertical`.
 - **No Apple SDK** — glass is pure CSS (`backdrop-filter` + gradient sheen). No external libs.
 - **Colours:** from a token (§ Colour tokens), never a raw value. A new colour is a new role in `:root` first.
 
@@ -197,7 +198,7 @@ maintainer, not a new raw size.
 **Button sizes in modals on touch screens: three, no more.** Actions (what the modal is for: Save, Begin, Skip, Start my day, Export): **48px** tall. Chips and in-card buttons (time chips, focus-tool buttons, shared-task chips, hour steppers): **40px**. Close ✕: **40px**. One rule in style.css § "One button size in every modal" enforces it across `.btn` and focus mode's own pill classes; a new modal button class must be added to that list. The ⋯ menu's rows (52px) are list rows, like an iOS action sheet, and keep their size. Found 2026-12 on a real phone: the modals had grown six heights (24–64px) for the same job. Desktop sizing is unchanged.
 
 **Phones are dense, desktop is spacious** (2026-12-08). On a computer (≥801px) a Top 5 task is **one line**: name, hours,
-slider, %, life area; the drag handle in the row's left padding, the hover buttons floating over the row's top edge
+slider, %, life area; the drag handle in the row's left padding, the hover buttons floating on the gap above the row
 (`.task-row-tools`, a solid pill) so they take no room. On ≤800px: cards are padded 22px (top, for the floating chip)
 × 14px × 16px; cards and columns are 30px apart; a task row is 12px × 14px. A task is two lines: the name (with ⋯),
 then hours chip + slider + % + life area on **one** line. There is no "Progress" word (the slider has an
@@ -219,16 +220,16 @@ stacked a task's controls in a column, 214px+ per task. `test-touch.mjs` § dens
 
 ## Dock (2026-12-10)
 
-The way around the app: Today, History, and + to add anything (`js/ui/views.js`, `js/ui/add-sheet.js`; features.md §
+The way around the app: Today, History, Garden, and + to add anything (`js/ui/views.js`, `js/ui/add-sheet.js`; features.md §
 Today, History and the dock).
 
-**Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History (36px
+**Desktop: the rail is the dock.** Its width stays `--sidebar-rail-w` (52px). From the top: Today, History, Garden (36px
 `.dock-btn`, icon only, tooltip like the area icons), **+** (the same size, the one filled button on the rail: the
 liquid-glass `--action`), a 22px hairline, then the rail as it was (sidebar toggle, area icons, Settings pinned to the
 bottom). The view you're on is a quiet glass tile (`aria-current="page"`), not a loud fill.
 
 **Phones (≤800px): a bar along the bottom** (`#dock-bar`), replacing the round drawer button: **Today · History · + ·
-Areas · Settings**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
+Garden · Areas**, each a column of icon and `--fs-label` label, at least 44px each way. **The + is the phone's way
 to add** (2026-12-12; the cards' `.add-task-row` is hidden at the same width): a softly rounded square in the middle
 (`--dock-add-size` 60px, `--dock-add-radius` 22px) standing about 12px above the bar, no visible label
 (`aria-label="Add"`). History: a 58px circle rising half out of the bar (too round, too much), then a 52px square
@@ -319,6 +320,12 @@ on the right. A phone (≤800px): full screen on `--bg`; the panel becomes a lis
 chevrons), and a page opens over it with a `--primary` "‹ Settings" back link; the theme switch and button rows
 put their controls under their words, full width.
 
+**A search picker** (Your city, 2026-12-16): the card's row shows the current choice as a `.settings-value` beside a
+ghost button; under it, in the same card, a `.cat-modal-input` search and its results **in place** below (not a
+floating popup, so nothing hangs off a phone's screen): a `--surface-solid` list, rows with the name in `--fs-body` 600
+and a muted detail on the right, the marked one in a `--primary` tint (`aria-selected`, `aria-activedescendant` on the
+input). Escape clears the search before it closes the window.
+
 ## Icons
 
 Every icon is a `<symbol>` in **`icons.svg`** at the root (maintainer, 2026-12-15; before, ~60 were pasted inline
@@ -333,7 +340,7 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   href="icons.svg#sun-bold"/></svg>`.
 - **Weights:** regular for small inline actions (close, carets, trash, drag handles); **bold** for the dock and
   the + sheet (they match the old 1.8px lines at 20px); **fill** for Settings' page icons.
-- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, + `plus-bold`, Areas `plant-bold`, Settings
+- **The dock:** Today `sun-bold`, History `calendar-blank-bold`, Garden `flower-lotus-bold`, + `plus-bold`, Areas `plant-bold`, Settings
   `gear-six-bold`. **The + sheet:** Task `target`, Done `check-circle`, Distraction `prohibit`, Backlog `archive`,
   Win `sparkle`, Lesson `lightbulb` (all bold), each in its tile's ink (`--tile-blue-ink`, `--tile-lilac-ink`, or
   the card's role colour). **The cards' badges** (`.card-chip`) use the same icons and inks (except Top 5's target, red like the dart
@@ -349,9 +356,11 @@ per use and the dock's were hand-drawn). Symbols are **Phosphor Icons v2.1.1** (
   is mixed in so deep colours like Career's green still read). Duotone was picked from a side-by-side of all four
   weights at 14–26px: fill read heavy, regular thin beside text. The pickers (new area, the pencil's inline edit)
   share `buildIconGrid`: every icon in its suggested colour, the current one on a soft ringed tile, a radio group.
+- **The app's mark** (`day-by-day-mark`, 2026-12-22) is the sprite's one drawing that isn't Phosphor: a D on its flat side
+  is a sun on the horizon, with a leaf in it. It sits at the sidebar's foot (the rail; beside the name in the phone drawer).
 - **Adding one:** copy its `<path>` from phosphoricons.com (or the package) into a new `<symbol id="name"
   viewBox="0 0 256 256">`. `npm run check:icons` fails on an inline icon, on a name the sprite lacks, on a
   symbol nothing uses, and on any emoji in the app's code (comments aside; a line marked `emoji-ok:` is let through: the
-  old-emoji map in `js/core/area-icons.js`, which reads old data). The growth stages' plants are area-style icons too
-  (`plantIcon`), and check:icons requires each one's symbol. The progress rings and the favicon are drawings, not icons, and stay inline.
+  old-emoji map in `js/core/area-icons.js`, which reads old data).
+  The progress rings and the favicon are drawings, not icons, and stay inline.
 

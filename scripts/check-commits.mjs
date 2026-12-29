@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export const TYPES = ['feat', 'fix', 'refactor', 'style', 'chore', 'docs', 'test', 'perf', 'revert', 'ci', 'build'];
-export const SCOPES = ['tour', 'phone', 'sidebar', 'focus', 'ui', 'data'];
+export const SCOPES = ['tour', 'phone', 'sidebar', 'focus', 'garden', 'history', 'hours', 'ui', 'data'];
 export const MAX_SUBJECT = 72;
 
 // The commit that brought in this check (#42, 2026-12). Commits older than it
@@ -34,7 +34,7 @@ export function subjectProblem(subject) {
   if (scope && !SCOPES.includes(scope)) return `unknown scope "${scope}" (one of: ${SCOPES.join(', ')}, or none)`;
   if (subject.length > MAX_SUBJECT) return `${subject.length} characters (at most ${MAX_SUBJECT}); the detail goes in the body`;
   if (/\.$/.test(summary)) return 'ends with a period';
-  if (/^[A-Z]/.test(summary) && !/^[A-Z]{2}/.test(summary)) return 'summary starts with a capital (lowercase, unless an acronym)';
+  if (/^[A-Z]/.test(summary) && !/^([A-Z]{2}|Top 5)/.test(summary)) return 'summary starts with a capital (lowercase, unless an acronym)';
   return null;
 }
 

@@ -27,6 +27,18 @@ export const KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
 // until then, the day the entry was started).
 export const RELEASES = [
   {
+    version: '0.15.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: 'A garden across the top of Today: glass plants that grow from the time you give each focus area.' },
+      { kind: 'new', text: 'A Garden page: a plot for every life area, yours to arrange. How you work decides what grows. Tap a plant for its story, and collect every kind.' },
+      { kind: 'new', text: 'It has the real sun and moon (set your city in Settings), glowing sunrises and sunsets, and visitors, some of them rare.' },
+      { kind: 'better', text: 'Focus sessions: your plants along the bottom, one row of buttons on phones, and an ending that shows what grew and asks before discarding.' },
+      { kind: 'better', text: 'Simpler life areas: their old 24-hour plants gave way to the garden. On phones, Garden is in the bottom bar and Settings is at the top of Areas.' },
+      { kind: 'fixed', text: 'The good-spell glow at the top now matches your life area. Grey areas used to glow blue.' },
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-12-16',
     items: [

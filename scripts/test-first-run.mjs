@@ -169,6 +169,10 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   }, { moved: false, menuOpen: true, text: 'Tap Focus / Add time.' });
   await tap(action('Focus / Add time'));
   await says('the time window opens: pick some time', 'Tap 15m, or turn the ring, for time you\'ve spent.');
+  // The window slides in: measure once it has, and the tour has caught up
+  // (measured too early on a busy machine, this failed now and then).
+  await settled(p);
+  await tour.judged();
   check('…the ring and every chip highlighted, Focus Mode outside it', await p.evaluate(() => {
     const r = document.querySelector('.tour-ring').getBoundingClientRect();
     const chips = document.querySelector('.focus-modal .time-ring-chips').getBoundingClientRect();
@@ -189,7 +193,7 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   }, { swipe: true, next: false });
   check('…at the dock\'s Areas', await targetIs('#dock-areas-btn'), true);
   await swipe(cdp, p, [30, 300], [220, 305]); // over the blockers
-  await says('swiping the sidebar open moves the highlight to a focus area', 'Each plant grows a stage for every 24 hours you invest in its area.');
+  await says('swiping the sidebar open moves the highlight to a focus area', 'Time you give an area grows its plants in your garden.');
   check('…its whole card, with Next', {
     card: await targetIs('#life-sidebar .sidebar-cat-focused'),
     next: await p.evaluate(() => !document.querySelector('.tour-next').hidden),
@@ -207,8 +211,6 @@ await runSuite('First run: the tour sandbox', 8319, async ({ page, check }) => {
   check('…nor a swipe left: the tour stays on the step', { open: await drawerOpen(), step: await stepTitle() },
     { open: true, step: 'Your life areas' });
   await cdp.detach();
-  check('the plant step shows a real plant (a seedling, not the seed)', await p.evaluate(() =>
-    document.querySelector('#life-sidebar .sidebar-cat-focused .sidebar-cat-chamber .area-icon use')?.getAttribute('href')), 'icons.svg#plant-duotone');
   check('…and still nothing reaches real storage', await appKeys(p), []);
   await tap('.tour-next');
   await p.waitForSelector('.tour-welcome-title');

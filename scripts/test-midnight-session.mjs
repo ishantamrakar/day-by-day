@@ -10,7 +10,7 @@
 // Also checked here, from the same rollover: an archived day keeps its "Done
 // Today" items and nothing is trimmed (until 2026-12-10 only the last 30 days
 // were kept, and older days lost their sessions and notes for good).
-import { runSuite, addGoal, booted, startFocusSession, getCategoryHours, confirmTaskWindow } from './harness.mjs';
+import { runSuite, addGoal, booted, startFocusSession, getCategoryHours, confirmTaskWindow, clickRowTool } from './harness.mjs';
 
 const MIN = 60 * 1000;
 
@@ -39,7 +39,7 @@ await runSuite('A focus session across midnight', 8323, async ({ page, check }) 
   const areaBefore = await getCategoryHours(page, 'general');
 
   // Into a session at 23:30, the clock paused: minutes pass only when told.
-  await page.click('#goals-list .task-focus-btn');
+  await clickRowTool(page, '.task-focus-btn');
   await startFocusSession(page);
   await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
   const minutes = (n) => page.clock.fastForward(n * MIN);

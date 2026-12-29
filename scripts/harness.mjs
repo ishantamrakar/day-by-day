@@ -280,6 +280,14 @@ export async function startFocusSession(page) {
   await page.waitForSelector('.focus-ambient-screen .focus-col-right');
 }
 
+// Clicks one of a Top 5 row's hover buttons the way a person does: onto the
+// row first. Until then the buttons are hidden and let the pointer through to
+// the row above (style.css § One line per Top 5 task), so a bare click times out.
+export async function clickRowTool(page, tool, row = '#goals-list .task-item') {
+  await page.hover(`${row} .task-name`);
+  await page.click(`${row} ${tool}`);
+}
+
 // Runs `action`, which makes the page reload or navigate (the tour's finish
 // and skip, Settings → Replay), and waits for the new page to boot.
 export async function reloadedBy(p, action) {
@@ -290,12 +298,21 @@ export async function reloadedBy(p, action) {
 // Waits until nothing on the page is moving: no CSS transition or finite
 // animation still running (infinite ones, like a looping hint, never end and
 // don't count), and the page not scrolling (a touch swipe flings it on with
-// momentum after the finger lifts): the same scroll position two frames
-// running. A state to wait for instead of a guessed duration.
+// momentum after the finger lifts), for three frames running. A state to wait
+// for instead of a guessed duration.
+//
+// The test must be a plain value, never a promise: waitForFunction takes the
+// promise itself for "true", so an earlier version (until 2026-12-24) waited
+// two frames whatever was moving. It also works while a test's clock is
+// paused, because Playwright polls on the browser's own frames.
+let settling = 0;
 export async function settled(p) {
-  await p.waitForFunction(() => new Promise((resolve) => {
+  await p.waitForFunction((id) => {
+    const was = window.__settling?.id === id ? window.__settling : { id, y: null, still: 0 };
     const y = window.scrollY;
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY === y
-      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))));
-  }));
+    const quiet = was.y === y
+      && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity);
+    window.__settling = { id, y, still: quiet ? was.still + 1 : 0 };
+    return window.__settling.still >= 3;
+  }, ++settling);
 }

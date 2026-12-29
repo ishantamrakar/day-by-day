@@ -53,6 +53,7 @@ Initial catalogue (names may change; the *rules* in the next section are what ma
 | `category.create` / `.set` / `.archive` | category fields | `totalHours` is never sent |
 | `session.add` / `session.delete` | session record with an `id` | Sessions need ids (today keyed by timestamp) |
 | `journal.add` / `.set` / `.delete` | `{ id, date, kind, text }` | Journal items need ids (today plain arrays per date) |
+| `garden.choose` | one garden action `{ type: convert \| clear \| replant \| place, on, …fields }` | Today each is appended to `daybyday_garden` (2026-12-16, [data-model.md](data-model.md) § Garden choices). Append-only, so it maps one to one |
 
 ### Conflict rules
 
@@ -69,10 +70,15 @@ Initial catalogue (names may change; the *rules* in the next section are what ma
 - **Deletes win:** a command on a tombstoned id is ignored, so a deleted task can't come back from another device.
 - **List order:** the later `*.order` wins for the whole list. Ids in it that no longer exist are dropped, and ids that exist
   but are missing are appended. Acceptable for one person; finer-grained ordering only if it ever bites.
+- **Garden choices replay, they don't merge:** `daybyday_garden` (2026-12-16) is an append-only log, and the garden is
+  recomputed from history plus the log in server order. Two devices' choices interleave. One that no longer fits (the
+  plant was converted on the other device, the points were spent there) is skipped by `computeGarden` and listed in
+  its `skipped`, so no special conflict rule is needed. **To fix at S2:** a replanted seedling's id comes from its
+  action's index in the log, which merging can shift. Under sync it must come from the command's own `id`.
 
 ### Device-local, never synced
 
-`daybyday_layout`, `daybyday_sidebar`, the in-progress focus session snapshot (`daybyday_focus_session`; only the finished
+`daybyday_layout`, `daybyday_sidebar`, `daybyday_place` (the Garden's city; it does ride along in backups, and a device in another time zone ignores it: `resolvePlace` in js/core/places.js), `daybyday_visitors` (when rare creatures last came to the garden), the in-progress focus session snapshot (`daybyday_focus_session`; only the finished
 session syncs, as `session.add`), and the sync bookkeeping keys below. The device id must **not** be carried by
 export/import, or a restored backup would clone another device's identity.
 

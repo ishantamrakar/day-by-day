@@ -3748,7 +3748,6 @@ html.booting #main-content { transition: none !important; }
 .day-modal-done-quick { opacity: 0.75; }
 
 .day-done-emoji { font-size: var(--fs-small); flex-shrink: 0; }
-.day-done-icon { display: flex; flex-shrink: 0; color: var(--text-muted); }
 .day-modal-warning > .icon { vertical-align: -3px; margin-right: 4px; color: var(--secondary-deep); }
 .day-done-name { flex: 1; }
 .day-done-hours {
